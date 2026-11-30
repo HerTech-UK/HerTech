@@ -330,6 +330,20 @@ footer .foot-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
 .sp-note{margin-top:22px}
 .sp-note ul{margin:8px 0 0;padding-left:20px;line-height:1.6}
 @media (min-width:821px) and (max-width:1360px){.bar{gap:14px}.bar nav a{padding:8px 9px;font-size:14.5px}}
+
+/* Hero with the ask box up front */
+.lp-hero{grid-template-columns:1.05fr .95fr;grid-template-areas:"head ask" "more ask";align-items:start;row-gap:0}
+.lp-hero-head{grid-area:head;align-self:end}
+.lp-hero-more{grid-area:more}
+.lp-hero-ask{grid-area:ask;align-self:center}
+.lp .lp-hero-ask{padding:30px 28px 24px;border-radius:28px}
+.lp .lp-hero-ask h2{font-size:clamp(24px,3vw,30px)}
+.lp-hero-ask .intro{font-size:16px;margin:0 0 16px}
+.lp-hero-ask .hot{margin:16px 0 0;gap:8px}
+.lp-hero-ask .hot strong{flex-basis:100%}
+.lp-hero-ask .hot button{font-size:13px;padding:6px 13px}
+.checkbox>span{flex:1;min-width:0}
+@media (max-width:820px){.lp-hero{grid-template-columns:1fr;grid-template-areas:"head" "ask" "more";row-gap:18px}.lp-hero-head h1{margin-bottom:0}.lp .lp-hero-ask{padding:24px 18px 20px}.lp-hero-more .intro{font-size:16px}}
 </style>
 </head>
 <body>
@@ -585,7 +599,7 @@ async function markRead(otherId) {
 }
 
 // ───────────────────────── Layout ─────────────────────────
-const NAV = [['about','who-are-we','Who are we'], ['qa','home','Community Q&A'], ['resources','resources','Resources'], ['visa','visa-sponsors','Visas'], ['events','uk-events','UK Tech Events'], ['beans','points','Points & Events'], ['swaps','exchange','Swaps']];
+const NAV = [['about','who-are-we','Who are we'], ['qa','home','Community Q&A'], ['resources','resources','Resources'], ['events','uk-events','UK Tech Events'], ['beans','points','Points & Events'], ['swaps','exchange','Swaps']];
 function navKey(path) {
   if (path === 'who-are-we') return 'about';
   if (path.startsWith('resources')) return 'resources';
@@ -665,19 +679,18 @@ function homePage() {
   const upcoming = allEvents().filter(e => e.ends >= ukDate()).length;
   const members = db.profiles.size, answered = db.questions.filter(q => answersOf(q.id).length).length;
   const stats = [[picks, 'hand-picked resources'], [upcoming, 'UK tech events to join'], ...(members >= 30 ? [[members, 'members so far']] : []), ...(answered >= 10 ? [[answered, 'questions answered']] : [])].filter(([n]) => n > 0);
-  const cta = me ? `<button class="primary" data-action="ask">Ask the community</button><a class="btn" href="#exchange">Browse swaps</a>`
+  const cta = me ? `<a class="btn primary" href="#questions">Browse questions</a><a class="btn" href="#exchange">Browse swaps</a>`
                  : `<button class="primary" data-action="join">Join HerTech, free</button><button data-action="scroll-to" data-id="how">See how it works</button>`;
   return `<div class="home lp">
     <section class="lp-hero">
-      <div class="lp-hero-copy"><p class="eyebrow">For women studying and working in UK tech</p>
-        <h1>Break into UK tech, <span class="grad">together.</span></h1>
-        <p class="intro">Swap help with women who’ve been where you are: CV reviews, mock interviews, a buddy for your first tech event. Every bit of help you give earns Coffee Beans to spend on help you need.</p>
+      <div class="lp-hero-head"><p class="eyebrow">For women studying and working in UK tech</p>
+        <h1>Break into UK tech, <span class="grad">together.</span></h1></div>
+      <section class="ask-panel lp-hero-ask" id="home-ask" aria-labelledby="askTitle"><h2 id="askTitle">What's <span class="grad">on your mind?</span></h2><p class="intro">Ask the community. Someone here has probably been through it.</p>
+      <form id="quickAsk"><label class="visually-hidden" for="quickTitle">Question title</label><textarea id="quickTitle" name="title" placeholder="For example: How do I prepare for my first UK tech interview?" required maxlength="120" rows="3">${esc(ui.draftTitle)}</textarea><div class="actions"><button class="primary" type="submit">Continue to question ↗</button></div></form>
+      <div class="hot" aria-label="Trending topics"><strong>Trending Topics</strong>${HOME_TOPICS.map(topic => `<button data-action="topic" data-topic="${esc(topic)}"># ${esc(topic)}</button>`).join('')}</div>
+      </section>
+      <div class="lp-hero-more"><p class="intro">Swap help with women who’ve been where you are: CV reviews, mock interviews, a buddy for your first tech event. Every bit of help you give earns Coffee Beans to spend on help you need.</p>
         <div class="actions">${cta}</div></div>
-      <div class="lp-hero-art" aria-hidden="true">
-        <div class="lp-chip lp-swap"><span class="lp-k">Skill swap</span><strong>CV review ⇄ Figma basics</strong><span class="lp-s">Matched in the community</span></div>
-        <div class="lp-chip lp-bean"><span class="lp-dot">☕</span><strong>+20 Coffee Beans</strong><span class="lp-s">for a mock interview you gave</span></div>
-        <div class="lp-chip lp-group"><span class="lp-k">Event buddies</span><strong>3 going together</strong><span class="lp-s">“Don’t walk in alone”</span></div>
-      </div>
     </section>
     <a class="lp-banner" href="#visa-sponsors"><span class="tag pick-tag">New</span><span><strong>Can this company sponsor your visa?</strong> Search the UK’s official register of visa sponsors.</span><span aria-hidden="true">→</span></a>
     ${me && matchesFor(me.id).length ? `<section class="lp-section" aria-labelledby="forYouTitle"><div class="topline"><h2 class="section-title" id="forYouTitle">People for you</h2><a class="btn" href="#matches">See all</a></div><div class="match-strip">${matchesFor(me.id).map(m => `<a class="card match-mini" href="#member-${esc(m.p.id)}">${avatar(m.p.id)}<span><strong>${esc(m.p.name)}</strong><small>${esc((m.canHelpMe.length ? 'Can help with ' + m.canHelpMe.slice(0, 2).join(', ') : 'Looking for ' + m.iCanHelp.slice(0, 2).join(', ')))}</small></span></a>`).join('')}</div></section>` : ''}
@@ -695,9 +708,6 @@ function homePage() {
         <a class="lp-tile" href="#resources"><strong>Hand-picked resources</strong><span>Free courses, job boards and visa info, vetted by the team.</span></a>
         <a class="lp-tile" href="#uk-events"><strong>Events & buddies</strong><span>UK tech events, updated every week, with groups to go together.</span></a>
       </div></section>
-    <section class="ask-panel" id="home-ask"><h2>What's <span class="grad">on your mind?</span></h2><p class="intro">Ask the community. Someone here has probably been through it.</p>
-      <form id="quickAsk"><label class="visually-hidden" for="quickTitle">Question title</label><textarea id="quickTitle" name="title" placeholder="For example: How do I prepare for my first UK tech interview?" required maxlength="120" rows="3">${esc(ui.draftTitle)}</textarea><div class="actions"><button class="primary" type="submit">Continue to question ↗</button></div></form>
-    </section><div class="hot" aria-label="Trending topics"><strong>Trending Topics</strong>${HOME_TOPICS.map(topic => `<button data-action="topic" data-topic="${esc(topic)}"># ${esc(topic)}</button>`).join('')}</div>
     <section class="lp-section" aria-labelledby="communityEvents"><h2 class="section-title" id="communityEvents">Coming up</h2>
     <div class="event-cards">
     <article class="card ticket"><span class="tag">Online · Coffee Bean ticket</span><h3>UK Tech CV Workshop</h3><p class="summary">Review your CV together and make your project experience more specific.</p><div class="actions"><a class="btn" href="#points">View tickets</a></div></article>
@@ -1367,7 +1377,7 @@ function showForm(kind, extra = {}) {
   const p = me ? profile(me.id) : null;
   const ed = ui.editing;
   const forms = {
-    join: ['Sign up for HerTech', '<p class="form-note">For women in the UK who work in tech, study STEM or plan to enter the tech industry.</p><label for="name">Display name</label><input id="name" name="name" required maxlength="30" placeholder="e.g. Jasmine · London">' + emailField + passwordField(true) + '<p class="form-note">Use at least 10 characters. Check your inbox for a verification email after signing up.</p><label for="stage">Career stage</label>' + select('stage', 'stage', STAGES) + '<label class="checkbox"><input type="checkbox" required>I’m a woman aged 18 or over, and I agree to the <a href="#terms" target="_blank">terms</a>, <a href="#guidelines" target="_blank">community guidelines</a> and <a href="#privacy" target="_blank">privacy policy</a></label><button type="button" class="link-btn" data-action="login">Already have an account? Log in</button>', 'Sign up and send verification email'],
+    join: ['Sign up for HerTech', '<p class="form-note">For women in the UK who work in tech, study STEM or plan to enter the tech industry.</p><label for="name">Display name</label><input id="name" name="name" required maxlength="30" placeholder="e.g. Jasmine · London">' + emailField + passwordField(true) + '<p class="form-note">Use at least 10 characters. Check your inbox for a verification email after signing up.</p><label for="stage">Career stage</label>' + select('stage', 'stage', STAGES) + '<label class="checkbox"><input type="checkbox" required><span>I’m a woman aged 18 or over, and I agree to the <a href="#terms" target="_blank">terms</a>, <a href="#guidelines" target="_blank">community guidelines</a> and <a href="#privacy" target="_blank">privacy policy</a>.</span></label><button type="button" class="link-btn" data-action="login">Already have an account? Log in</button>', 'Sign up and send verification email'],
     login: ['Log in to HerTech', emailField + passwordField(false) + '<div class="actions"><button type="button" class="link-btn" data-action="join">Create an account</button><button type="button" class="link-btn" data-action="forgot">Forgot password?</button><button type="button" class="link-btn" data-action="resend">Resend verification email</button></div>', 'Log in'],
     forgot: ['Reset your password', '<p class="form-note">Enter the email you signed up with. We’ll send you a link to choose a new password.</p>' + emailField + '<button type="button" class="link-btn" data-action="login">Back to log in</button>', 'Send reset link'],
     'new-password': ['Choose a new password', passwordField(true) + '<label for="password2">Type it again</label><input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required maxlength="72"><p class="form-note">Use at least 10 characters.</p>', 'Save new password'],
