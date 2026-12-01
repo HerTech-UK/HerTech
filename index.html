@@ -760,9 +760,11 @@ function feedItems(kind = 'all') {
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const events = allEvents().filter(e => e.ends >= ukDate()).map(e => ({kind:'event', item:e}));
   if (kind !== 'all') return kind === 'event' ? events : posts.filter(p => p.kind === kind);
-  const out = [];
-  posts.forEach((p, i) => { out.push(p); if (i % 5 === 2 && events.length) out.push(events.shift()); });
-  return out.concat(events);
+  // "All" mixes kinds in turn so member posts aren't buried under the team's resource picks.
+  const queues = {question:posts.filter(p => p.kind === 'question'), swap:posts.filter(p => p.kind === 'swap'), resource:posts.filter(p => p.kind === 'resource').slice(0, 8), event:events};
+  const order = ['question', 'resource', 'swap', 'question', 'event', 'resource'], out = [];
+  for (let i = 0; Object.values(queues).some(q => q.length); i++) { const q = queues[order[i % order.length]]; if (q.length) out.push(q.shift()); }
+  return out;
 }
 function feedCard({kind, item}) {
   if (kind === 'question') {
