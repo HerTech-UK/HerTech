@@ -344,7 +344,7 @@ footer .foot-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
 .lp-hero-ask .hot button{font-size:13px;padding:6px 13px}
 .checkbox>span{flex:1;min-width:0}
 @media (max-width:820px){.lp-hero{grid-template-columns:1fr;grid-template-areas:"head" "ask" "more";row-gap:18px}.lp-hero-head h1{margin-bottom:0}.lp .lp-hero-ask{padding:24px 18px 20px}.lp-hero-more .intro{font-size:16px}}
-.res-cover img.logo{object-fit:contain;padding:9% 16%;background:#fff}
+.res-cover img.logo{object-fit:contain;padding:4% 10%;background:#fff}
 </style>
 </head>
 <body>
@@ -833,7 +833,7 @@ const coverOk = url => typeof url === 'string' && /^https:\/\/[^\s"'<>]+$/i.test
 function coverCheck(img) {
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w || !h || w < 120 || h < 60 || w / h > 3.2 || h / w > 1.6) return img.remove();
-  if (w < 600 || w / h < 1.4 || w / h > 2.4) img.classList.add('logo');
+  if (w < 500 || w / h < 1.2 || w / h > 2.6) img.classList.add('logo');
 }
 function resCover(r) {
   return `<div class="res-cover" aria-hidden="true">${RES_ART[r.category] || RES_ART.Learning}${coverOk(r.image_url) ? `<img src="${esc(r.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="coverCheck(this)" onerror="this.remove()">` : ''}</div>`;
