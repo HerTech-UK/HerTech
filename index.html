@@ -416,6 +416,13 @@ html[lang="zh-CN"] h1 .grad{white-space:nowrap}
 .install-steps{margin:4px 0 14px;padding-left:20px}.install-steps li{margin:3px 0}
 footer .link-btn{font:inherit;color:var(--blue);padding:0;text-decoration:underline}
 @media (max-width:820px){.install-card{flex-wrap:wrap}.install-card .actions{width:100%}}
+.res-name{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:16px 20px 18px;color:#fff;overflow:hidden;background:radial-gradient(circle at 88% 12%,rgba(255,255,255,.28) 0 16%,transparent 16.5%),radial-gradient(circle at 8% 110%,rgba(255,255,255,.16) 0 28%,transparent 28.5%),linear-gradient(135deg,var(--a),var(--b))}
+.res-name::after{content:'✦';position:absolute;right:19px;top:9px;font-size:30px;line-height:1;opacity:.95}
+.res-name strong{font-size:24px;line-height:1.15;letter-spacing:-.01em;font-weight:700;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 12px rgba(0,0,0,.12)}
+.res-name small{font-size:12.5px;margin-top:6px;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.18)}
+.res-name-tag{position:absolute;top:14px;left:16px;font-size:11.5px;font-weight:600;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:99px}
+.feed .res-name-tag{display:none}.feed .res-name strong{font-size:18px}.feed .res-name{padding:12px 14px 14px}
+@media (max-width:820px){.res-name strong{font-size:19px}}
 </style>
 </head>
 <body>
@@ -966,8 +973,18 @@ function coverCheck(img) {
   if (!w || !h || w < 120 || h < 60 || w / h > 3.2 || h / w > 1.6) return img.remove();
   if (w < 500 || w / h < 1.2 || w / h > 2.6) img.classList.add('logo');
 }
+// A resource without a usable preview image gets a cover made from its own name, in one of a few
+// brand colours picked from the title, so cards without photos still look distinct.
+const COVER_TONES = [['#3D5AFE', '#7C9BFF'], ['#6A3DE8', '#B49CFF'], ['#00796B', '#4DB6AC'], ['#E8590C', '#FFB347'], ['#C2185B', '#F48FB1'], ['#1565C0', '#5EB6F5'], ['#283593', '#FFC94D'], ['#2E7D32', '#9CCC65']];
+function nameCover(r) {
+  const tone = COVER_TONES[[...String(r.title || '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COVER_TONES.length];
+  let host = '';
+  try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch {}
+  const name = String(r.title || '').replace(/\s*\(GOV\.UK\)$/, '');
+  return `<div class="res-name" style="--a:${tone[0]};--b:${tone[1]}"><span class="res-name-tag">${esc(r.category || '')}</span><strong data-no-translate>${esc(name)}</strong><small data-no-translate>${esc(host)}</small></div>`;
+}
 function resCover(r) {
-  return `<div class="res-cover" aria-hidden="true">${RES_ART[r.category] || RES_ART.Learning}${coverOk(r.image_url) ? `<img src="${esc(r.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="coverCheck(this)" onerror="this.remove()">` : ''}</div>`;
+  return `<div class="res-cover" aria-hidden="true">${nameCover(r)}${coverOk(r.image_url) ? `<img src="${esc(r.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="coverCheck(this)" onerror="this.remove()">` : ''}</div>`;
 }
 // For the HerTech team: fill in missing cover images quietly in the background, at most once a day per browser.
 let coversRunning = false;
