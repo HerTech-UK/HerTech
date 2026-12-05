@@ -627,10 +627,10 @@ async function markRead(otherId) {
 }
 
 // ───────────────────────── Layout ─────────────────────────
-const NAV = [['about','who-are-we','Who are we'], ['feed','feed','Feed'], ['qa','home','Community Q&A'], ['resources','resources','Resources'], ['events','uk-events','UK Tech Events'], ['beans','points','Points & Events'], ['swaps','exchange','Swaps']];
+const NAV = [['about','who-are-we','Who are we'], ['qa','home','Community Q&A'], ['resources','resources','Resources'], ['events','uk-events','UK Tech Events'], ['beans','points','Points & Events'], ['swaps','exchange','Swaps']];
 function navKey(path) {
   if (path === 'who-are-we') return 'about';
-  if (path === 'feed') return 'feed';
+  if (path === 'feed') return 'qa';
   if (path.startsWith('resources')) return 'resources';
   if (path === 'exchange' || path === 'stay-dates' || path.startsWith('swap-')) return 'swaps';
   if (path === 'uk-events') return 'events';
