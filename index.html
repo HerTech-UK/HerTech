@@ -1956,7 +1956,7 @@ function authError(error) {
     invalid_credentials:'Incorrect email or password.',
     email_not_confirmed:'Your email is awaiting verification. Open the verification email or request a new one.',
     email_address_not_authorized:'We can’t send emails to this address yet. HerTech is still in testing.',
-    over_email_send_rate_limit:'Too many requests. Please try again later.',
+    over_email_send_rate_limit:'We’ve just sent an email to this address. Check your inbox and your junk or spam folder. You can ask for another one in about a minute.',
     weak_password:'Choose a stronger password.'
   };
   return messages[error?.code] || 'We couldn’t complete this account action. Please try again later.';
