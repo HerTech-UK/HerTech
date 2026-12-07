@@ -1,6 +1,6 @@
 // HerTech server function: checks members' connected Gmail / Outlook inboxes for job emails and updates
 // their application lists. Runs every 15 minutes from pg_cron, and right after a member connects.
-// Verify JWT: off. Callers must send the x-sync-secret header (MAIL_SYNC_SECRET).
+// Verify JWT: on (callers send any valid project JWT). They must also send the x-sync-secret header (MAIL_SYNC_SECRET).
 // Only emails that look like job emails are read in full; nothing from the inbox is stored.
 // Secrets: MAIL_SYNC_SECRET, MAIL_TOKEN_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MS_CLIENT_ID,
 //          MS_CLIENT_SECRET, ANTHROPIC_API_KEY, ANTHROPIC_MODEL (optional).

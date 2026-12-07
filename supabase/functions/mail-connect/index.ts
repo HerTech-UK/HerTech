@@ -53,9 +53,9 @@ async function open(sealed: string) {
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, await tokenKey(), unb64(ct)));
 }
 
-const runSync = (member: string) => fetch(`${env('SUPABASE_URL')}/functions/v1/mail-sync`, {
+const runSync = (member: string, jwt: string) => fetch(`${env('SUPABASE_URL')}/functions/v1/mail-sync`, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'x-sync-secret': env('MAIL_SYNC_SECRET') },
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}`, 'x-sync-secret': env('MAIL_SYNC_SECRET') },
   body: JSON.stringify({ member }),
 }).then(r => r.json()).catch(() => null);
 
@@ -111,11 +111,11 @@ Deno.serve(async (req) => {
     if (error) { console.error('save', error.message); return reply({ error: 'db' }, 500); }
     // First look at the last 30 days runs in the background; the page polls for the result.
     // @ts-ignore EdgeRuntime is provided by Supabase
-    EdgeRuntime.waitUntil(runSync(member));
+    EdgeRuntime.waitUntil(runSync(member, jwt));
     return reply({ ok: true, provider, email });
   }
 
-  if (action === 'sync') return reply(await runSync(member) || { error: 'sync' });
+  if (action === 'sync') return reply(await runSync(member, jwt) || { error: 'sync' });
 
   if (action === 'disconnect') {
     const provider = String(body.provider) as Provider;

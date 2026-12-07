@@ -39,8 +39,10 @@ revoke all on public.mail_oauth_states from anon, authenticated;
 grant select, insert, update, delete on public.mail_connections, public.mail_oauth_states to service_role;
 
 -- Check every connected inbox every 15 minutes.
--- Before running this part, store the same random secret in the mail-sync function's MAIL_SYNC_SECRET:
+-- Before running this part, store the same random secret in the mail-sync function's MAIL_SYNC_SECRET,
+-- and the project's legacy anon key (Settings → API keys → Legacy) so the call passes JWT verification:
 --   select vault.create_secret('<the secret>', 'mail_sync_secret');
+--   select vault.create_secret('<anon key>', 'anon_jwt');
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.unschedule('mail-sync') where exists (select 1 from cron.job where jobname = 'mail-sync');
@@ -48,6 +50,7 @@ select cron.schedule('mail-sync', '*/15 * * * *', $$
   select net.http_post(
     url := 'https://lpnfipdrxmdolqlsvkos.supabase.co/functions/v1/mail-sync',
     headers := jsonb_build_object('Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'anon_jwt'),
       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'mail_sync_secret')),
     body := '{}'::jsonb,
     timeout_milliseconds := 140000)
