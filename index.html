@@ -500,6 +500,8 @@ html[lang=ur] :is(p,h1,h2,h3,li,label,dd,dt,.meta,.summary,figcaption){unicode-b
 html[lang=ur] :is(p,h1,h2,h3,li,.meta,.summary){line-height:1.9}
 html[lang=pa] body{font-family:"Noto Sans Gurmukhi","Raavi","Segoe UI",system-ui,sans-serif}
 html[lang=bn] body{font-family:"Noto Sans Bengali","Vrinda","Segoe UI",system-ui,sans-serif}
+html[lang=hi] body{font-family:"Noto Sans Devanagari","Nirmala UI","Mangal",system-ui,sans-serif}
+html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
 </style>
 </head>
 <body>
@@ -2513,11 +2515,11 @@ const ZH_RULES = [
 ];
 const zhTime = s => { for (const [re, f] of ZH_RULES.slice(13, 17)) { const m = s.match(re); if (m) return f(...m.slice(1), s); } return s; };
 // Languages in the menu: Chinese and English first, then the most common main languages in the UK after English
-// (Census 2021: Polish, Romanian, Panjabi, Urdu), London's next most common (Spanish, Bengali) and Welsh.
+// (Census 2021: Polish, Romanian, Panjabi, Urdu), London's next most common (Spanish, Bengali), Welsh, plus Hindi and Korean.
 // Chinese is built in; the others load from /i18n/<code>.json when chosen.
 // Each file has the same English strings as ZH, plus one template per ZH_RULES pattern:
 // {1} is the matched text, {t1} the matched text translated, {s1} the same with a sentence break, {+} a leading plus sign.
-const LANGS = [['zh', '中文', 'zh-CN', '中'], ['en', 'English', 'en-GB', 'EN'], ['pl', 'Polski', 'pl', 'PL'], ['ro', 'Română', 'ro', 'RO'], ['es', 'Español', 'es', 'ES'], ['bn', 'বাংলা', 'bn', 'বাং'], ['pa', 'ਪੰਜਾਬੀ', 'pa', 'ਪੰ'], ['ur', 'اردو', 'ur', 'اُردو'], ['cy', 'Cymraeg', 'cy', 'CY']];
+const LANGS = [['zh', '中文', 'zh-CN', '中'], ['en', 'English', 'en-GB', 'EN'], ['pl', 'Polski', 'pl', 'PL'], ['ro', 'Română', 'ro', 'RO'], ['es', 'Español', 'es', 'ES'], ['bn', 'বাংলা', 'bn', 'বাং'], ['pa', 'ਪੰਜਾਬੀ', 'pa', 'ਪੰ'], ['ur', 'اردو', 'ur', 'اُردو'], ['cy', 'Cymraeg', 'cy', 'CY'], ['hi', 'हिन्दी', 'hi', 'हिं'], ['ko', '한국어', 'ko', '한']];
 const PACKS = {zh: {d: ZH, r: ZH_RULES}};
 const pack = () => PACKS[lang];
 function compilePack(json) {
