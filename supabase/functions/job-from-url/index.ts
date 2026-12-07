@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
       messages: [{ role: 'user', content: `<page url="${url.toString()}">\n${pageText(html)}\n</page>` }],
     }),
   });
-  if (!res.ok) { console.error('anthropic', res.status, await res.text()); return reply({ error: 'ai' }, 502); }
+  if (!res.ok) { const t = await res.text(); console.error('anthropic', res.status, t); let kind = ''; try { kind = JSON.parse(t)?.error?.type || ''; } catch { /* not json */ } return reply({ error: 'ai', status: res.status, kind }, 502); }
   const out = await res.json();
   const j = out?.content?.find((c: { type: string }) => c.type === 'tool_use')?.input;
   if (!j || !j.is_job_advert || !String(j.company || '').trim() || String(j.description || '').trim().length < 50) return reply({ error: 'not_job' }, 422);
