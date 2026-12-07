@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     const state = String(body.state || ''), code = String(body.code || '');
     const { data: st } = await admin.from('mail_oauth_states').select('member_id,provider,created_at').eq('state', state).maybeSingle();
     await admin.from('mail_oauth_states').delete().eq('state', state);
-    if (!st || st.member_id !== member || Date.now() - Date.parse(st.created_at) > 15 * 60_000) return reply({ error: 'state' }, 400);
+    if (!st || st.member_id !== member || Date.now() - Date.parse(st.created_at) > 15 * 60_000) { console.error('state', !!st, st?.member_id === member, st?.created_at); return reply({ error: 'state' }, 400); }
     const provider = st.provider as Provider, p = PROVIDERS[provider];
     const res = await fetch(p.token, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
     });
     const tok = await res.json().catch(() => ({}));
     if (!res.ok || !tok.refresh_token) { console.error('token', provider, res.status, JSON.stringify(tok).slice(0, 300)); return reply({ error: 'token', provider }, 400); }
-    if (provider === 'gmail' && !String(tok.scope || '').includes('gmail.readonly')) return reply({ error: 'scope', provider }, 400);
+    if (provider === 'gmail' && !String(tok.scope || '').includes('gmail.readonly')) { console.error('scope', tok.scope); return reply({ error: 'scope', provider }, 400); }
     let email = '';
     try {
       const who = provider === 'gmail'
