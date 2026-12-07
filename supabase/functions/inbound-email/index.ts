@@ -6,6 +6,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import PostalMime from 'npm:postal-mime@2';
 
+// Server key for the admin client: the project's new secret key, falling back to the legacy service_role key.
+const serverKey = () => {
+  try { const d = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}'); const k = d.default || Object.values(d)[0]; if (k) return String(k); } catch { /* not set */ }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+};
+
 const DAILY_LIMIT = 100;
 const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-haiku-5-5';
 const STAGE: Record<string, number> = { saved: 0, applied: 1, interview: 2, offer: 3, rejected: 3, withdrawn: 3 };
@@ -36,13 +42,13 @@ Deno.serve(async (req) => {
 
   const to = String(req.headers.get('x-hertech-to') || '').toLowerCase().trim();
   const m = to.match(/^(jobs-[a-f0-9]{12})@hertech\.uk$/);
-  if (!m) return reply({ error: 'unknown_address' }, 404);
+  if (!m) { console.error('bad to', JSON.stringify(to)); return reply({ error: 'unknown_address', why: 'format' }, 404); }
   const raw = new Uint8Array(await req.arrayBuffer());
   if (!raw.length || raw.length > 1_000_000) return reply({ error: 'size' }, 413);
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: owner } = await admin.from('career_profiles').select('member_id').eq('inbox_token', m[1]).maybeSingle();
-  if (!owner) return reply({ error: 'unknown_address' }, 404);
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, serverKey());
+  const { data: owner, error: ownerErr } = await admin.from('career_profiles').select('member_id').eq('inbox_token', m[1]).maybeSingle();
+  if (!owner) { console.error('no owner', m[1], ownerErr?.message); return reply({ error: 'unknown_address', why: ownerErr?.message || 'no_row' }, 404); }
   const member = owner.member_id as string;
   const now = new Date().toISOString();
 

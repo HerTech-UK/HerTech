@@ -5,6 +5,12 @@
 // Secrets: ANTHROPIC_API_KEY (required), ANTHROPIC_MODEL (optional).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// Server key for the admin client: the project's new secret key, falling back to the legacy service_role key.
+const serverKey = () => {
+  try { const d = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}'); const k = d.default || Object.values(d)[0]; if (k) return String(k); } catch { /* not set */ }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+};
+
 const DAILY_LIMIT = 60;
 const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-haiku-5-5';
 const MAX_HTML = 1_500_000;
@@ -95,7 +101,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await asMember.auth.getUser();
   if (!user) return reply({ error: 'login' }, 401);
 
-  const admin = createClient(base, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = createClient(base, serverKey());
   const { data: prof } = await admin.from('profiles').select('is_banned').eq('id', user.id).maybeSingle();
   if (prof?.is_banned) return reply({ error: 'suspended' }, 403);
 
