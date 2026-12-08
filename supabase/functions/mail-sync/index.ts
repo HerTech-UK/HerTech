@@ -155,6 +155,13 @@ async function syncOne(admin: ReturnType<typeof createClient>, c: Conn) {
     const { data: prof } = await admin.from('profiles').select('is_banned').eq('id', c.member_id).maybeSingle();
     if (prof?.is_banned) return out;
     const token = await accessToken(c, admin);
+    if (!c.email) {
+      const who = c.provider === 'gmail'
+        ? await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()).catch(() => ({}))
+        : await fetch('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()).catch(() => ({}));
+      c.email = String(who.emailAddress || who.mail || who.userPrincipalName || '').slice(0, 320) || null;
+      if (c.email) await admin.from('mail_connections').update({ email: c.email }).eq('id', c.id);
+    }
     const since = Math.max(Date.parse(c.synced_until || '') || 0, Date.now() - 30 * 86400_000);
     const mails = (c.provider === 'gmail' ? await listGmail(c, token, since) : await listOutlook(c, token, since))
       .filter(m => m.at > since).sort((a, b) => a.at - b.at);
