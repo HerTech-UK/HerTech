@@ -1,0 +1,88 @@
+/* Meet before the event. Keep the map alongside groups and their discussion. */
+.ev-hub.home{max-width:1120px;--ev-inset:112px;--ev-blue:#304ad4;--ev-copy:#39456e}
+.ev-hub :is(button,a,summary,.ev-card,.map-frame){scroll-margin-top:var(--ev-inset)}
+.ev-intro,.ev-list-head,.ev-meta,.ev-team-head,.ev-place,.ev-people,.ev-map-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ev-intro{padding:8px 0 2px}
+.ev-intro h1{font-size:clamp(34px,4vw,50px);line-height:1.13;letter-spacing:-.045em;margin:12px 0}
+.ev-intro p{font-size:16px;color:var(--ev-copy);margin:0;line-height:1.65;text-wrap:pretty}
+.ev-cities.tabs{margin:15px -4px 17px;padding:4px;max-height:134px;overflow:auto;scrollbar-width:thin}
+.ev-cities.tabs button{font-size:14px;padding:7px 15px;overflow-wrap:anywhere}
+.ev-cities button[aria-pressed=false]:hover{color:var(--ev-blue);border-color:#a0b0fc}
+.ev-notice{display:inline-block;color:#704c01;background:#fff4ce;padding:8px 14px;border-radius:12px}
+.ev-layout{display:grid;grid-template-columns:minmax(0, .91fr) minmax(0, 1.09fr);align-items:start;gap:clamp(18px,2.5vw,32px)}
+.ev-map{position:sticky;top:var(--ev-inset);min-width:0;z-index:1}
+.ev-map .map-frame{height:clamp(340px,54vh,500px);overflow:hidden;isolation:isolate;border:3px solid white;box-shadow:0 14px 48px #1c367014}
+.ev-map .event-pin{font:700 14px/1 var(--display);display:grid;place-items:center}
+.ev-map .leaflet-popup-content{overflow-wrap:anywhere;font:14px/1.6 system-ui,sans-serif;color:var(--ink)}
+.ev-map .leaflet-popup-content button{margin-top:8px;font-size:13px;padding:7px 13px}
+.ev-map-unavailable{height:100%;overflow:auto;background:#ffffffa8;padding:20px}
+.ev-map-unavailable button{display:block;font-size:14px;text-align:left;margin:6px 0;max-width:100%;overflow-wrap:anywhere}
+.ev-map-foot{font-size:12px;color:var(--ev-copy);gap:5px;margin:10px 4px}
+.ev-map-foot a,.ev-hub .event-list a{color:var(--ev-blue);text-decoration:none;font-weight:550}
+.ev-map-foot a:hover,.ev-hub .event-list a:hover{text-decoration:underline}
+.ev-hub .event-list{margin:0;min-width:0}
+.ev-list-head{margin:0 2px 12px}
+.ev-list-head h2{margin:0;font-size:21px;line-height:1.25}
+.ev-list-head span{font-size:13px;color:var(--ink);background:#ffffffba;border:1px solid #fff;padding:4px 12px;border-radius:20px}
+.ev-card.card{padding:21px 24px 12px;overflow-wrap:anywhere;background:#fffffff0;border-radius:22px;box-shadow:0 10px 40px #232e5d0e}
+.ev-card:focus{outline:2px solid #748bff;outline-offset:2px}
+.ev-card button{font-size:13px;padding:7px 14px}
+.ev-card button.link-btn{padding:2px}
+.ev-meta{justify-content:flex-start;gap:10px;color:var(--ev-blue);font-size:14px}
+.ev-number{display:grid;place-items:center;min-width:29px;height:29px;padding:0 5px;background:var(--blue);color:white;border-radius:50%;font:700 14px/1 var(--display)}
+.ev-meta .ev-pin{display:inline-flex;gap:5px;align-items:center;background:none;border:0;color:var(--ev-blue);font-weight:600;padding:4px 0;margin-left:auto}
+.ev-meta .ev-pin:hover{text-decoration:underline}
+.ev-card h3{font-size:clamp(19px,1.75vw,23px);letter-spacing:-.03em;line-height:1.24;margin:12px 0 8px}
+.ev-place,.ev-people{font-size:13px;line-height:1.6;color:var(--ev-copy)}
+.ev-place{row-gap:4px;justify-content:flex-start;column-gap:14px}
+.ev-people{justify-content:flex-start;margin:16px 0 12px;gap:8px;font-weight:500}
+.ev-people button{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.ev-faces{display:flex;align-items:center;isolation:isolate}
+.ev-faces a{display:flex;border-radius:50%}
+.ev-faces a:is(:hover,:focus){z-index:1;outline:2px solid #8198ff}
+.ev-faces a+a{margin-left:-7px}
+.ev-faces .avatar.sm{width:33px;height:33px;font-size:13px;border:2px solid white}
+.ev-card .event-community{border-top:1px solid #11193816;margin:12px 0 0;padding:0}
+.ev-card .event-community summary{display:flex;list-style:none;align-items:center;gap:18px;padding:13px 0 4px;color:var(--ev-copy);font-size:13px;font-weight:550}
+.ev-card .event-community summary::-webkit-details-marker{display:none}
+.ev-card .event-community summary:hover{color:var(--ev-blue)}
+.ev-card .event-community summary span{display:inline-flex;align-items:center;gap:7px}
+.ev-card .event-community summary>svg{margin-left:auto;flex:none}
+.ev-card .event-community[open] summary>svg{transform:rotate(180deg)}
+.ev-team-head{margin:18px 0 8px}
+.ev-team-head h4{font-size:17px;line-height:1.35;margin:0;letter-spacing:-.025em}
+.ev-team-head button{background:#eff2ff;color:var(--ev-blue);border:1px solid #dbe1ff;font-weight:600}
+.ev-card .event-team{border-color:#dfe5ff;background:#f6f8ff;padding:16px;font-size:14px}
+.ev-card .event-team strong{font-size:16px}
+.ev-card .event-team .meta{margin:5px 0 0}
+.ev-card .actions{gap:8px}
+.ev-card .comment-list{font-size:14px}
+.ev-card .ev-privacy{color:#505a7c;font-size:13px;margin:6px 0 14px}
+.ev-card details>.summary{font-size:14px;margin-bottom:12px}
+@media(max-width:900px){
+  .ev-hub.home{--ev-inset:148px}
+  .ev-card.card{padding:17px 18px 11px}
+}
+@media(max-width:800px){
+  .ev-layout{grid-template-columns:minmax(0,1fr);gap:15px}
+  .ev-map{position:relative;top:auto}
+  .ev-map .map-frame{height:314px}
+  .ev-intro{padding-top:2px}
+  .ev-intro p{font-size:15px}
+  .ev-map-foot{margin-bottom:0}
+  .ev-cities.tabs{flex-wrap:nowrap;max-height:none;margin:12px -5px;padding:5px}
+  .ev-cities.tabs button{flex:none;padding:8px 14px}
+}
+@media(max-width:470px){
+  .ev-map .map-frame{height:300px}
+  .ev-card .event-community summary{gap:12px}
+  .ev-card .event-community summary span{gap:5px}
+  .ev-people:has(.ev-faces)>span{display:none}
+  .ev-place{font-size:13px}
+  .ev-card .event-team{padding:13px}
+  .ev-card button{padding:7px 12px}
+  .ev-card .ev-meta .ev-pin{padding:5px 0}
+  .ev-card .link-btn{padding:2px 0}
+  .ev-intro h1{font-size:clamp(28px,7.5vw,34px)}
+}
+@media(max-height:520px){.ev-map{position:relative;top:auto}}

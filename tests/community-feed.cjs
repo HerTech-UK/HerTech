@@ -48,6 +48,7 @@ function fakeClient() {
     functions:{async invoke(key,{body}) {
       const id=who;
       await record(key,body,id);
+      if(key==='billing')return {data:{url:'https://checkout.stripe.com/c/pay/cs_live_invalid_example'}};
       if (key==='job-from-url')return {data:{ok:true,job:{role:'Data Analyst',company:'Example '+id,url:body.url,ad:'Build weekly SQL dashboards. Explain your results to stakeholders.'}}};
       if(key==='cv-review'){
         if(m.fail)return {error:{message:'mock failure'}};
@@ -170,6 +171,16 @@ function fakeClient() {
     assert.equal(await p.evaluate(()=>db.questions[0].title),'怎么练习面试？');
     await load('#swap-one');assert.equal(await p.locator('#app .hc-context[href="#founder"]').count(),1);
     await load('#swap-two');assert.equal(await p.locator('#app .hc-context').count(),0);
+    await load('#membership');
+    assert.equal(await p.locator('[data-action="buy-plan"]').count(),0);
+    await p.evaluate(()=>{db.profiles.get(me.id).is_admin=true;render()});
+    await p.locator('.ht-sandbox summary').click();
+    assert.equal(await p.locator('[data-action="buy-plan"]').count(),4);
+    await act('buy-plan').click();
+    await check('#notice','未获取有效的 Stripe 测试链接');
+    assert.equal(await p.evaluate(()=>qa.calls.filter(c=>c.key==='billing').length),1);
+    assert.equal(p.url(),origin+'/#membership');
+    await p.evaluate(()=>{db.profiles.get(me.id).is_admin=false;render()});
     await load('#feed');await p.evaluate(()=>qa.auth(null));await p.waitForFunction(()=>me===null);
     await act('share-post').click();await p.locator('#dialog #email').waitFor();await p.fill('#dialog #email','qa@example.test');await p.fill('#dialog #password','mock-account');await submit();
     await check('#dialogTitle','分享经验');

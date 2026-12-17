@@ -632,6 +632,9 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 </style>
 <link rel="stylesheet" href="./studio.css">
 <link rel="stylesheet" href="./community.css">
+<link rel="stylesheet" href="./discover.css">
+<link rel="stylesheet" href="./resources.css">
+<link rel="stylesheet" href="./events.css">
 </head>
 <body>
 <div class="bg-orb" aria-hidden="true"><div></div></div><div class="bg-orb two" aria-hidden="true"><div></div></div>
@@ -648,6 +651,7 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <script src="./career-engine.js"></script>
 <script src="./studio.js"></script>
 <script src="./community.js"></script>
+<script src="./discover.js"></script>
 <script src="./founder.js"></script>
 <script>
 // ───────────────────────── Setup ─────────────────────────
@@ -673,7 +677,8 @@ const ukEvents = [
   {id:'ciuk-2026', name:'CIUK 2026', city:'Manchester', date:'2–4 December', ends:'2026-12-04', venue:'Manchester Central', marker:[53.4761,-2.2468], url:'https://www.cake.ac.uk/events/202612-CIUK26/'}
 ];
 const UK_BOX = [-8.9,49.8,2.1,59.2];
-const CITY_CENTRES = {'London':[51.5074,-0.1278], 'Manchester':[53.4808,-2.2426], 'Birmingham':[52.4862,-1.8904], 'Edinburgh':[55.9533,-3.1883], 'Glasgow':[55.8642,-4.2518], 'Bristol':[51.4545,-2.5879], 'Leeds':[53.8008,-1.5491], 'Cambridge':[52.2053,0.1218], 'Oxford':[51.752,-1.2577], 'Cardiff':[51.4816,-3.1791], 'Belfast':[54.5973,-5.9301], 'Newcastle':[54.9783,-1.6178], 'Sheffield':[53.3811,-1.4701], 'Nottingham':[52.9548,-1.1581], 'Liverpool':[53.4084,-2.9916], 'Durham':[54.7761,-1.5733]};
+const CITY_CENTRES = {'Southampton':[50.91,-1.405],'Lancaster':[54.05,-2.8],'London':[51.5074,-0.1278], 'Manchester':[53.4808,-2.2426], 'Birmingham':[52.4862,-1.8904], 'Edinburgh':[55.9533,-3.1883], 'Glasgow':[55.8642,-4.2518], 'Bristol':[51.4545,-2.5879], 'Leeds':[53.8008,-1.5491], 'Cambridge':[52.2053,0.1218], 'Oxford':[51.752,-1.2577], 'Cardiff':[51.4816,-3.1791], 'Belfast':[54.5973,-5.9301], 'Newcastle':[54.9783,-1.6178], 'Sheffield':[53.3811,-1.4701], 'Nottingham':[52.9548,-1.1581], 'Liverpool':[53.4084,-2.9916], 'Durham':[54.7761,-1.5733]};
+const eventLocation = e => e?.marker || (Object.hasOwn(CITY_CENTRES,e?.city) ? CITY_CENTRES[e.city] : null);
 const allEvents = () => db.events.length || !db.failed ? db.events : ukEvents;
 const eventCities = () => ['All', ...[...new Set(allEvents().map(e => e.city))].sort()];
 
@@ -933,13 +938,15 @@ async function markRead(otherId) {
 // ───────────────────────── Layout ─────────────────────────
 // Items with a 4th element get a small dropdown of sub-pages under them.
 const NAV = [
-  ['qa','feed','Community',[['questions','questions','Community Q&A'],['resources','resources','Resources'],['about','who-are-we','Who are we']]],
-  ['swaps','exchange','Swaps'], ['members','members','People'], ['events','uk-events','Events'], ['beans','points','Coffee Beans'],
+  ['qa','feed','Community',[['questions','questions','Community Q&A'],['about','who-are-we','Who are we']]],
+  ['swaps','exchange','Swaps'], ['resources','resources','Resources'], ['events','uk-events','Event map'], ['members','members','People'], ['beans','points','Coffee Beans'],
   ['studio','studio','AI career studio',[['career','jobs','My applications'],['cv','cv','CV check'],['visa','visa-sponsors','Visa-sponsor checker'],['membership','membership','Plans']]],
   ['founder','founder','Start a venture']
 ];
 function htNav(text) {
-  if(lang!=='zh')return text;
+  if(lang!=='zh')return ({'AI career studio':'AI careers','Start a venture':'Startups'})[text]||text;
+  if(text==='Resources')return '资源库';
+  if(text==='Event map')return '活动地图';
   return ({'AI career studio':'AI 求职','My applications':'我的投递','Community':'社区','People':'找伙伴','Swaps':'互换','Events':'活动','Coffee Beans':'咖啡豆','Start a venture':'创业孵化','Plans':'方案与价格'})[text] || text;
 }
 function navKey(path) {
@@ -964,15 +971,17 @@ function closeNavMenu() {
   document.querySelectorAll('.nav-caret[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
 }
 function openNavMenu(caret) {
-  const item = NAV.find(n => n[0] === caret.dataset.navMenu);
+  const all=caret.dataset.navMenu==='all';
+  const item = all ? ['all','','', [['search','search','Search'], ...NAV.flatMap(row=>[row.slice(0,3),...(row[3] || [])])]] : NAV.find(n => n[0] === caret.dataset.navMenu);
   const menu = document.querySelector('#navMenu'), bar = caret.closest('.bar');
   if (!item?.[3] || !menu || !bar) return;
   const key = navKey(route().path);
+  menu.classList.toggle('hd-directory',all);
   menu.innerHTML = item[3].map(([id, hash, label]) => `<a href="#${hash}" aria-current="${id === key ? 'page' : 'false'}">${htNav(label)}</a>`).join('');
   menu.hidden = false;
   const group = caret.closest('.nav-group').getBoundingClientRect(), box = bar.getBoundingClientRect();
   menu.style.top = (group.bottom - box.top + 6) + 'px';
-  menu.style.left = Math.max(8, Math.min(group.left - box.left, box.width - menu.offsetWidth - 8)) + 'px';
+  menu.style.left = (all ? 8 : Math.max(8, Math.min(group.left - box.left, box.width - menu.offsetWidth - 8))) + 'px';
   caret.setAttribute('aria-expanded', 'true');
   translateNode(menu);
 }
@@ -993,11 +1002,13 @@ function renderHeader() {
   const key = navKey(route().path);
   window.HTConnect?.syncMotion();
   document.querySelector('#nav').innerHTML = NAV.map(([id, hash, label, subs]) => {
-    const link = `<a href="#${hash}" aria-current="${id === key ? 'page' : 'false'}">${htNav(label)}</a>`;
+    const short = ({'qa':'Feed','resources':'Library','events':'Map','studio':'AI careers'})[id];
+    const text = short && lang==='en' ? `<span class="hd-wide">${htNav(label)}</span><span class="hd-short">${short}</span>` : htNav(label);
+    const link = `<a href="#${hash}" aria-current="${id === key ? 'page' : 'false'}">${text}</a>`;
     if (!subs) return link;
     const inside = subs.some(([sid]) => sid === key);
     return `<span class="nav-group${inside ? ' has-current' : ''}">${link}<button type="button" class="nav-caret" data-nav-menu="${id}" aria-expanded="false" aria-controls="navMenu" aria-label="${lang==='zh'?'展开':'More in '}${htNav(label)}"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>`;
-  }).join('');
+  }).join('') + '<span class="nav-group hd-more"><button class="nav-caret" type="button" data-nav-menu="all" aria-controls="navMenu" aria-expanded="false" aria-label="'+(lang==='zh'?'所有功能':'All pages')+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></span>';
   closeNavMenu();
   const unread = unreadCount();
   account.innerHTML = `<label class="lang-btn lang-pick" data-no-translate title="Language · 语言"><span aria-hidden="true">${LANGS.find(l => l[0] === lang)?.[3] || 'EN'}</span><select id="langSelect" aria-label="Language / 语言">${LANGS.map(([code, name]) => `<option value="${code}" lang="${code}"${code === lang ? ' selected' : ''}>${name}</option>`).join('')}</select></label><a class="icon-btn" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>` + (me
@@ -1056,7 +1067,7 @@ function render() {
     const field=app.querySelector(`[data-hc-field="${draftFocus}"]`);
     field?.focus({preventScroll:true});field?.setSelectionRange(...selection);
   }
-  if (path === 'uk-events' && document.querySelector('#eventMap') && window.L) showEventMap();
+  if (path === 'uk-events' && document.querySelector('#eventMap')) showEventMap();
   if (path === 'visa-sponsors' && !db.failed) loadSponsors();
   if (path === 'cv' && !db.failed) afterCvRender();
   if (path === 'jobs' && !db.failed) afterJobsRender();
@@ -1097,10 +1108,11 @@ function homePage() {
   return `<div class="home lp hc-main">
     ${HTConnect.hero()}
     ${HTConnect.beanBar()}
+    ${window.HTDiscovery?.home(events)||''}
     ${HTConnect.support()}
     ${feed.length ? `<section class="lp-section" aria-labelledby="feedTitle"><div class="topline"><h2 class="section-title" id="feedTitle">Latest from the community</h2><a class="btn" href="#feed">Open the Feed</a></div><div class="feed feed-preview">${feed.map(feedCard).join('')}</div></section>` : HTConnect.ideas()}
     ${me && matchesFor(me.id).length ? `<section class="lp-section" aria-labelledby="forYouTitle"><div class="topline"><h2 class="section-title" id="forYouTitle">People for you</h2><a class="btn" href="#matches">See all</a></div><div class="match-strip">${matchesFor(me.id).map(m => `<a class="card match-mini" href="#member-${esc(m.p.id)}">${avatar(m.p.id)}<span><strong>${esc(m.p.name)}</strong><small>${esc((m.canHelpMe.length ? 'Can help with ' + m.canHelpMe.slice(0, 2).join(', ') : 'Looking for ' + m.iCanHelp.slice(0, 2).join(', ')))}</small></span></a>`).join('')}</div></section>` : ''}
-    ${events.length ? `<section class="lp-section" aria-labelledby="communityEvents"><div class="topline"><h2 class="section-title" id="communityEvents">Coming up</h2><a class="btn" href="#uk-events">UK Tech Events</a></div>
+    ${!window.HTDiscovery && events.length ? `<section class="lp-section" aria-labelledby="communityEvents"><div class="topline"><h2 class="section-title" id="communityEvents">Coming up</h2><a class="btn" href="#uk-events">UK Tech Events</a></div>
       <div class="event-cards">${events.map(e => `<article class="card"><span class="tag">${esc(e.date)} · ${esc(e.city)}</span><h3>${esc(e.name)}</h3><p class="summary">${esc(e.venue||'')}</p><a class="btn" href="#uk-events">See event</a></article>`).join('')}</div></section>` : ''}
     ${installCard()}
     ${TESTIMONIALS.length ? `<section class="lp-section" aria-labelledby="voicesTitle"><h2 class="section-title" id="voicesTitle">From our members</h2><div class="lp-quotes">${TESTIMONIALS.map(t => `<figure class="card lp-quote"><blockquote>“${esc(t.quote)}”</blockquote><figcaption><strong>${esc(t.name)}</strong> · ${esc(t.role)}</figcaption></figure>`).join('')}</div></section>` : ''}
@@ -1147,7 +1159,7 @@ function feedCard({kind, item}) {
       <div class="feed-cap"><h3>${esc(r.title)} ↗</h3><div class="feed-meta"><span>${esc(domain(url))}</span><span>↑ ${resourceVotes(r.id)}</span></div></div></a>`;
   }
   const e = item;
-  return `<a class="feed-card" href="#uk-events"><div class="feed-cover"><div class="feed-date"><strong>${esc(e.date)}</strong><span>${esc(e.city)}</span></div><span class="feed-kind">Event</span></div>
+  return `<a class="feed-card" href="#uk-events?event=${esc(encodeURIComponent(e.id))}"><div class="feed-cover"><div class="feed-date"><strong>${esc(e.date)}</strong><span>${esc(e.city)}</span></div><span class="feed-kind">Event</span></div>
     <div class="feed-cap"><h3>${esc(e.name)}</h3><div class="feed-meta"><span>${e.venue ? esc(e.venue) : 'Venue to be confirmed'}</span></div></div></a>`;
 }
 function feedPage() {
@@ -1191,7 +1203,7 @@ function memberResult(p) {
     <div class="member-dir-actions">${me && p.id !== me.id ? `<a class="btn primary small" href="#messages-${esc(p.id)}">Message</a>` : ''}<a class="btn small" href="#member-${esc(p.id)}">View profile</a></div></article>`;
 }
 function eventResult(e) {
-  return `<article class="card event-result"><span class="tag">${esc(e.date)} · ${esc(e.city)}</span><h3>${esc(e.name)}</h3>${e.venue ? `<p class="meta">${esc(e.venue)}</p>` : ''}<div class="actions"><a class="btn small" href="#uk-events">See event</a></div></article>`;
+  return `<article class="card event-result"><span class="tag">${esc(e.date)} · ${esc(e.city)}</span><h3>${esc(e.name)}</h3>${e.venue ? `<p class="meta">${esc(e.venue)}</p>` : ''}<div class="actions"><a class="btn small" href="#uk-events?event=${esc(encodeURIComponent(e.id))}">See event</a></div></article>`;
 }
 function searchResults(params) {
   const query = params.get('q') || '';
@@ -1357,23 +1369,38 @@ function resourcePage(id) {
   const votes = resourceVotes(r.id);
   const voted = Boolean(me && db.resourceVotes.some(v => v.resource_id === r.id && v.member_id === me.id));
   const canEdit = me && (r.author_id === me.id || isAdmin());
-  const media = video && ui.autoplay === r.id
+  const playing = video && ui.autoplay === r.id;
+  const media = playing
     ? `<div class="player-frame res-player"><iframe src="${esc(video.embed)}" title="${esc(r.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
     : resCover(r, true);
+  const related = db.resources.filter(x => x.status === 'approved' && x.category === r.category && x.id !== r.id)
+    .sort((a,b) => Number(!!b.is_pick) - Number(!!a.is_pick) || resourceVotes(b.id) - resourceVotes(a.id)).slice(0,3);
+  const next = r.category === 'Communities & events' ? ['uk-events','Find a group for a UK tech event','去活动地图找同行伙伴']
+    : r.category === 'Job hunting' ? ['studio','Work on a job application','去求职工作台准备申请']
+    : ['exchange','Find a learning partner','去互换区找学习伙伴'];
   const open = video ? `Watch on ${video.site} ↗` : r.format === 'Software' ? 'Get it ↗' : 'Open the resource ↗';
-  return `<section class="detail res-detail"><a class="back" href="#resources">← Resources</a>
-    <article class="card">${media}
+  return `<section class="detail res-detail rs-detail"><a class="back" href="#resources">← Resources</a>
+    <article class="card rs-overview${playing?' rs-playing':''}"><div class="rs-art">${media}${!playing && Object.hasOwn(RES_ART,r.category) ? `<div class="rs-fallback" aria-hidden="true">${RES_ART[r.category]}</div>` : ''}</div>
+      <div class="rs-copy">
       <div class="q-tags"><span class="tag fmt">${formatLabel(r.format)}</span><span class="tag">${esc(r.category)}</span><span class="tag soft">${esc(r.cost)}</span>${r.is_pick ? '<span class="tag gold">★ HerTech pick</span>' : ''}${r.status !== 'approved' ? `<span class="tag warn">${r.status === 'pending' ? 'Waiting for review' : 'Not approved'}</span>` : ''}</div>
-      <h1>${esc(r.title)}</h1>
-      <p class="summary">${esc(r.description)}</p>
+      <h1 data-no-translate>${esc(r.title)}</h1>
+      <p class="summary" data-no-translate>${esc(r.description)}</p>
       <p class="meta">${url ? `<a class="ext-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer ugc">${esc(domain(url))} ↗</a> · ` : ''}${sharedBy(r)} · ${ago(r.created_at)}</p>
       <div class="actions">${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer ugc">${open}</a>` : ''}
         ${r.status === 'approved' ? `<button class="${voted ? 'voted' : ''}" aria-pressed="${voted}" data-action="res-vote" data-id="${esc(r.id)}">↑ Useful · ${votes}</button>` : ''}
         <button data-action="copy-link">Copy link</button>
         ${isAdmin() && r.status === 'approved' ? `<button data-action="res-review" data-id="${esc(r.id)}" data-status="approved" data-pick="${!r.is_pick}">${r.is_pick ? 'Remove from picks' : 'Make a HerTech pick'}</button>` : ''}
         ${canEdit ? `<button class="danger" data-action="delete" data-table="resources" data-id="${esc(r.id)}" data-after="#resources">Delete</button>` : ''}${r.status === 'approved' ? reportBtn('resource', r.id, r.author_id) : ''}</div>
+      </div>
     </article>
-    ${r.status === 'approved' ? `<section class="card res-comments" id="comments" aria-labelledby="commentsTitle"><div id="resComments">${resCommentsInner(r.id)}</div></section>` : ''}</section>`;
+    ${r.status === 'approved' ? `<div class="rs-discussion">
+      <section class="card res-comments" id="comments" aria-labelledby="commentsTitle"><div id="resComments">${resCommentsInner(r.id)}</div></section>
+      <aside class="card rs-related">
+        ${related.length ? `<h2><span class="rs-en">More in this topic</span><span class="rs-zh">同类资源</span></h2>
+        ${related.map(x=>`<a class="related-link" href="#r-${esc(x.id)}"><span data-no-translate>${esc(x.title)}</span><small>${formatLabel(x.format)}</small></a>`).join('')}` : ''}
+        <a class="rs-next" href="#${next[0]}"><span class="rs-en">${next[1]}</span><span class="rs-zh">${next[2]}</span><span aria-hidden="true">→</span></a>
+      </aside>
+    </div>` : ''}</section>`;
 }
 // Comments under a resource: newest conversations first, replies underneath in the order they were written.
 function resCommentsInner(resourceId) {
@@ -1448,38 +1475,59 @@ function resourceCard(r, query = '', compact = false) {
   const votes = resourceVotes(r.id);
   const voted = Boolean(me && db.resourceVotes.some(v => v.resource_id === r.id && v.member_id === me.id));
   const canEdit = !compact && me && (r.author_id === me.id || isAdmin());
-  return `<article class="card res-card${r.is_pick ? ' pick' : ''}">${compact ? '' : resCover(r, true)}
+  const cover = compact ? '' : `<div class="rs-art">${resCover(r,true)}${Object.hasOwn(RES_ART,r.category) ? `<div class="rs-fallback" aria-hidden="true">${RES_ART[r.category]}</div>` : ''}</div>`;
+  return `<article class="card res-card${r.is_pick ? ' pick' : ''}${compact ? '' : ' rs-tile'}">${cover}
     <div class="q-tags"><span class="tag fmt">${formatLabel(r.format)}</span><span class="tag">${esc(r.category)}</span><span class="tag soft">${esc(r.cost)}</span>${r.is_pick ? '<span class="tag gold">★ HerTech pick</span>' : ''}${r.status !== 'approved' ? `<span class="tag warn">${r.status === 'pending' ? 'Waiting for review' : 'Not approved'}</span>` : ''}</div>
-    <h3><a class="link" href="#r-${esc(r.id)}">${query ? mark(r.title, query) : esc(r.title)}</a></h3>
+    <h3><a class="link" href="#r-${esc(r.id)}" data-no-translate>${query ? mark(r.title, query) : esc(r.title)}</a></h3>
     <p class="meta">${url ? `<a class="ext-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer ugc">${esc(domain(url))} ↗</a>` : ''}</p>
-    <p class="summary">${query ? snippet(r.description, query, 220) : esc(r.description)}</p>
-    <div class="meta">${sharedBy(r)} · ${ago(r.created_at)}</div>
-    <div class="actions">${r.status === 'approved' ? `<button class="${voted ? 'voted' : ''}" aria-pressed="${voted}" data-action="res-vote" data-id="${esc(r.id)}">↑ Useful · ${votes}</button><a class="btn" href="#r-${esc(r.id)}?to=comments">💬 Comments · ${commentsOn('resource', r.id).length}</a>` : ''}
+    <p class="summary" data-no-translate>${query ? snippet(r.description, query, 220) : esc(r.description)}</p>
+    <div class="meta rs-by">${sharedBy(r)} · ${ago(r.created_at)}</div>
+    <div class="actions">${r.status === 'approved' ? `<button class="${voted ? 'voted' : ''}" aria-pressed="${voted}" data-action="res-vote" data-id="${esc(r.id)}">↑ Useful · ${votes}</button><a class="btn" href="#r-${esc(r.id)}?to=comments">Comments · ${commentsOn('resource', r.id).length}</a>` : ''}
     ${!compact && isAdmin() && r.status === 'approved' ? `<button data-action="res-review" data-id="${esc(r.id)}" data-status="approved" data-pick="${!r.is_pick}">${r.is_pick ? 'Remove from picks' : 'Make a HerTech pick'}</button>` : ''}
     ${canEdit ? `<button class="danger" data-action="delete" data-table="resources" data-id="${esc(r.id)}">Delete</button>` : ''}${compact || r.status !== 'approved' ? '' : reportBtn('resource', r.id, r.author_id)}</div></article>`;
 }
 function resourcesPage() {
   const text = ui.resText;
-  return `<section class="home"><div class="page-head"><div class="topline"><h1>Resources</h1><button class="primary" data-action="share-resource">Share a resource</button></div>
-    <p class="section-note">Learning, job-hunting and career resources hand-picked by HerTech and shared by members. Every member submission is reviewed by the HerTech team before it appears, so only the good stuff gets through.</p>
+  const tr = (en,zh) => lang === 'zh' ? zh : en;
+  const published = db.resources.filter(r=>r.status === 'approved');
+  return `<section class="home rs-library"><div class="page-head"><div class="topline">
+    <div><h1>${tr('Resource library','资源库')}</h1>
+    <p class="section-note">${tr('Courses, tools and job boards shared by members and reviewed by HerTech.','发现成员分享的课程、实用工具和求职网站。每份公开资源都经 HerTech 团队审核。')}</p></div>
+    <button class="primary" data-action="share-resource"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Share a resource</button></div>
     ${isAdmin() ? `<div class="actions"><a class="btn" href="#resources-review">Review queue · ${db.resources.filter(r => r.status === 'pending').length}</a>${db.resources.some(r => r.status === 'approved' && !r.image_url) ? `<button data-action="find-covers">Find missing cover images</button>` : ''}</div>` : ''}</div>
-    <div class="format-tabs" role="group" aria-label="Filter by type">${[['All', 'All types'], ...RES_FORMATS].map(([f, label]) => `<button type="button" data-action="res-format" data-topic="${f}" aria-pressed="${f === ui.resFormat}">${label} <span>${db.resources.filter(r => r.status === 'approved' && (f === 'All' || (r.format || 'Website') === f)).length}</span></button>`).join('')}</div>
-    <div class="tabs" aria-label="Filter by category">${['All', ...RES_CATS].map(c => `<button data-action="res-cat" data-topic="${esc(c)}" aria-pressed="${c === ui.resCat}">${esc(c)}</button>`).join('')}</div>
-    <div class="filter-row"><label class="visually-hidden" for="resText">Filter resources</label><input id="resText" data-live="resources" type="search" placeholder="Filter resources" value="${esc(text)}">
+    <div class="rs-filters" role="search" aria-label="Filter resources">
+    <div class="filter-row"><label class="rs-search"><span class="visually-hidden">Filter resources</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="7.5"/><path stroke-linecap="round" d="m16 16 5 5"/></svg>
+      <input id="resText" data-live="resources" type="search" placeholder="${tr('Search resources','搜索标题、主题或网站')}" value="${esc(text)}"></label>
       <select id="resCost" data-live="resources" aria-label="Cost">${['All', ...COSTS].map(c => `<option value="${esc(c)}" ${c === ui.resCost ? 'selected' : ''}>${c === 'All' ? 'Any cost' : esc(c)}</option>`).join('')}</select></div>
+    <div class="format-tabs" role="group" aria-label="Filter by type">${[['All', 'All types'], ...RES_FORMATS].map(([f, label]) => `<button type="button" data-action="res-format" data-topic="${f}" aria-pressed="${f === ui.resFormat}">${label} <span>${published.filter(r => f === 'All' || (r.format || 'Website') === f).length}</span></button>`).join('')}</div>
+    <div class="tabs" role="group" aria-label="Filter by category">${['All', ...RES_CATS].map(c => `<button data-action="res-cat" data-topic="${esc(c)}" aria-pressed="${c === ui.resCat}">${esc(c)}</button>`).join('')}</div>
+    </div>
     <div id="liveList">${resourceList()}</div></section>`;
 }
 function resourceList() {
   const words = terms(ui.resText);
+  const matches = r => {
+    if (!words.length) return true;
+    const labels = [r.category,formatLabel(r.format),r.cost].filter(Boolean);
+    const searchable = [r.title,r.description,r.url,...labels,...labels.map(langPart)].join(' ').toLowerCase();
+    return words.every(w=>searchable.includes(w));
+  };
   const visible = db.resources.filter(r => (ui.resCat === 'All' || r.category === ui.resCat) && (ui.resFormat === 'All' || (r.format || 'Website') === ui.resFormat) && (ui.resCost === 'All' || r.cost === ui.resCost)
-    && (!words.length || words.every(w => (r.title + ' ' + r.description + ' ' + r.url).toLowerCase().includes(w))));
+    && matches(r));
   const approved = visible.filter(r => r.status === 'approved');
   const picks = approved.filter(r => r.is_pick);
   const shared = approved.filter(r => !r.is_pick).sort((a, b) => resourceVotes(b.id) - resourceVotes(a.id));
   const mine = me ? visible.filter(r => r.status !== 'approved' && r.author_id === me.id) : [];
-  return `${mine.length ? `<h2 class="section-title">Your submissions</h2><div class="res-grid">${mine.map(r => resourceCard(r, ui.resText)).join('')}</div>` : ''}
-    <h2 class="section-title">★ HerTech picks</h2>${picks.length ? `<div class="res-grid">${picks.map(r => resourceCard(r, ui.resText)).join('')}</div>` : '<p class="empty">No picks in this category yet.</p>'}
-    <h2 class="section-title">Shared by members</h2>${shared.length ? `<div class="res-grid">${shared.map(r => resourceCard(r, ui.resText)).join('')}</div>` : '<p class="empty">Nothing shared here yet. Know a great course, guide or job board? Share it.</p>'}`;
+  const filtered = ui.resText || ui.resCat !== 'All' || ui.resFormat !== 'All' || ui.resCost !== 'All';
+  const total = approved.length + mine.length;
+  const group = (title,items) => items.length ? `<section><h2 class="section-title">${title}<small>${items.length}</small></h2>
+    <div class="res-grid">${items.map(r=>resourceCard(r,ui.resText)).join('')}</div></section>` : '';
+  const count = lang === 'zh' ? `找到 ${total} 份资源` : `${total} ${total===1?'result':'results'}`;
+  return `${filtered ? `<div class="rs-results"><span role="status">${count}</span>
+      <button type="button" class="link-btn" data-action="res-reset">${lang==='zh'?'清除筛选':'Clear filters'}</button></div>` : ''}
+    ${group('Your submissions',mine)}${group('★ HerTech picks',picks)}${group('Shared by members',shared)}
+    ${total ? '' : `<p class="empty">${filtered ? (lang === 'zh' ? '没有匹配的资源。请换个关键词，或清除筛选后重新查看。' : 'No matching resources. Try another keyword or clear the filters.') : 'Nothing shared here yet. Know a great course, guide or job board? Share it.'}</p>`}`;
 }
 function reviewPage() {
   if (!isAdmin()) return '<section class="detail"><a class="back" href="#resources">← Resources</a><p class="empty">Only the HerTech team can review submissions.</p></section>';
@@ -1679,62 +1727,160 @@ function visibleEvents() {
   const today = ukDate();
   return allEvents().filter(event => event.ends >= today && (ui.city === 'All' || event.city === ui.city));
 }
+const evText = (en, zh) => lang === 'zh' ? zh : en;
+const evCount = (n, word, zh) => evText(n + ' ' + word + (n === 1 ? '' : 's'), n + ' ' + zh);
+const evIcons = {
+  pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  people:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 20v-1c0-6 14-6 14 0v1m1-16a4 4 0 0 1 0 8m1 3q4 1 4 5',
+  chat:'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-4a2 2 0 0 1-1-2V7a3 3 0 0 1 3-3ZM7 9h10M7 13h6',
+  down:'m6 9 6 6 6-6'
+};
+const evIcon = name => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${evIcons[name]}"/></svg>`;
 function eventsPage() {
+  const cities = eventCities();
+  if (!cities.includes(ui.city)) ui.city = 'All';
+  const id = route().params.get('event');
+  const linked = id && allEvents().find(e => e.id === id && e.ends >= ukDate());
+  if (linked && app.querySelector('.ev-hub')?.dataset.evLink !== id) {
+    if (ui.city !== 'All' && ui.city !== linked.city) ui.city = 'All';
+    ui.expandedEvents.add(id);
+    // Wait for the hash-change handler to finish its initial page scroll.
+    requestAnimationFrame(() => {
+      if (route().path === 'uk-events' && route().params.get('event') === id) focusEvent(id);
+    });
+  }
   const events = visibleEvents();
-  if (!eventCities().includes(ui.city)) ui.city = 'All';
   const centre = ui.city !== 'All' && CITY_CENTRES[ui.city] ? CITY_CENTRES[ui.city] : [54.5, -2.5];
   const mapLink = 'https://www.openstreetmap.org/#map=' + (ui.city === 'All' ? 5 : 12) + '/' + centre.join('/');
-  return `<section class="home"><div class="topline"><h1>Upcoming UK tech events</h1>${isAdmin() ? '<button class="primary" data-action="new-event">Add an event</button>' : ''}</div><p class="section-note">Going to one of these? Start a group so you don’t have to walk in alone.</p>
-    <div class="tabs" aria-label="Filter by city">${eventCities().map(area => `<button data-action="city" data-topic="${esc(area)}" aria-pressed="${area === ui.city}">${esc(area)}</button>`).join('')}</div>
-    <div id="eventMap" class="map-frame" role="region" aria-label="UK tech events map"></div>
-    <a class="map-link" href="${mapLink}" target="_blank" rel="noopener noreferrer">Open in OpenStreetMap ↗</a>
-    <div class="event-list">${events.map((event, index) => `<article class="card"><div class="meta">${esc(event.date)} · ${esc(event.city)}${event.venue ? ' · ' + esc(event.venue) : ' · Venue to be confirmed'}</div><h2>${index + 1}. ${esc(event.name)}</h2><div class="actions">${event.marker ? `<button data-action="pin" data-id="${index}">Show on map</button>` : ''}${safeUrl(event.url) ? `<a href="${esc(event.url)}" target="_blank" rel="noopener noreferrer">Organiser details ↗</a>` : ''}${isAdmin() && db.events.length ? `<button class="danger" data-action="delete-event" data-id="${esc(event.id)}">Remove event</button>` : ''}</div>${db.failed ? '' : eventCommunity(event.id)}</article>`).join('') || '<p class="empty">No upcoming events are listed here. See the organiser’s calendar for more.</p>'}</div>
-    <a class="map-link" href="https://www.techuk.org/events" target="_blank" rel="noopener noreferrer">See more events on techUK ↗</a></section>`;
+  const groupTotal = db.failed ? 0 : db.groups.filter(group => events.some(e => e.id === group.event_id)).length;
+  const tr = evText;
+  return `<section class="home ev-hub" data-ev-link="${esc(linked?.id)}" aria-labelledby="ev-title">
+    <div class="ev-intro"><div>
+      <div class="hc-kicker"><i aria-hidden="true"></i>${tr('UK tech events','英国科技活动地图')}</div>
+      <h1 id="ev-title">${tr('Find someone to go with.', '先认识，再一起去。')}</h1>
+      <p>${tr('Pick an event, meet the group and agree where to meet before you set off.', '选一场活动，看看谁也想去。先聊聊感兴趣的话题，再约好在哪里碰面。')}</p>
+    </div>${isAdmin() ? `<button class="primary" data-action="new-event">${tr('Add an event','添加活动')}</button>` : ''}</div>
+    <div class="tabs ev-cities" role="group" aria-label="Filter by city">${cities.map(area => `<button data-action="city" data-topic="${esc(area)}" aria-pressed="${area === ui.city}">${area === 'All' ? tr('All cities','全部城市') : esc(area)}</button>`).join('')}</div>
+    ${id && !linked ? `<p class="ev-notice">${tr('This event is no longer listed. Explore other upcoming events below.', '这场活动已不在近期列表中，欢迎查看其他活动。')}</p>` : ''}
+    <div class="ev-layout">
+      <aside class="ev-map">
+        <div id="eventMap" class="map-frame" role="region" aria-label="UK tech events map"></div>
+        <div class="ev-map-foot"><span>${window.L ? tr('Outline pins show approximate locations.', '空心标记代表大致位置。') : tr('Check the venue with the organiser.', '具体地点请以主办方信息为准。')}</span>
+          <a class="map-link" href="${mapLink}" target="_blank" rel="noopener noreferrer">${tr('Open in OpenStreetMap ↗','打开 OpenStreetMap ↗')}</a></div>
+      </aside>
+      <div class="event-list">
+        <div class="ev-list-head"><h2>${tr('Coming up','近期活动')}</h2><span role="status">${evCount(events.length,'event','场活动')}${db.failed ? '' : ' · ' + evCount(groupTotal,'group','个小组')}</span></div>
+        ${events.map(eventCard).join('') || `<div class="empty"><p>${tr('No upcoming events are listed here. See the organiser’s calendar for more.', '这里暂时没有近期活动，也可以查看主办方的活动日历。')}</p>
+        ${ui.city === 'All' ? '' : `<button data-action="city" data-topic="All">${tr('See all cities','查看全部城市')}</button>`}</div>`}
+        <a class="map-link" href="https://www.techuk.org/events" target="_blank" rel="noopener noreferrer">${tr('See more events on techUK ↗','前往 techUK 查看更多活动 ↗')}</a>
+      </div>
+    </div>
+  </section>`;
+}
+function eventCard(event, index) {
+  const tr = evText;
+  return `<article class="card ev-card" tabindex="-1" data-ev-id="${esc(event.id)}" aria-labelledby="ev-title-${index}">
+    <div class="ev-meta"><span class="ev-number">${index + 1}</span><strong>${esc(event.date)}</strong>
+      ${eventLocation(event) ? `<button class="ev-pin" data-action="pin" data-id="${index}">${evIcon('pin')}${tr('Show on map','查看地图')}</button>` : ''}</div>
+    <h3 id="ev-title-${index}" data-no-translate>${esc(event.name)}</h3>
+    <div class="ev-place"><span>${esc(event.city)} · ${event.venue ? esc(event.venue) : tr('Venue to be confirmed','具体地点待确认')}</span>
+    ${safeUrl(event.url) ? `<a href="${esc(event.url)}" target="_blank" rel="noopener noreferrer">${tr('Organiser details ↗','主办方详情 ↗')}</a>` : ''}</div>
+    ${isAdmin() && db.events.length ? `<button class="danger" data-action="delete-event" data-id="${esc(event.id)}">${tr('Remove event','移除活动')}</button>` : ''}
+    ${db.failed ? '' : eventCommunity(event.id)}
+  </article>`;
 }
 function eventCommunity(id) {
+  const tr = evText;
+  const key = esc(id);
   const groups = db.groups.filter(g => g.event_id === id);
   const comments = commentsOn('event', id);
-  return `<details class="event-community" data-event-community="${id}"${ui.expandedEvents.has(id) ? ' open' : ''}>
-    <summary>Groups & discussion · ${groups.length} groups · ${comments.length} comments</summary>
-    <div class="actions"><button class="primary" data-action="event-group" data-id="${id}">Start a group</button><button data-action="event-comment" data-id="${id}">Leave a comment</button></div>
-    ${groups.length ? '<h3>Open groups</h3>' + groups.map(g => {
-      const members = db.groupMembers.filter(x => x.group_id === g.id).map(x => x.member_id);
+  const membersByGroup = new Map(groups.map(g => [g.id, db.groupMembers.filter(x => x.group_id === g.id).map(x => x.member_id)]));
+  const people = [...new Set(groups.flatMap(g => [g.author_id, ...membersByGroup.get(g.id)]))].filter(person => profile(person));
+  return `<div class="ev-people">
+    ${people.length ? `<div class="ev-faces">${people.slice(0, 4).map(member => `<a href="#member-${esc(member)}" aria-label="${esc(nameOf(member))}" title="${esc(nameOf(member))}">${avatar(member,'sm')}</a>`).join('')}</div>
+      <span>${tr('Meet the group', '认识同行伙伴')}</span>` : `<span>${groups.length ? tr('Find a group', '寻找同行伙伴') : tr('Looking for company?', '想找人一起去？')}</span>`}
+    ${!groups.length ? `<button class="primary" data-action="event-group" data-id="${key}">${evIcon('people')} ${tr('Start a group','发起组队')}</button>` : `<button class="primary" data-ev-focus="${key}">${evIcon('people')}${tr('View groups','查看小组')}</button>`}
+  </div>
+  <details class="event-community" data-event-community="${key}"${ui.expandedEvents.has(id) ? ' open' : ''}>
+    <summary><span>${evIcon('people')}${evCount(groups.length,'group','个小组')}</span><span>${evIcon('chat')}${evCount(comments.length,'comment','条讨论')}</span>${evIcon('down')}</summary>
+    ${groups.length ? `<div class="ev-team-head"><h4>${tr('Open groups','同行小组')}</h4><button data-action="event-group" data-id="${key}">${tr('Start a group','发起组队')}</button></div>` + groups.map(g => {
+      const members = membersByGroup.get(g.id);
       const host = me?.id === g.author_id, joined = Boolean(me && members.includes(me.id));
-      return `<section class="event-team"><strong>${esc(g.title)}</strong><p class="summary">${esc(g.body)}</p><div class="meta">Organised by ${who(g.author_id)} · ${members.length} joined</div>
-        ${members.length ? `<p class="meta">Members: ${members.map(who).join(', ')}</p>` : ''}
-        <div class="actions">${host ? `<button class="danger" data-action="delete" data-table="event_groups" data-id="${esc(g.id)}">Delete group</button>` : `<button data-action="group-join" data-id="${id}" data-target="${esc(g.id)}">${joined ? 'Leave group' : 'Join group'}</button>`}
-        <button data-action="event-comment" data-id="${id}" data-target="${esc(g.id)}">Message the group</button>${reportBtn('event_group', g.id, g.author_id)}</div></section>`;
+      return `<section class="event-team"><strong data-no-translate>${esc(g.title)}</strong><p class="summary" data-no-translate>${esc(g.body)}</p><div class="meta">${tr('Organised by','发起人')} ${who(g.author_id)} · ${tr(members.length + ' joined', members.length + ' 人加入')}</div>
+        ${members.length ? `<p class="meta">${tr('Members', '组员')} · ${members.map(who).join(', ')}</p>` : ''}
+        <div class="actions">${host ? `<button class="danger" data-action="delete" data-table="event_groups" data-id="${esc(g.id)}">${tr('Delete group','解散小组')}</button>` : `<button class="${joined ? '' : 'primary'}" data-action="group-join" data-id="${key}" data-target="${esc(g.id)}">${joined ? tr('Leave group','退出小组') : tr('Join group','加入小组')}</button>`}
+        <button data-action="event-comment" data-id="${key}" data-target="${esc(g.id)}">${tr('Post to group','向小组留言')}</button>${reportBtn('event_group', g.id, g.author_id)}</div></section>`;
     }).join('') : ''}
-    <h3>Event discussion</h3>
+    <div class="ev-team-head"><h4>${tr('Event discussion','活动讨论')}</h4><button data-action="event-comment" data-id="${key}">${tr('Leave a comment','留言')}</button></div>
+    <p class="ev-privacy">${tr('The discussion is public. Arrange personal details in a private message.', '活动讨论会公开显示，联系方式等个人信息请通过私信交换。')}</p>
     ${comments.length ? `<ul class="comment-list">${comments.map(c => {
       const parent = comments.find(x => x.id === c.reply_to);
       const group = groups.find(x => x.id === c.group_id);
-      return `<li${parent ? ' class="event-reply"' : ''}>${who(c.author_id)} <small>${ago(c.created_at)}</small>${parent ? ` <small>replying to ${esc(nameOf(parent.author_id))}</small>` : group ? ` <small>to “${esc(group.title)}”</small>` : ''}
-        <p class="summary">${esc(c.body)}</p><button type="button" class="link-btn" data-action="event-reply" data-id="${id}" data-target="${esc(c.id)}">Reply</button>${me && (c.author_id === me.id || isAdmin()) ? ` <button class="link-btn danger" data-action="delete" data-table="comments" data-id="${esc(c.id)}">Delete</button>` : ''} ${reportBtn('comment', c.id, c.author_id)}</li>`;
-    }).join('')}</ul>` : '<p class="summary">No comments yet.</p>'}</details>`;
+      return `<li${parent ? ' class="event-reply"' : ''}>${who(c.author_id)} <small>${ago(c.created_at)}</small>${parent ? ` <small>${tr('replying to', '回复')} ${esc(nameOf(parent.author_id))}</small>` : group ? ` <small>${tr('to','给')} “${esc(group.title)}”</small>` : ''}
+        <p class="summary" data-no-translate>${esc(c.body)}</p><button type="button" class="link-btn" data-action="event-reply" data-id="${key}" data-target="${esc(c.id)}">${tr('Reply','回复')}</button>${me && (c.author_id === me.id || isAdmin()) ? ` <button class="link-btn danger" data-action="delete" data-table="comments" data-id="${esc(c.id)}">${tr('Delete','删除')}</button>` : ''} ${reportBtn('comment', c.id, c.author_id)}</li>`;
+    }).join('')}</ul>` : `<p class="summary">${tr('No comments yet.', '还没有留言，来打个招呼吧。')}</p>`}</details>`;
 }
 app.addEventListener('toggle', event => {
   const id = event.target.dataset?.eventCommunity;
   if (!id || !event.target.isConnected) return;
   if (event.target.open) ui.expandedEvents.add(id); else ui.expandedEvents.delete(id);
 }, true);
+function focusEvent(id, groupsOnly = false) {
+  const card = [...app.querySelectorAll('[data-ev-id]')].find(node => node.dataset.evId === id);
+  if (!card) return;
+  const details = card.querySelector('.event-community');
+  if (details) {
+    details.open = true;
+    ui.expandedEvents.add(id);
+  }
+  const target = groupsOnly && details ? details.querySelector('summary') : card;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+}
+// Leaflet catches click events inside popups, so listen on the way down.
+app.addEventListener('click', event => {
+  const button = event.target.closest('.ev-hub button');
+  if (!button) return;
+  if (button.dataset.evFocus) {
+    event.preventDefault();
+    focusEvent(button.dataset.evFocus, !!button.closest('.ev-card'));
+  } else if (button.dataset.action === 'city') {
+    if (route().params.has('event')) history.replaceState(history.state, '', '#uk-events');
+  } else if (button.dataset.action === 'pin' && !eventMap && window.HTOfflineMap) {
+    const ev = visibleEvents()[Number(button.dataset.id)];
+    const target = [...app.querySelectorAll('#eventMap [data-ev-focus]')].find(b => b.dataset.evFocus === ev?.id);
+    if (target) {
+      event.stopPropagation();
+      target.focus({preventScroll:true});
+      document.querySelector('#eventMap').scrollIntoView({block:'center'});
+    }
+  }
+}, true);
 function showEventMap() {
   const container = document.querySelector('#eventMap');
   if (!container) return;
-  if (!window.L) { container.textContent = 'The map is temporarily unavailable. Use an event’s map link to see its location.'; return; }
+  const events = visibleEvents();
+  if (!window.L) {
+    if (window.HTOfflineMap) return window.HTOfflineMap(container, events);
+    container.innerHTML = `<div class="ev-map-unavailable"><p>${evText('Map unavailable. Select an event or open its location in OpenStreetMap.', '地图暂时未加载，可选择活动，或在 OpenStreetMap 查看地点。')}</p>${events.map((e,i) => `<button data-ev-focus="${esc(e.id)}">${i+1} · ${esc(e.name)}</button>`).join('')}</div>`;
+    return;
+  }
   const L = window.L;
   const [west, south, east, north] = UK_BOX;
   eventMap = L.map(container, {maxZoom:19});
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(eventMap);
-  pins = visibleEvents().map((event, index) => {
-    if (!event.marker) return null;
-    const icon = L.divIcon({className:'event-pin' + (event.venue ? '' : ' approx'), html:String(index + 1), iconSize:[28,28], iconAnchor:[14,14]});
-    return L.marker(event.marker, {icon, title:event.name, alt:event.name}).addTo(eventMap)
-      .bindPopup('<strong>' + esc(event.name) + '</strong><br>' + esc(event.date + ' · ' + (event.venue || event.city + ' (approximate location)')) + (safeUrl(event.url) ? '<br><a target="_blank" rel="noopener noreferrer" href="' + esc(event.url) + '">Organiser details ↗</a>' : ''));
+  pins = events.map((event, index) => {
+    const location = eventLocation(event);
+    if (!location) return null;
+    const icon = L.divIcon({className:'event-pin' + (event.venue && event.marker ? '' : ' approx'), html:String(index + 1), iconSize:[30,30], iconAnchor:[15,15]});
+    const popup = `<strong>${esc(event.name)}</strong><br>${esc(event.date + ' · ' + (event.marker && event.venue || event.city + evText(' (approximate location)','（大致位置）')))}
+      ${safeUrl(event.url) ? `<br><a target="_blank" rel="noopener noreferrer" href="${esc(event.url)}">${evText('Organiser details ↗','主办方详情 ↗')}</a>` : ''}
+      <br><button class="primary" data-ev-focus="${esc(event.id)}">${db.failed ? evText('View event','查看活动') : evText('Groups & discussion','查看组队与讨论')}</button>`;
+    return L.marker(location, {icon, title:event.name, alt:event.name}).addTo(eventMap).bindPopup(popup);
   });
   const placed = pins.filter(Boolean);
   if (placed.length > 1) eventMap.fitBounds(L.featureGroup(placed).getBounds(), {padding:[32,32], maxZoom:16});
-  else if (placed.length === 1) eventMap.setView(placed[0].getLatLng(), 13);
+  else if (placed.length === 1) eventMap.setView(placed[0].getLatLng(), 12);
   else if (ui.city !== 'All' && CITY_CENTRES[ui.city]) eventMap.setView(CITY_CENTRES[ui.city], 12);
   else eventMap.fitBounds([[south, west], [north, east]]);
 }
@@ -1822,7 +1968,10 @@ document.addEventListener('change', event => {
 
 // ───────────────────────── CV check & membership ─────────────────────────
 // The pilot prices are informational. Only the server determines account allowances.
-const BILLING_TEST = true; // Display status only. New purchases are disabled independently.
+// Existing Stripe sandbox plans are kept separate from the new pricing enquiry.
+const BILLING_TEST = true;
+const PRO_PRICES = [['pro_weekly', 'Weekly', '£7.99', 'per week', ''], ['pro_monthly', 'Monthly', '£19.99', 'per month', ''], ['pro_quarterly', 'Every 3 months', '£49.99', 'every 3 months', 'Save 17%']];
+const MAX_PRICE = ['max_monthly', 'Monthly', '£39.99', 'per month', ''];
 const cv = {allow:null, allowFor:'', busy:false, mode:'deep', target:'', text:'', ad:'', fileNote:'', result:null, history:null, historyFor:'', team:null, teamNote:''};
 const cvMember = () => Boolean(cv.allow?.member_until);
 const cvTier = () => cv.allow?.tier || (cvMember() ? 'pro' : 'free');
@@ -2747,6 +2896,32 @@ function membershipPage() {
     <p class="form-note"><a href="#privacy">${tr('Privacy', '隐私政策')}</a> · <a href="#terms">${tr('Terms', '使用条款')}</a> · <a href="mailto:${esc(CONTACT_EMAIL)}">${esc(CONTACT_EMAIL)}</a></p>
   </section>`;
 }
+function sandboxPlans() {
+  if(!BILLING_TEST || !sb || !isAdmin())return '';
+  const zh=lang==='zh';
+  return `<details class="card ht-sandbox" data-no-translate>
+    <summary>${zh?'管理员 · 原会员方案测试':'Admin · Test original plans'}</summary>
+    <p>${zh?'仅限 Stripe 测试环境。请使用测试卡，勿填写真实银行卡信息。这里的价格与上方调研方案分开。':'Stripe sandbox only. Use Stripe test details, never a real card. These prices are independent of the proposals above.'}</p>
+    <div class="actions">${[...PRO_PRICES,MAX_PRICE].map(([id,label,price,period])=>`<button type="button" data-action="buy-plan" data-id="${esc(id)}" ${cvMember()?'disabled':''}>${id.startsWith('max')?'Max':'Pro'} · ${esc(price)} ${zh?({pro_monthly:'/ 月',pro_quarterly:'/ 季',pro_weekly:'/ 周',max_monthly:'/ 月'})[id]:esc(period)}</button>`).join('')}</div>
+    </details>`;
+}
+async function openTestPlan(id,button) {
+  if(!BILLING_TEST || !sb || !isAdmin() || !me || cvMember() || ![...PRO_PRICES,MAX_PRICE].some(row=>row[0]===id))return;
+  const epoch=accountEpoch;
+  button.disabled=true;
+  try {
+    const {data,error}=await sb.functions.invoke('billing',{body:{action:'checkout',plan:id}});
+    if(epoch!==accountEpoch || !isAdmin())return;
+    const target=new URL(data?.url||'',location.origin);
+    if(!error && target.origin==='https://checkout.stripe.com' && /^\/c\/pay\/cs_test_/.test(target.pathname)){
+      location.assign(target.href);
+      return;
+    }
+    throw Error();
+  } catch {
+    if(epoch===accountEpoch)tell(lang==='zh'?'未获取有效的 Stripe 测试链接，未跳转。':'A Stripe test checkout link was unavailable.');
+  } finally { if(button.isConnected)button.disabled=cvMember(); }
+}
 function memberStatusHtml() {
   const tr = (en, zh) => lang === 'zh' ? zh : en;
   if (!sb) return `<div class="cv-status">${tr('Account usage is available on the live site. You can still try the studio here.', '线上站点可查询账号用量。这里仍可体验工作台。')}</div>`;
@@ -2762,7 +2937,7 @@ function memberStatusHtml() {
   };
   const tier = cvMember() ? `${cvTier() === 'max' ? 'Max' : 'Pro'} · ${tr('until', '有效期至')} ${esc(fullDate(a.member_until))}` : tr('Free account', '免费账号');
   const portal = a.has_billing ? `<button type="button" class="small" data-action="billing-portal">${cvMember() ? tr('Manage or cancel', '管理或取消订阅') : tr('Payment history', '账单记录')}</button>` : '';
-  return `<div class="cv-status ok"><strong>${tier}</strong>${usage('fast', tr('Quick CVs', '快速定制'))}${usage('deep', tr('In-depth checks', '深度精修'))}${portal}</div>`;
+  return `<div class="cv-status ok"><strong>${tier}</strong>${usage('fast', tr('Quick CVs', '快速定制'))}${usage('deep', tr('In-depth checks', '深度精修'))}${portal}</div>${sandboxPlans()}`;
 }
 async function afterMembershipRender() {
   if (!me || !sb) return;
@@ -2939,6 +3114,11 @@ async function saveTeamReply(id) {
   tell('Reply sent.'); render();
 }
 // Job-search totals (no personal details) and the members who chose to join the talent pool.
+function maxMemberIds() {
+  const today = new Date().toISOString().slice(0, 10);
+  return new Set((db.memberships || []).filter(m => /^max/i.test(m.plan || '') && m.starts_on <= today && m.ends_on >= today).map(m => m.member_id));
+}
+
 function adminJobs() {
   const s = db.jobStats;
   if (!s) return '<h2 class="section-title">Job search</h2><p class="empty">Job data isn’t available yet. Run the latest database update in Supabase, then reload this page.</p>';
@@ -2952,13 +3132,14 @@ function adminJobs() {
     ['Applied through HerTech', s.via_hertech, 'With the extension or the apply queue']
   ];
   const STATUS = {applied:'Applied', interview:'Interview', offer:'Offer', rejected:'Rejected', withdrawn:'Withdrawn'};
-  const pool = [...(db.pool || [])].sort((a, b) => String(b.joined_at).localeCompare(String(a.joined_at)));
+  const maxIds = maxMemberIds();
+  const pool = [...(db.pool || [])].sort((a, b) => (maxIds.has(b.member_id) - maxIds.has(a.member_id)) || String(b.joined_at).localeCompare(String(a.joined_at)));
   const card = t => {
     const p = profile(t.member_id) || {};
     const cv = (db.poolCvs || []).find(c => c.member_id === t.member_id);
     const apps = (db.poolApps || []).filter(a => a.member_id === t.member_id);
     const facts = [p.stage, p.city].filter(Boolean).map(esc).join(' · ');
-    return `<article class="card"><h3 style="margin:0 0 4px">${who(t.member_id)}</h3><p class="meta">${facts ? facts + ' · ' : ''}<span>In the pool since</span> ${esc(fullDate(t.joined_at))}</p>
+    return `<article class="card"><h3 style="margin:0 0 4px">${who(t.member_id)}${maxIds.has(t.member_id) ? ' <span class="tag gold">Max</span>' : ''}</h3><p class="meta">${facts ? facts + ' · ' : ''}<span>In the pool since</span> ${esc(fullDate(t.joined_at))}</p>
       <details><summary>View CV</summary>${cv && cv.cv_text ? `<pre data-no-translate style="white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.5;margin:10px 0 0;padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;max-height:420px;overflow:auto">${esc(cv.cv_text)}</pre>` : '<p class="empty">No CV saved yet.</p>'}</details>
       ${apps.length ? `<details><summary>Applications <span>· ${apps.length}</span></summary><ul>${apps.map(a => `<li><span data-no-translate>${esc(a.company)}${a.role ? ' · ' + esc(a.role) : ''}</span> — ${STATUS[a.status] || esc(a.status)} · ${esc(fullDate(a.applied_on))}</li>`).join('')}</ul></details>` : ''}</article>`;
   };
@@ -3431,6 +3612,7 @@ document.addEventListener('click', async event => {
     case 'cv-word': cvDownloadWord(); return;
     case 'team-review-send': sendTeamReview(); return;
     case 'team-review-done': saveTeamReply(id); return;
+    case 'buy-plan': openTestPlan(id,button); return;
     case 'billing-portal': openBillingPortal(); return;
     case 'install-hide': try { localStorage.setItem('hertech-install-hidden', '1'); } catch {} render(); return;
     case 'membership': {
@@ -3445,6 +3627,7 @@ document.addEventListener('click', async event => {
     case 'answer-sort': ui.answerSort = topic; render(); return;
     case 'res-cat': ui.resCat = topic; render(); return;
     case 'res-format': ui.resFormat = topic; render(); return;
+    case 'res-reset': Object.assign(ui,{resCat:'All',resFormat:'All',resCost:'All',resText:''}); render(); document.querySelector('#resText')?.focus({preventScroll:true}); return;
     case 'play': ui.autoplay = id; ui.resReply = null; go('#r-' + id); return;
     case 'res-reply': ui.resReply = id ? {id, name:button.dataset.name} : null; renderResComments(); document.querySelector('#resCommentText')?.focus(); return;
     case 'swap-type': ui.swapType = topic; render(); return;
@@ -3455,10 +3638,10 @@ document.addEventListener('click', async event => {
       return;
     case 'pin': {
       const ev = visibleEvents()[Number(id)], pin = pins[Number(id)];
-      if (!ev || !ev.marker) return;
-      if (!eventMap || !pin) { const [lat, lon] = ev.marker; window.open('https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=16/' + lat + '/' + lon, '_blank', 'noopener,noreferrer'); return; }
+      if (!ev || !eventLocation(ev)) return;
+      if (!eventMap || !pin) { const [lat, lon] = eventLocation(ev); window.open('https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=16/' + lat + '/' + lon, '_blank', 'noopener,noreferrer'); return; }
       document.querySelector('#eventMap').scrollIntoView({block:'nearest'});
-      eventMap.setView(pin.getLatLng(), 16); pin.openPopup();
+      eventMap.setView(pin.getLatLng(), ev.marker && ev.venue ? 16 : 11); pin.openPopup();
       return;
     }
     case 'swap-image': {
@@ -3676,8 +3859,11 @@ app.addEventListener('input', event => {
 app.addEventListener('change', event => { if (event.target.dataset.live) liveFilter(event.target); });
 function liveFilter(el) {
   if (el.dataset.live === 'resources') {
-    ui.resText = document.querySelector('#resText').value;
-    ui.resCost = document.querySelector('#resCost').value;
+    const text = document.querySelector('#resText').value, cost = document.querySelector('#resCost').value;
+    // A trailing change on blur must not replace the link being clicked in the results.
+    if (ui.resText === text && ui.resCost === cost) return;
+    ui.resText = text;
+    ui.resCost = cost;
     document.querySelector('#liveList').innerHTML = resourceList();
   } else if (el.dataset.live === 'swaps') {
     ui.swapText = document.querySelector('#swapText').value;
@@ -3963,7 +4149,7 @@ async function setLang(next) {
   lang = next;
   try { localStorage.setItem(LANG_KEY, next); } catch {}
   setDocLang();
-  if (['home','community','studio','founder','membership','terms','privacy'].includes(route().path)||db.failed) render();
+  if (['home','community','studio','founder','membership','terms','privacy','resources','uk-events'].includes(route().path)||db.failed) render();
   else renderHeader();
   translateNode(document.body);
 }
