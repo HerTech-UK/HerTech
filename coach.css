@@ -1,0 +1,38 @@
+/* Evidence and feedback live next to the editable material. */
+#ht .hc-mentor{
+  min-width:0;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:11px;
+  border:1px solid #dce4fe;border-radius:16px;background:linear-gradient(130deg,#f2f5ff,#f9faff);
+}
+#ht .hc-mentor .hm-top,#ht .hm-tags{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#ht .hc-mentor .hm-top{justify-content:space-between;color:#27346d;font-size:15px;line-height:1.42}
+#ht .hc-mentor .hm-top span{font-size:12px;color:#344d98;letter-spacing:.01em}
+#ht .hc-mentor p{font-size:14px;line-height:1.62;color:#3d4c73}
+#ht .hc-mentor .hm-note{font-size:12.5px;color:#4d607a}
+#ht .hc-mentor .hm-caution{color:#754c13;background:#fff3d2;padding:7px 10px;border-radius:9px}
+#ht .hm-tags span{display:inline-flex;align-items:center;font-weight:600;font-size:13px;line-height:1.4;padding:5px 10px;border-radius:20px;white-space:normal}
+#ht .hm-tags .hm-no{color:#825407;background:#fff1cb}
+#ht .hm-tags .hm-yes{color:#105f51;background:#d8f3ed}
+#ht .hc-mentor :is(.hm-feedback,.hm-output){display:grid;gap:9px;min-width:0}
+#ht .hc-mentor .ht-btn{justify-self:start;min-width:0;white-space:normal}
+#ht .hc-mentor .ht-btn:disabled{cursor:not-allowed}
+#ht .hc-mentor .ht-field textarea{min-height:74px;width:100%;font-size:16px}
+#ht .hc-mentor :is(.hm-output,.hm-status):empty{display:none}
+#ht .hm-source{padding:10px 13px;border-radius:11px;background:#fff;max-height:230px;overflow:auto;scrollbar-width:thin}
+#ht .hm-source b{font-size:13px;color:#2c45af}
+#ht .hm-source p,#ht .hm-output .hm-suggestion{white-space:pre-wrap;overflow-wrap:anywhere}
+#ht .hm-source p+b{display:block;margin-top:10px}
+#ht .hm-output .hm-suggestion{color:#142647;background:#fff;padding:14px 16px;border-radius:12px;font-size:15px}
+#ht .hc-mentor .hm-status{font-size:14px;color:#4d3c21}
+#ht .hc-mentor .ht-check{font-size:14px}
+@media(max-width:500px){
+  #ht .hc-mentor{padding:13px;gap:10px}
+  #ht .hc-mentor .hm-top{font-size:14px}
+  #ht .hc-mentor .ht-btn{min-height:44px}
+}
+@media print{#ht .hc-mentor{display:none!important}}
+#ht-founder #hf-coach:not(:empty){margin-top:18px;border-radius:17px;background:#eef2ff;padding:16px 18px;color:#203365}
+#ht-founder #hf-coach summary{cursor:pointer;font-weight:650;color:#293fc6}
+#ht-founder #hf-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;line-height:1.65;font-size:14px;background:white;padding:12px 14px;border-radius:11px}
+#ht-founder #hf-ai-result dt{font-weight:650;margin-top:12px}
+#ht-founder #hf-ai-result dd{margin:3px 0}
+#ht-founder #hf-ai-request:disabled{opacity:.55}

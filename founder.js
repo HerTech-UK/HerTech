@@ -1,5 +1,5 @@
-// The founder worksheet runs entirely in memory. Only reviewed invitation fields
-// can be passed to the site's normal community editors, never the private brief.
+// Local by default. Only the selected interview guide goes to AI with explicit consent.
+// Community invitations and private inputs are separate from the optional request.
 (() => {
   'use strict';
   const t = (en, zh) => lang === 'zh' ? zh : en;
@@ -83,6 +83,62 @@
   const button = (key, text, options = '') =>
     '<button type="button" data-hf-action="' + key + '" ' + options + '>' + text + '</button>';
 
+
+  // Only generated questions and the suggested experiment. In partner mode the
+  // skipped lines contain proposed services, compensation or a proposed work scope.
+  function coachText() {
+    const {questions, task}=plan(draft.source);
+    const items=draft.source.stage==='partner' ? [questions[0],questions[3]] : [...questions,task];
+    return items.map(cleanse).join('\n');
+  }
+  function coachPanel(){
+    if(typeof sb==='undefined'||!sb||typeof me==='undefined'||!me)return '';
+    if(draft.changed)return '<div id="hf-coach"></div>';
+    const text=coachText();
+    if(!text.trim()||text.length>2200||/@|https?:\/\/|www\./i.test(text))return '';
+    return `<details id="hf-coach">
+      <summary>${t('Ask AI about the next experiment','请 AI 帮我设计验证实验')}</summary>
+      <p>${t('Review the excerpt. Remove names and confidential details in the original before sending.','请先核对下方摘录。如有姓名或商业机密，请修改原文并重新生成。')}</p>
+      <pre id="hf-excerpt">${esc(text)}</pre>
+      <label class="hf-review"><input type="checkbox" id="hf-ai-consent"><span>${t('I agree to send this excerpt and language choice through HerTech to Anthropic for this request.','我同意本次通过 HerTech 将以上摘录和语言选项发送给 Anthropic。')}</span></label>
+      <button type="button" class="primary" id="hf-ai-request" disabled>${t('Get AI suggestions','获取 AI 建议')}</button>
+      <p class="meta">${t('Shares the daily limit of six attempts with career coaching, resetting at 00:00 UTC. Processing failures count.','与求职辅导共用每日 6 次试用机会，UTC 零点重置。请求进入处理后失败也计次。')}</p>
+      <div id="hf-ai-result" role="status"></div>
+    </details>`;
+  }
+  document.addEventListener('change',event=>{
+    if(event.target.id==='hf-ai-consent')byId('ai-request').disabled=!event.target.checked;
+  });
+  document.addEventListener('click',async event=>{
+    const btn=event.target;
+    if(btn.id!=='hf-ai-request'||btn.disabled||!draft||draft.changed||!me||!sb)return;
+    const check=byId('ai-consent'),out=byId('ai-result'),text=coachText();
+    if(!check.checked||check.disabled||byId('excerpt').textContent!==text)return;
+    const uid=me.id,epoch=accountEpoch,current=draft,locale=lang;
+    const valid=()=>out.isConnected&&current===draft&&!draft.changed&&uid===me?.id&&epoch===accountEpoch&&locale===lang;
+    check.checked=false;check.disabled=true;btn.disabled=true;
+    out.textContent=t('Preparing suggestions…','正在准备建议…');
+    try{
+      const {data,error}=await sb.functions.invoke('career-coach',{body:{task:'founder',lang:locale==='zh'?'zh':'en',plan:text,consent:true}});
+      if(!valid())return;
+      if(error?.context?.status===429||data?.error==='limit'){
+        out.textContent=t('Daily limit reached. Your local plan is available below.','已达到每日上限，仍可使用本地计划。');return;
+      }
+      if(error||!data?.ok||!data.ideas)throw Error();
+      const labels={hypothesis:t('Assumption to test','优先验证的假设'),followUp:t('Neutral follow-up','中立追问'),experiment:t('Low-cost test','低成本试验')};
+      const rows=Object.entries(labels).map(([key,label])=>{
+        const value=data.ideas[key];
+        if(typeof value!=='string'||!value.trim()||value.length>480||/[\d%％@<>]/.test(value))throw Error();
+        return '<dt>'+label+'</dt><dd>'+esc(value)+'</dd>';
+      });
+      out.innerHTML='<p>'+t('AI suggestions only. Validate them with real interviews.','AI 建议仅供设计实验，须通过真实访谈验证。')+'</p><dl>'+rows.join('')+'</dl>';
+    }catch{
+      if(valid())out.textContent=t('AI is unavailable. Your local plan is unchanged.','在线 AI 暂不可用，本地计划已保留。');
+    }finally{
+      if(valid())check.disabled=false;
+    }
+  });
+
   function result() {
     if (!draft) return '';
     const generated = plan(draft.source);
@@ -96,7 +152,7 @@
     return '<section class="card" aria-labelledby="hf-plan"><h2 id="hf-plan" tabindex="-1">' +
       t('Interview guide', '访谈提纲') + '</h2><ol>' + questions.map(q => '<li>' + esc(q) + '</li>').join('') +
       '</ol><div class="hf-task"><h3>' + t('Next experiment', '下一步验证任务') + '</h3><p>' + esc(task) +
-      '</p></div></section><section class="card" aria-labelledby="hf-invite"><h2 id="hf-invite">' +
+      '</p></div>' + coachPanel() + '</section><section class="card" aria-labelledby="hf-invite"><h2 id="hf-invite">' +
       t('Community invitation', '社群互助邀约') + '</h2><p class="summary">' + intro() + '</p>' +
       field('title', t('Title', '标题'), '', 0, true) +
       field('want', t('Context and request', '背景与求助内容'), '', 7, true) +
@@ -138,8 +194,8 @@
       '<div class="hf-pair">' +
       field('support', t('What help do you need?', '你希望得到什么支持？'), t('A 15-minute conversation about a recent application', '用 15 分钟聊聊最近一次申请经历'), 2) +
       field('exchange', t('What can you offer in return?', '你能提供什么回报？'), t('Feedback on one portfolio project', '为一个作品集项目提供反馈'), 2) + '</div>' +
-      '<p class="meta">' + t('Local templates only. Refreshing clears this worksheet. Do not enter personal or confidential information.',
-        '本页使用浏览器本地模板，刷新后内容会清空。请勿填写个人资料或商业机密。') +
+      '<p class="meta">' + t('Local templates by default. Refreshing clears this worksheet. Do not enter personal or confidential information.',
+        '本页默认使用本地模板，刷新后内容会清空。请勿填写个人资料或商业机密。') +
       '</p><div class="actions"><button type="submit" class="primary" id="hf-build">' +
       (draft ? t('Regenerate and replace draft', '重新生成并替换草稿') : t('Create plan and invitation', '生成计划和互助邀约')) +
       '</button>' + button('clear', t('Clear all', '清空内容')) + '</div></form><div id="hf-result">' + result() + '</div></section>';
@@ -170,6 +226,7 @@
     else return;
     if (draft) {
       draft.changed = Object.keys(brief).some(k => brief[k] !== draft.original[k]);
+      if (byId('coach') && (Object.hasOwn(sourceLimits,key) || key==='stage')) byId('coach').outerHTML=coachPanel();
       byId('changed').hidden = !draft.changed;
       byId('confirm').disabled = draft.changed;
       byId('confirm').checked = false;

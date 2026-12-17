@@ -635,6 +635,10 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <link rel="stylesheet" href="./discover.css">
 <link rel="stylesheet" href="./resources.css">
 <link rel="stylesheet" href="./events.css">
+<link rel="stylesheet" href="./vault.css">
+<link rel="stylesheet" href="./coach.css">
+<link rel="stylesheet" href="./pilot.css">
+<link rel="stylesheet" href="./path.css">
 </head>
 <body>
 <div class="bg-orb" aria-hidden="true"><div></div></div><div class="bg-orb two" aria-hidden="true"><div></div></div>
@@ -645,14 +649,18 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <div id="account" class="account"></div>
 <button type="button" id="ht-motion" data-no-translate aria-label="Pause gradient"></button>
 </div></header>
-<div class="wrap"><main id="app"></main><footer>HerTech · A UK community for women in tech · Be kind, share generously, and keep personal details private.<div class="foot-links"><a href="#guidelines">Community guidelines</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="mailto:hello@hertech.uk">Contact us</a><button type="button" class="link-btn" id="foot-install" data-action="install">Install the app</button></div></footer></div>
+<div class="wrap"><div id="hp-work-nav" data-no-translate hidden></div><main id="app"></main><nav id="hp-bottom" data-no-translate aria-label="HerTech"></nav><footer>HerTech · A UK community for women in tech · Be kind, share generously, and keep personal details private.<div class="foot-links"><a href="#account">My account</a><a href="#delete-account">Delete account</a><a href="#guidelines">Community guidelines</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="mailto:hello@hertech.uk">Contact us</a><button type="button" class="link-btn" id="foot-install" data-action="install">Install the app</button></div></footer></div>
 <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
 <script src="./career-engine.js"></script>
+<script src="./vault.js"></script>
+<script src="./coach.js"></script>
+<script src="./pilot.js"></script>
 <script src="./studio.js"></script>
 <script src="./community.js"></script>
 <script src="./discover.js"></script>
 <script src="./founder.js"></script>
+<script src="./path.js"></script>
 <script>
 // ───────────────────────── Setup ─────────────────────────
 const TOPICS = ['UK Tech Jobs', 'CVs & Portfolios', 'Interviews', 'Moving into Tech', 'Networking', 'Learning & Skills'];
@@ -938,18 +946,23 @@ async function markRead(otherId) {
 // ───────────────────────── Layout ─────────────────────────
 // Items with a 4th element get a small dropdown of sub-pages under them.
 const NAV = [
-  ['qa','feed','Community',[['questions','questions','Community Q&A'],['about','who-are-we','Who are we']]],
+  ['qa','feed','Community',[['today','today','My plan'],['account','account','My account'],['questions','questions','Community Q&A'],['about','who-are-we','Who are we']]],
   ['swaps','exchange','Swaps'], ['resources','resources','Resources'], ['events','uk-events','Event map'], ['members','members','People'], ['beans','points','Coffee Beans'],
-  ['studio','studio','AI career studio',[['career','jobs','My applications'],['cv','cv','CV check'],['visa','visa-sponsors','Visa-sponsor checker'],['membership','membership','Plans']]],
+  ['studio','studio','AI career studio',[['journal','journal','Project journal'],['career','jobs','My applications'],['cv','cv','CV check'],['visa','visa-sponsors','Visa-sponsor checker'],['membership','membership','Plans']]],
   ['founder','founder','Start a venture']
 ];
 function htNav(text) {
   if(lang!=='zh')return ({'AI career studio':'AI careers','Start a venture':'Startups'})[text]||text;
   if(text==='Resources')return '资源库';
+  if(text==='My plan')return '我的计划';
+  if(text==='My account')return '我的空间';
+  if(text==='Project journal')return '项目记录';
   if(text==='Event map')return '活动地图';
   return ({'AI career studio':'AI 求职','My applications':'我的投递','Community':'社区','People':'找伙伴','Swaps':'互换','Events':'活动','Coffee Beans':'咖啡豆','Start a venture':'创业孵化','Plans':'方案与价格'})[text] || text;
 }
 function navKey(path) {
+  if(['today','account','journal'].includes(path))return path;
+  if(path==='home'&&me)return 'today';
   if (path === 'who-are-we') return 'about';
   if (['home','community','feed'].includes(path)) return 'qa';
   if (['members','matches'].includes(path)) return 'members';
@@ -972,7 +985,7 @@ function closeNavMenu() {
 }
 function openNavMenu(caret) {
   const all=caret.dataset.navMenu==='all';
-  const item = all ? ['all','','', [['search','search','Search'], ...NAV.flatMap(row=>[row.slice(0,3),...(row[3] || [])])]] : NAV.find(n => n[0] === caret.dataset.navMenu);
+  const item = all ? ['all','','', [['search','search','Search'], ...NAV.flatMap(row=>[row.slice(0,3),...(row[3] || [])]).filter((row,i,all)=>all.findIndex(x=>x[0]===row[0])===i)]] : NAV.find(n => n[0] === caret.dataset.navMenu);
   const menu = document.querySelector('#navMenu'), bar = caret.closest('.bar');
   if (!item?.[3] || !menu || !bar) return;
   const key = navKey(route().path);
@@ -1001,6 +1014,7 @@ addEventListener('resize', closeNavMenu);
 function renderHeader() {
   const key = navKey(route().path);
   window.HTConnect?.syncMotion();
+  window.HTPath?.bar();
   document.querySelector('#nav').innerHTML = NAV.map(([id, hash, label, subs]) => {
     const short = ({'qa':'Feed','resources':'Library','events':'Map','studio':'AI careers'})[id];
     const text = short && lang==='en' ? `<span class="hd-wide">${htNav(label)}</span><span class="hd-short">${short}</span>` : htNav(label);
@@ -1029,8 +1043,10 @@ function render() {
     return;
   }
   if (!db.loaded && !['home','community','membership','founder'].includes(path)) { app.innerHTML = '<p class="loading">Loading the community…</p>'; return; }
-  let html;
-  if (path === 'home' || path === 'community') html = homePage();
+  let html=window.HTPath?.pages(path);
+  if (html==null) {
+  if(path==='home' && me && db.loaded && window.HTPath) html=HTPath.today();
+  else if (path === 'home' || path === 'community') html = homePage();
   else if (path === 'founder' && window.HTFounder) html = HTFounder.page();
   else if (path === 'who-are-we') html = aboutPage();
   else if (['guidelines','terms','privacy'].includes(path) && db.failed) html = legalPage(path);
@@ -1059,6 +1075,7 @@ function render() {
   else if (path === 'admin') html = adminPage();
   else if (['guidelines','terms','privacy'].includes(path)) html = legalPage(path);
   else html = homePage();
+  }
   const focus=document.activeElement;
   const draftFocus=focus?.dataset?.hcField;
   const selection=draftFocus!=null?[focus.selectionStart,focus.selectionEnd]:null;
@@ -1072,6 +1089,7 @@ function render() {
   if (path === 'cv' && !db.failed) afterCvRender();
   if (path === 'jobs' && !db.failed) afterJobsRender();
   if (path === 'membership') afterMembershipRender(params);
+  if(['membership','admin','pilot'].includes(path))window.HTPilot?.mount();
   if (path === 'resources' && isAdmin()) autoCovers();
   if (!db.failed && path.startsWith('messages-')) afterThreadRender(path.slice(9));
   if (!db.failed && path.startsWith('swap-')) loadSwapImages(path.slice(5));
@@ -1104,16 +1122,18 @@ const TESTIMONIALS = [];
 function homePage() {
   if(!window.HTConnect)return db.failed?offlinePage():swapsPage();
   const events = allEvents().filter(e => e.ends >= ukDate()).slice(0, 3);
-  const feed = feedItems().slice(0,6);
+  const feed = feedItems().slice(0,8);
   return `<div class="home lp hc-main">
-    ${HTConnect.hero()}
-    ${HTConnect.beanBar()}
+    ${window.HTPath?.hero()||HTConnect.hero()}
     ${window.HTDiscovery?.home(events)||''}
-    ${HTConnect.support()}
     ${feed.length ? `<section class="lp-section" aria-labelledby="feedTitle"><div class="topline"><h2 class="section-title" id="feedTitle">Latest from the community</h2><a class="btn" href="#feed">Open the Feed</a></div><div class="feed feed-preview">${feed.map(feedCard).join('')}</div></section>` : HTConnect.ideas()}
     ${me && matchesFor(me.id).length ? `<section class="lp-section" aria-labelledby="forYouTitle"><div class="topline"><h2 class="section-title" id="forYouTitle">People for you</h2><a class="btn" href="#matches">See all</a></div><div class="match-strip">${matchesFor(me.id).map(m => `<a class="card match-mini" href="#member-${esc(m.p.id)}">${avatar(m.p.id)}<span><strong>${esc(m.p.name)}</strong><small>${esc((m.canHelpMe.length ? 'Can help with ' + m.canHelpMe.slice(0, 2).join(', ') : 'Looking for ' + m.iCanHelp.slice(0, 2).join(', ')))}</small></span></a>`).join('')}</div></section>` : ''}
     ${!window.HTDiscovery && events.length ? `<section class="lp-section" aria-labelledby="communityEvents"><div class="topline"><h2 class="section-title" id="communityEvents">Coming up</h2><a class="btn" href="#uk-events">UK Tech Events</a></div>
       <div class="event-cards">${events.map(e => `<article class="card"><span class="tag">${esc(e.date)} · ${esc(e.city)}</span><h3>${esc(e.name)}</h3><p class="summary">${esc(e.venue||'')}</p><a class="btn" href="#uk-events">See event</a></article>`).join('')}</div></section>` : ''}
+    ${window.HTPath?.exchange()||''}
+    ${HTConnect.beanBar()}
+    ${HTConnect.support()}
+    <div class="hp-return"><a href="#membership">${htNav('Plans')}</a> · <a href="#today">${htNav('My plan')}</a> · <a href="#account">${htNav('My account')}</a></div>
     ${installCard()}
     ${TESTIMONIALS.length ? `<section class="lp-section" aria-labelledby="voicesTitle"><h2 class="section-title" id="voicesTitle">From our members</h2><div class="lp-quotes">${TESTIMONIALS.map(t => `<figure class="card lp-quote"><blockquote>“${esc(t.quote)}”</blockquote><figcaption><strong>${esc(t.name)}</strong> · ${esc(t.role)}</figcaption></figure>`).join('')}</div></section>` : ''}
     ${me ? '' : `<section class="lp-cta"><h2>Be one of our founding members</h2><p>Free to join. For women aged 18+ studying, working or starting out in UK tech.</p><button class="primary" data-action="join">Join HerTech</button></section>`}
@@ -1388,6 +1408,7 @@ function resourcePage(id) {
       <p class="meta">${url ? `<a class="ext-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer ugc">${esc(domain(url))} ↗</a> · ` : ''}${sharedBy(r)} · ${ago(r.created_at)}</p>
       <div class="actions">${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer ugc">${open}</a>` : ''}
         ${r.status === 'approved' ? `<button class="${voted ? 'voted' : ''}" aria-pressed="${voted}" data-action="res-vote" data-id="${esc(r.id)}">↑ Useful · ${votes}</button>` : ''}
+        ${r.status==='approved'?window.HTPath?.bookmark('r:'+r.id)||'':''}
         <button data-action="copy-link">Copy link</button>
         ${isAdmin() && r.status === 'approved' ? `<button data-action="res-review" data-id="${esc(r.id)}" data-status="approved" data-pick="${!r.is_pick}">${r.is_pick ? 'Remove from picks' : 'Make a HerTech pick'}</button>` : ''}
         ${canEdit ? `<button class="danger" data-action="delete" data-table="resources" data-id="${esc(r.id)}" data-after="#resources">Delete</button>` : ''}${r.status === 'approved' ? reportBtn('resource', r.id, r.author_id) : ''}</div>
@@ -1781,6 +1802,7 @@ function eventCard(event, index) {
   const tr = evText;
   return `<article class="card ev-card" tabindex="-1" data-ev-id="${esc(event.id)}" aria-labelledby="ev-title-${index}">
     <div class="ev-meta"><span class="ev-number">${index + 1}</span><strong>${esc(event.date)}</strong>
+      ${window.HTPath?.bookmark('e:'+event.id)||''}
       ${eventLocation(event) ? `<button class="ev-pin" data-action="pin" data-id="${index}">${evIcon('pin')}${tr('Show on map','查看地图')}</button>` : ''}</div>
     <h3 id="ev-title-${index}" data-no-translate>${esc(event.name)}</h3>
     <div class="ev-place"><span>${esc(event.city)} · ${event.venue ? esc(event.venue) : tr('Venue to be confirmed','具体地点待确认')}</span>
@@ -2829,7 +2851,7 @@ function membershipPage() {
   const tr = (en, zh) => lang === 'zh' ? zh : en;
   const mail = subject => `mailto:${esc(CONTACT_EMAIL)}?subject=${encodeURIComponent(subject)}`;
   const proposed = `<span class="ht-tag">${tr('Proposed', '拟议方案')}</span>`;
-  const feedback = (topic, label) => `<a class="btn small" href="${mail(topic)}">${label}</a>`;
+  const feedback = (topic, label) => `<a class="btn small" ${topic==='HerTech application pack feedback'?'data-pilot-interest':''} href="${mail(topic)}">${label}</a>`;
   return `<section class="home ht-pricing" data-no-translate lang="${lang === 'zh' ? 'zh-CN' : 'en-GB'}">
     <div class="page-head">
       <p class="eyebrow">${tr('Plans & usage', '方案与用量')}</p>
@@ -2837,6 +2859,7 @@ function membershipPage() {
       <p class="section-note">${tr('Bring a UK job advert to the studio. Check the requirements, choose your evidence and prepare for interview. No card needed.', '把英国招聘信息粘贴到工作台，核对要求，整理项目经历，准备面试。无需绑定银行卡。')}</p>
     </div>
     <div id="memberStatus" aria-live="polite">${memberStatusHtml()}</div>
+    ${window.HTPilot?.panel()||''}
     <div class="plans">
       <article class="card plan-card featured">
         <div class="plan-top"><h3>${tr('Free', '免费体验')}</h3><span class="tag">${tr('Available now', '现已开放')}</span></div>
@@ -2854,7 +2877,7 @@ function membershipPage() {
         <ul class="plan-list">
           <li>${tr('5 jobs over 30 days, no renewal', '30 天内可用于 5 个岗位，不自动续费')}</li>
           <li>${tr('CV, covering letter and draft answers for each job', '每岗含简历、求职信和申请题草稿')}</li>
-          <li>${tr('One credit on first successful export per job. Revise that job without using another credit.', '每岗首次成功导出时扣 1 次，同一岗位改稿不重复扣次。')}</li>
+          <li>${tr('One credit per role when the complete set is saved and ready to reopen. Revisions and repeat downloads included.', '每岗整套材料首次保存成功且可再次打开时计 1 次，同岗修改与重复下载不重复计次。')}</li>
         </ul>
         ${feedback('HerTech application pack feedback', tr('Give feedback on the pack', '反馈申请包方案'))}
       </article>
@@ -3060,6 +3083,8 @@ function adminPage() {
   const label = {question:'Question', answer:'Answer', comment:'Comment', swap:'Swap listing', resource:'Resource', message:'Private message', member:'Member profile', event_group:'Event group'};
   return `<section class="home"><a class="back" href="#member-${esc(me.id)}">← My profile</a><h1>HerTech admin</h1>
     ${adminDashboard()}
+    ${window.HTPilot?.dashboard()||''}
+    ${window.HTPath?.adminRequests()||''}
     ${adminJobs()}
     ${adminTeamReviews()}
     <h2 class="section-title">Moderation</h2>
@@ -3133,7 +3158,7 @@ function adminJobs() {
   ];
   const STATUS = {applied:'Applied', interview:'Interview', offer:'Offer', rejected:'Rejected', withdrawn:'Withdrawn'};
   const maxIds = maxMemberIds();
-  const pool = [...(db.pool || [])].sort((a, b) => (maxIds.has(b.member_id) - maxIds.has(a.member_id)) || String(b.joined_at).localeCompare(String(a.joined_at)));
+  const pool = [...(db.pool || [])].sort((a, b) => String(b.joined_at).localeCompare(String(a.joined_at)));
   const card = t => {
     const p = profile(t.member_id) || {};
     const cv = (db.poolCvs || []).find(c => c.member_id === t.member_id);
@@ -3157,7 +3182,7 @@ function adminDashboard() {
   const tiles = [
     ['Members', rows.length, `${confirmed} verified · ${rows.length - confirmed} awaiting verification`],
     ['New this week', rows.filter(r => within(r.created_at, 7)).length, `${rows.filter(r => within(r.created_at, 1)).length} today`],
-    ['Active this week', rows.filter(r => within(r.last_sign_in_at, 7)).length, 'Logged in during the last 7 days'],
+    ['Signed in this week', rows.filter(r => within(r.last_sign_in_at, 7)).length, 'Logged in during the last 7 days'],
     ['Posts', db.questions.length + db.answers.length + db.swaps.length, `${db.questions.length} questions · ${db.answers.length} answers · ${db.swaps.length} swaps`],
     ['Private messages', rows.reduce((n, r) => n + r.messages_sent, 0), 'Sent between members'],
     ['Resources', db.resources.filter(r => r.status === 'approved').length, `${db.resources.filter(r => r.status === 'pending').length} waiting for review`]
@@ -3202,7 +3227,7 @@ function membershipSection(rows) {
   const active = Object.values(latest).filter(m => m.starts_on <= today && m.ends_on >= today);
   const name = id => db.adminMembers?.find(r => r.id === id)?.name || profile(id)?.name || 'Former member';
   const tiles = [
-    ['Active members', active.length, 'Membership covers today'],
+    ['Current memberships', active.length, 'Membership covers today'],
     ['Renewals due', active.filter(m => m.ends_on <= soon).length, 'Ending in the next 30 days'],
     ['Income this month', money(ms.filter(m => (m.paid_on || m.created_at).slice(0, 7) === month).reduce((n, m) => n + m.amount_pence, 0)), 'Recorded payments'],
     ['Income so far', money(ms.reduce((n, m) => n + m.amount_pence, 0)), `${ms.length} payment records`]
@@ -3245,7 +3270,7 @@ function legalPage(kind) {
       <h2>What the HerTech team does</h2><p>The HerTech team reviews reports, may remove content that breaks these guidelines and may suspend accounts. We review shared resources before they appear. If you think we got something wrong, ${CONTACT_LINK}.</p>`],
     terms: ['Terms of use', `<p>These terms apply when you use HerTech. By creating an account you agree to them and to our <a href="#guidelines">community guidelines</a>.</p>
       <h2>Who we are</h2><p>HerTech is a community project run by its founders in the UK. To contact us, ${CONTACT_LINK}.</p>
-      <h2>Your account</h2><ul><li>You must be 18 or over.</li><li>Keep your password safe; you’re responsible for activity on your account.</li><li>You can ask us to delete your account at any time.</li></ul>
+      <h2>Your account</h2><ul><li>You must be 18 or over.</li><li>Keep your password safe; you’re responsible for activity on your account.</li><li>You can <a href="#delete-account">request account deletion</a> at any time.</li></ul>
       <h2>Your content</h2><ul><li>You keep ownership of what you post. You give HerTech permission to show it on the site so the community can read it.</li><li>Only post what you have the right to share, and nothing illegal, harmful or misleading.</li><li>We may remove content or suspend accounts that break these terms or the guidelines.</li></ul>
       <h2>Swaps and meeting people</h2><p>Swaps are agreements between members. HerTech doesn’t check members, items or homes and isn’t part of any swap. Take sensible precautions and follow the safety tips on each listing.</p>
       <h2>Coffee Beans</h2><p>Coffee Beans are community points with no cash value. They can’t be bought, sold or transferred, and we may change how they work.</p>
@@ -3262,13 +3287,16 @@ function legalPage(kind) {
       <h2>What we collect</h2><ul><li><strong>Account:</strong> your email address and password (stored securely by our database provider, never visible to us), display name and career stage.</li><li><strong>Profile:</strong> anything you choose to add, such as your city, a bio, skills, a link and a photo.</li><li><strong>Membership:</strong> For existing memberships, we keep the plan, amount, dates and payment method. Stripe manages the billing portal.</li><li><strong>Community content:</strong> questions, answers, comments, swaps, resources, event groups, votes and follows. These are public on the site.</li><li><strong>Private messages:</strong> visible only to you and the person you message. The HerTech team can see a message only if its recipient reports it.</li><li><strong>Coffee Beans and bookings</strong> linked to your account.</li><li><strong>Reviews by the HerTech team (Max):</strong> the CV, target and note you send us, and our reply.</li><li><strong>Job search tools:</strong> the CV you save, CVs tailored for jobs and your job applications. Only you can see them, unless you join the HerTech talent pool in your profile, which lets the HerTech team see them too. To tailor a CV or read a job advert, the text is sent to our AI provider (Anthropic), which doesn’t use it to train its models.</li></ul>
       <div data-no-translate>
         <h2>${tr('Career studio privacy', '求职工作台隐私')}</h2>
-        <p>${tr('The studio checks pasted text in your browser. Guest drafts remain in page memory and are cleared on refresh. Keep any JSON backup or printed document private. Clearing the page does not remove copies you downloaded.', '工作台在浏览器内检查粘贴的文字。游客草稿仅保存在当前页面内存，刷新后清空。请妥善保管个人 JSON 备份和打印文件。清空页面不会删除已下载的副本。')}</p>
+        <p>${tr('The studio checks pasted text in your browser. Guest drafts clear on refresh unless you opt into device storage. Keep your backups private. Clearing the page does not remove files you downloaded.', '工作台在浏览器内检查粘贴的文字。除非主动启用本机保存，游客草稿将在刷新后清空。请妥善保管备份，清空页面不会删除已下载的副本。')}</p>
         <p>${tr('When signed in, you choose when to load your saved CV, send a job link for online reading, request an AI CV review or save a job to your account. The online tools process the details needed for that action. Remove unnecessary personal details from your CV before sending it.', '登录后，你可以主动选择读取已保存的主简历、发送职位链接供线上解析、请求 AI 简历评估，或保存岗位到账号。在线工具将处理完成这些操作所需的信息。发送简历前请移除不必要的个人资料。')}</p>
         <p>${tr('If you email us about a proposed plan, we receive your email address and the message you send so we can respond. Please leave out candidate details and CVs.', '如你通过邮件咨询拟议方案，我们会收到你的邮箱地址和邮件内容，以便回复。请勿附上候选人资料或简历。')}</p>
       </div>
       <h2>Why we use it (lawful basis)</h2><ul><li>To run your account, requested job tools and community features (contract).</li><li>To keep the community safe: handling reports, removing harmful content and suspending accounts (legitimate interests).</li><li>If you join the talent pool, to let the HerTech team see your CV and applications and contact you about suitable roles (consent: you can leave at any time in your profile).</li><li>To send essential emails such as verification and password resets (contract). We don’t send marketing emails.</li></ul>
       <h2>Who processes it for us</h2><ul><li><strong>Supabase</strong> stores the database, accounts and photos.</li><li><strong>GitHub Pages</strong> hosts the website files.</li><li><strong>Cloudflare Web Analytics</strong> counts page visits so we know how many people use the site. It uses no cookies and doesn’t follow you across other websites.</li><li>When pages load, your browser also contacts <strong>Google Fonts</strong>, <strong>jsDelivr</strong> and <strong>unpkg</strong> (code libraries) and <strong>OpenStreetMap</strong> (event map), which receive your IP address.</li><li>Some resource cards show a preview image loaded directly from that resource’s own website, which receives your IP address when the image loads. Video cards show the video’s thumbnail from YouTube, which receives your IP address in the same way.</li><li>Videos from <strong>YouTube</strong> (privacy-enhanced mode), <strong>Bilibili</strong> and <strong>TED</strong> only load when you press Play. That service then receives your IP address and may set its own cookies.</li><li>To show a resource’s preview image, our server visits that resource’s public web page to find the image it publishes for link sharing. No member data is sent.</li><li>If you have email notifications switched on, <strong>Resend</strong> delivers our emails telling you about new answers and messages. The email includes your address and the other member’s display name, never the message itself. You can switch these emails off in your profile. When you join, Resend also sends the HerTech team one email with your display name, email, career stage and city.</li></ul><p>We don’t sell your data and we don’t use advertising or tracking cookies. Your login is kept in your browser’s local storage so you stay signed in.</p>
       <h2 id="email-data">Job applications and your email</h2><ul><li><strong>Your application list and saved CV</strong> are private unless you opt into the talent pool, where the HerTech team can also see your saved CV and application records.</li><li><strong>Connected Gmail or Outlook:</strong> if you connect your inbox, we ask Google or Microsoft for read-only access. Every 15 minutes our server looks for emails that appear to be about job applications (confirmations, assessment or interview invitations, offers and rejections). Only those emails are read, and only to add or update the company, role, date and status in your application list. We never store the emails themselves, we never send email from your account, and we never use your email for advertising or to train AI models. We keep an encrypted access token so we can check again later, and delete it as soon as you click Disconnect. You can also remove HerTech’s access in your Google or Microsoft account settings at any time.</li><li><strong>Your HerTech email address:</strong> emails you forward to it are read in the same way and then discarded.</li><li><strong>Anthropic</strong> provides the AI model that reads job emails and job adverts and tailors CVs. It receives only the text needed for that step, processes it on our behalf and doesn’t use it to train its models.</li><li>HerTech’s use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li></ul>
+      <h2 data-no-translate>${tr('Private workspace','私人工作台')}</h2><p data-no-translate>${tr('Plans and studio drafts are temporary unless you choose to save them. Copies on this device are not encrypted. Plan entries and community posts are kept separate. You can clear device copies from your account page and manage optional cloud backups in the studio.','成长计划和工作台草稿仅在你主动选择后保存。本机副本未加密，计划记录与公开社区帖子分开。可在我的空间清理本机副本，在工作台管理自选的云端备份。')}</p>
+      <p data-no-translate>${tr('Online coaching sends the reviewed excerpts of your application, interview answer or startup interview guide to Anthropic through HerTech after your confirmation. Local guidance does not use the online model.','使用在线教练时，经你确认的求职材料、面试回答或创业访谈提纲摘录将交由 HerTech 和 Anthropic 处理。本地提示不会调用在线模型。')}</p>
+      <p data-no-translate>${tr('Optional pilot counts use event dates, event types and random role identifiers, never CV text. You can choose local counts only or share statistics with the team and withdraw later.','试点为自愿参加，仅记录动作、日期与随机岗位编号，不记录简历正文。可选择仅在本机统计，或主动向团队共享统计并随时撤回。')} <a href="#pilot">${tr('Pilot controls','试点设置')}</a> · <a href="#delete-account">${tr('Request deletion','申请删除账号')}</a></p>
       <h2>How long we keep it</h2><p>We keep your data while your account exists. If you ask us to delete your account, we delete your profile and content, except where we must keep a record of a safety report.</p>
       <h2>Your rights</h2><p>You can ask to see, correct, download or delete your data, or object to how we use it. To do this, ${CONTACT_LINK}. You can also complain to the Information Commissioner’s Office (ico.org.uk).</p>`]
   };
@@ -3891,6 +3919,7 @@ async function setUser(user) {
   const changed = next?.id !== me?.id;
   if (!changed) { me = next; renderHeader(); return; }
   const epoch = ++accountEpoch;
+  window.HTPath?.reset();
   if (me) {
     // Hide private content synchronously, before waiting for the next account.
     app.replaceChildren();
@@ -4149,7 +4178,7 @@ async function setLang(next) {
   lang = next;
   try { localStorage.setItem(LANG_KEY, next); } catch {}
   setDocLang();
-  if (['home','community','studio','founder','membership','terms','privacy','resources','uk-events'].includes(route().path)||db.failed) render();
+  if (['home','community','studio','founder','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
   else renderHeader();
   translateNode(document.body);
 }

@@ -52,6 +52,32 @@ async function fillBrief(page, stage, extras = {}) {
   await page.click('#hf-build');
 }
 
+test('founder AI sends only reviewed plan excerpts, ignores old sessions and clears stale consent',async t=>{
+  const p=await worksheet(t,'zh');
+  await p.evaluate(()=>{
+    window.accountEpoch=1;window.me={id:'a'};window.requests=[];
+    window.sb={functions:{invoke:async(key,{body})=>{
+      requests.push({key,body});
+      if(window.delay)await new Promise(resolve=>window.release=resolve);
+      return {data:{ok:true,ideas:{hypothesis:'会遇到这个问题吗？',followUp:'上次是怎样处理的？',experiment:window.delay?'stale test':'请对方演示最近一次的处理过程。'}}};
+    }}};
+  });
+  await fillBrief(p,'partner',{problem:'重复修改材料 mail@example.test',support:'PRIVATE REQUEST',exchange:'PRIVATE REWARD'});
+  await p.click('#hf-coach summary');
+  assert(await p.isDisabled('#hf-ai-request'));
+  assert.deepEqual(await p.evaluate(()=>requests),[]);
+  const preview=await p.textContent('#hf-excerpt');
+  assert.doesNotMatch(preview,/PRIVATE|mail@/);
+  await p.check('#hf-ai-consent');await p.click('#hf-ai-request');
+  await p.waitForSelector('#hf-ai-result dd');
+  assert.deepEqual(await p.evaluate(()=>requests),[{key:'career-coach',body:{task:'founder',lang:'zh',plan:preview,consent:true}}]);
+  assert(await p.isDisabled('#hf-ai-request'));
+  await p.evaluate(()=>window.delay=true);await p.check('#hf-ai-consent');await p.click('#hf-ai-request');
+  await p.evaluate(()=>{window.me={id:'b'};window.accountEpoch++;window.release()});
+  assert.doesNotMatch(await p.innerText('#hf-ai-result'),/stale test/);
+  await p.fill('#hf-audience','changed');assert.equal(await p.locator('#hf-ai-request').count(),0);
+});
+
 test('each stage creates a different practical test and interview, with no automatic handoff', async t => {
   const p = await worksheet(t);
   for (const [stage, signal] of [['discover', 'workarounds'], ['test', 'dummy data'], ['partner', 'one-week trial']]) {

@@ -1,0 +1,34 @@
+/* Shared between individual preferences, studio and the administrator dashboard. */
+.hp-panel{margin:20px 0;min-width:0;border-radius:20px;border:1px solid #dce2f4;background:#ffffffed;color:#13204a;box-shadow:0 8px 24px #14286908}
+.hp-panel,.hp-panel *{box-sizing:border-box}
+.hp-panel summary,.hp-top,.hp-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hp-panel summary,.hp-top{justify-content:space-between}
+.hp-panel summary{cursor:pointer;font-size:14px;font-weight:600;padding:15px 20px;border-radius:20px}
+.hp-panel summary::-webkit-details-marker{display:none}
+.hp-panel summary span{font-size:13px;color:#3346bf}
+.hp-panel summary span::after{content:' ＋'}
+.hp-panel[open] summary span::after{content:' −'}
+.hp-panel[open] summary{border-bottom:1px solid #e5e9f5;border-radius:20px 20px 0 0}
+.hp-body,.hp-admin{padding:20px}
+.hp-panel .hp-top h2,.hp-panel .hp-top strong{margin:0;font-size:18px;line-height:1.35;font-weight:650;letter-spacing:-.01em}
+.hp-top>span{background:#edf1ff;border-radius:22px;font-size:12px;font-weight:650;padding:5px 12px;color:#2943b9}
+.hp-panel p,.hp-more,.hp-panel [role=status]{margin:10px 0;font-size:14px;line-height:1.65;color:#475474}
+.hp-panel p:empty,.hp-panel [role=status]:empty{display:none}
+.hp-panel .hp-more{color:#3045b2;font-size:13px;text-decoration:underline;margin:0}
+.hp-panel button{font-size:13px;line-height:1.4;font-weight:580;min-height:40px;padding:9px 14px;white-space:normal;text-wrap:pretty}
+.hp-panel :is(button,a,summary):focus-visible{outline:3px solid #7188ff;outline-offset:2px}
+.hp-actions{margin:15px 0}
+.hp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-block:15px}
+.hp-cell{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;border-radius:14px;padding:13px 16px;background:#eff3ff;min-width:0}
+.hp-cell span{font-size:13px;font-weight:550;line-height:1.4;color:#364671}
+.hp-cell strong{font-size:21px;line-height:1.2;font-weight:700;color:#273fb6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hp-page h1{font-size:clamp(28px,4vw,40px)}
+@media(max-width:620px){
+  .hp-panel summary,.hp-body,.hp-admin{padding:15px}
+  .hp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .hp-cell{padding:11px}
+  .hp-cell strong{font-size:18px}
+  .hp-cell span,.hp-panel button{font-size:12px}
+  .hp-actions{gap:7px}
+  .hp-actions button{min-height:44px}
+}

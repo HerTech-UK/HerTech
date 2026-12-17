@@ -117,7 +117,7 @@ function fakeClient() {
     await p.goto(origin+'/#feed');
     await act('share-post').waitFor();
     await check('#app','Share an experience');
-    await load('#home');
+    await load('#community');
     for(let i=0;i<4;i++){
       await p.click('[data-hc-mode="'+i+'"]');
       await p.fill('[data-hc-field="0"]','Offer '+i);

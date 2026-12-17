@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  // The studio keeps private working copies in memory. No tracking pixels, URL
-  // parameters, account changes or uploads are required for the local workflow.
+  // In-memory by default. Saving to the browser or to a user's own private
+  // account is optional. The working copy is never placed in a URL.
   const tr = (en, zh) => lang === 'zh' ? zh : en;
   const drawings = {
     arrow:'M4 12h16m-7-7 7 7-7 7', back:'M20 12H4m7 7-7-7 7-7',
@@ -28,9 +28,12 @@
   const newDraft = (evidence='') => ({
     ad:'', role:'', company:'', url:'', evidence, checked:false, confirmed:'',
     copy:'', letter:'', answer:'', practice:'', note:'', focus:0, review:'', saved:false, sample:false,
-    mode:'fast', approved:false, frozen:null
+    mode:'fast', approved:false, frozen:null, appliedAt:0, jobId:'', question:''
   });
   let d=newDraft(), step=0, busy=false, version=0, active='copy', owner='', savedDrafts=[];
+  const vault=window.HTVault;
+  const blankStorage=()=>({uid:null,on:false,old:null,time:0,problem:''});
+  let storage=blankStorage(),dirty=false;
   const sampleAd = `Junior Data Analyst
 London · Hybrid
 You will use SQL to build weekly reports, check data quality in Python and present findings to non-technical stakeholders. Experience with Power BI is desirable. Applicants must have the right to work in the UK. We are unable to offer visa sponsorship for this role.`;
@@ -46,8 +49,114 @@ Education
 BSc Computer Science`;
   function reset() {
     d=newDraft(); step=0;  active='copy'; busy=false; version++;
-    savedDrafts=[]; owner='';
+    savedDrafts=[]; owner=''; storage=blankStorage();dirty=false;
   }
+  function hasWork(x){
+    return Boolean(x && (x.ad||x.role||x.company||x.evidence||x.url||x.copy||x.note));
+  }
+  const stageOf=x=>x.frozen&&(x.appliedAt||x.stage===3)?3:
+    Number.isInteger(x.stage)&&x.stage>=0&&x.stage<=2?x.stage:x.copy?2:x.ad?1:0;
+  function pack(){
+    return {format:'hertech-studio-2',time:Date.now(),current:{...d,stage:step,active},others:savedDrafts};
+  }
+  function unpack(doc) {
+    if(doc?.format!=='hertech-studio-2'||!Array.isArray(doc.others)||doc.others.length>9)throw Error('invalid');
+    const next=sanitise(doc.current,true),others=doc.others.map(item=>sanitise(item,true));
+    savedDrafts=others;d=next;step=stageOf(d);active=d.active;
+    storage.time=Number.isSafeInteger(doc.time)&&doc.time>0&&doc.time<=Date.now()+86400000?doc.time:0;
+  }
+  function syncOwner(){
+    const uid=me?.id||'';
+    if(owner&&owner!==uid)reset();
+    if(storage.uid===uid)return;
+    // On an authenticated site the first render precedes getSession. Do not
+    // show the guest archive while the identity of the visitor is unknown.
+    if(!uid && typeof sb!=='undefined' && sb && !db.loaded)return;
+    const guestInProgress=storage.uid===''&&uid&&dirty;
+    storage=blankStorage();storage.uid=uid;owner=uid;
+    if(!vault)return;
+    const raw=vault.read(uid);
+    if(raw===undefined||raw===null)return;
+    storage.old=raw;
+    if(guestInProgress || dirty){
+      // A fresh guest draft must not overwrite the signed-in member's copy.
+      storage.problem='conflict';return;
+    }
+    try {unpack(JSON.parse(raw));storage.on=true;}
+    catch {storage.problem='invalid';}
+  }
+  function persist(){
+    dirty=true;
+    if(!vault||!storage.on||storage.uid!==(me?.id||''))return;
+    const doc=pack();
+    try {
+      storage.old=vault.write(storage.uid,doc,storage.old);
+      storage.time=doc.time;storage.problem='';
+      const info=document.querySelector('#hv-info');
+      if(info)info.textContent=vault.formatTime(storage.time);
+    }catch(err){
+      storage.problem=err.message==='conflict'?'conflict':'device';storage.on=false;
+      const bar=document.querySelector('#ht .hv-bar');
+      if(bar)bar.outerHTML=vault.ribbon(storage,button,icon);
+      tell(vault.feedback(storage.problem));
+    }
+  }
+  function clearLocal(){
+    const uid=me?.id||'';
+    const ok=!vault||vault.remove(uid);
+    reset();
+    storage.uid=uid;owner=uid;
+    if(!ok){storage.problem='device';storage.old=vault.read(uid);}
+    if(route().path==='studio')redraw(true);
+    return ok;
+  }
+  function describe(x,index){
+    const r=x.ad?HTCareer.analyse(x.ad,x.confirmed||'',lang):null;
+    return {index,role:x.role,company:x.company,step:index===0?step:stageOf(x),frozen:!!x.frozen,
+      applied:!!x.appliedAt,sample:!!x.sample,skills:(r?.skills||[]).filter(s=>s.matched).map(s=>s.name),
+      missing:(r?.skills||[]).filter(s=>!s.matched).map(s=>s.name)};
+  }
+  function summary(){
+    syncOwner();
+    if(storage.uid!==(me?.id||''))return null;
+    const roles=[d,...savedDrafts].map((x,i)=>hasWork(x)?describe(x,i):null).filter(Boolean);
+    if(!roles.length)return null;
+    return {...roles[0],stored:storage.on,roles};
+  }
+  function resume(index=0) {
+    syncOwner();
+    if(busy)return;
+    if(index!==0){
+      if(!Number.isInteger(index)||index<1||index>savedDrafts.length)return;
+      const incoming=savedDrafts.splice(index-1,1)[0];
+      stash();d=incoming;active=d.active||'copy';step=stageOf(d);persist();
+    }
+    if(route().path==='studio')redraw(true);else go('#studio');
+  }
+  async function accountCopy(op) {
+    const uid=me?.id,ticket=version;
+    if(!uid||!sb||!vault||busy)return;
+    if(op==='push'&&!hasWork(d)&&!savedDrafts.length)return tell(tr('Add a role before backing up.','请先填写岗位，再备份。'));
+    const valid=()=>ticket===version&&me?.id===uid;
+    busy=true;redraw();
+    try{
+      const result=await vault.cloud(op,pack(),uid,valid);
+      if(!valid()||!result)return;
+      if(result.doc){unpack(result.doc);persist();}
+      tell(result.message);
+    }catch(err){
+      if(valid())tell(vault.feedback(err.message==='invalid'?'invalid':'cloud'));
+    }finally{if(valid()){busy=false;redraw();}}
+  }
+  window.addEventListener('storage',e=>{
+    if((!storage.on&&!storage.old)||!vault||(e.key!==null&&e.key!==vault.key(storage.uid)))return;
+    if(e.newValue===storage.old)return;
+    // A remote deletion must not be undone by a stale tab or its pending work.
+    if(e.newValue===null){reset();redraw();return;}
+    storage.on=false;storage.problem='conflict';
+    const bar=document.querySelector('#ht .hv-bar');
+    if(bar)bar.outerHTML=vault.ribbon(storage,button,icon);
+  });
   function analyse() {
     const result=HTCareer.analyse(d.ad, d.confirmed, lang);
     if(step===3&&d.frozen) {
@@ -140,7 +249,7 @@ BSc Computer Science`;
   const docLabels=()=>({copy:tr('CV','简历'),letter:tr('Cover letter','求职信'),answer:tr('Application answer','申请题')});
   function documents(r) {
     const names=docLabels();
-    const contact=tr('The AI check sends the confirmed CV and advert to HerTech’s existing service and saves the review to your account. It uses one quick tailoring credit.','AI 定制会将已确认的简历和招聘信息发送至 HerTech 现有服务，保存到账号的简历历史，并使用一次快速定制额度。');
+    const contact=tr('AI tailoring shares the confirmed CV and job advert with Anthropic via HerTech and saves the review to your account. It uses one quick tailoring credit.','AI 定制会通过 HerTech 将已确认的简历和招聘信息交由 Anthropic 处理，保存到账号的简历历史，并使用一次快速定制额度。');
     const allow=me && cv.allowFor===me.id && cv.allow && !cv.allow.error;
     return `<div class="ht-grid"><section class="ht-sheet">
       <h2>${tr('Make this application yours','核对与修改申请材料')}</h2>
@@ -151,7 +260,7 @@ BSc Computer Science`;
         ${button('tailor',me?tr('Tailor my CV','生成定制简历'):tr('Log in to tailor','登录后定制'),'ht-dark')}</div>
         <p class="ht-small">${contact} ${allow?tr(`${cvLeft('fast')} left.`,`还剩 ${cvLeft('fast')} 次。`):''}</p></div>`)
         :`<p>${active==='answer'?tr('Prompt: How does your experience relate to the role?','示例申请题「你的经历与岗位有何关联？」'):tr('Add a specific reason for choosing this team, then check the letter against your CV.','补充选择该团队的原因，再逐句与原简历核对。')}</p>`}
-      ${field(active,names[active]+' · '+(active==='copy'?(d.review?tr('AI draft · verify every change','AI 草稿 · 请核实修改'):tr('Editable source','可编辑原稿')):tr('Editable template','可编辑模板')),'',12,40000)}
+      ${field(active,names[active]+' · '+(active==='copy'?(d.review?tr('AI draft · verify every change','AI 草稿 · 请核实修改'):tr('Editable source','可编辑原稿')):tr('Editable draft','可编辑草稿')),'',12,40000)}
       <div id="ht-verify" role="status">${verifyNumbers()}</div>
       <div class="ht-row">${button('clipboard',tr('Copy text','复制全文'))}${button('print',tr('Print / Save PDF','打印 / 保存 PDF'))}</div>
       <details open><summary>${tr('Compare with confirmed evidence','对照已确认的原文')}</summary>
@@ -187,14 +296,19 @@ BSc Computer Science`;
       ${primary('next',d.focus===r.questions.length-1?tr('Review answers','回顾回答'):tr('Next question','下一题'))}</div>
       <details id="ht-answers"><summary>${tr('Review my practice','回顾练习')}</summary>${r.questions.map((q,i)=>`<h3>${esc(q)}</h3><p class="ht-pre" data-ht-answer="${i}">${esc(v.answers[i]||tr('No answer yet','尚未回答'))}</p>`).join('')}</details>
       ${field('note',tr('What will you improve next time?','下次需要改进什么？'),'',3,2000)}
-      <div class="ht-row">${button('revise',tr('Return to documents','回到材料'))}${primary('new',tr('Start another role','申请下一个岗位'))}</div>
+      <div class="ht-row">${d.appliedAt?'':button('revise',tr('Return to documents','回到材料'))}${primary('new',tr('Start another role','申请下一个岗位'))}</div>
       </section><aside class="ht-sheet ht-tint">
       <h2>${esc(d.role||tr('Application','申请材料'))}</h2>
       <p>${esc(d.company)}</p>
-      <p>${tr('Your reviewed version stays in this tab. HerTech does not submit applications for you.','已核对的版本保留在当前页面。HerTech 不会代你向雇主提交申请。')}</p>
+      <p class="ht-small">${d.appliedAt?tr('Locked as submitted','已锁定为实际投递稿'):tr('Reviewed version','已核对版本')} · ${esc(new Date(d.appliedAt||v.at||Date.now()).toLocaleDateString(lang==='zh'?'zh-CN':'en-GB'))}</p>
       <details open><summary>${tr('CV for this interview','本次面试使用的简历')}</summary><p class="ht-pre">${esc(v.copy)}</p></details>
+      ${['letter','answer'].filter(k=>v[k]).map(k=>`<details><summary>${docLabels()[k]}</summary><p class="ht-pre">${esc(v[k])}</p></details>`).join('')}
+      ${!v.letter||!v.answer?`<p class="ht-small">${tr('Only finished documents are included. Empty drafts and template prompts are not exported.','仅收录已完成的材料。空白草稿和带占位符的文档不会导出。')}</p>`:''}
+      <div class="ht-row">${button('bundle',icon('cv',16)+tr('Download version · TXT','下载本版材料 · TXT'))}
+        ${d.sample?'':button('pin-submission',d.appliedAt?tr('Unlock version','解除锁定'):tr('Mark as submitted','标记为已投原稿'),'ht-text')}</div>
+      <p class="ht-small">${tr('A personal record only. This does not send an application or change its status in My applications.','仅供个人记录，不会代为提交或修改「我的投递」中的进度。')}</p>
       <div class="ht-row">${d.saved?`<a href="#jobs">${tr('View my applications','查看我的投递')} ${icon('arrow')}</a>`:button('save',tr('Save job to my account','保存岗位至账号'),'ht-dark')}</div>
-      <p class="ht-small">${tr('Saves the job to your list as “Saved”. Download a private backup to keep edits and practice notes.','账号只记录待投岗位。手动编辑的内容和练习笔记请下载私人备份。')}</p>
+      <p class="ht-small">${storage.on?tr('Edits and practice notes are saved on this device. Use Cloud backup to copy them to your account.','改稿和练习笔记保存在本机，跨设备使用需登录并手动备份至云端。'):tr('Enable device saving or download a backup to keep your edits and practice notes after reloading.','开启本机自动保存或下载备份，保留改稿和面试笔记。')}</p>
       <a href="#questions">${tr('Ask the community','向社区提问')} ${icon('diagonal',15)}</a></aside></div>`;
   }
   function nextStep() {
@@ -220,15 +334,18 @@ BSc Computer Science`;
       <div class="ht-row ht-spread"><h1>${tr('AI career studio','AI 求职工作台')}</h1>
       <div class="ht-row">
       <a href="#jobs">${tr('My applications','我的投递')} ${icon('diagonal',15)}</a>
-      ${savedDrafts.length?`<select id="ht-roles" aria-label="${tr('Previous roles','之前的岗位')}"><option value="">${tr('Other roles','其他岗位')} (${savedDrafts.length})</option>${savedDrafts.map((old,i)=>`<option value="${i}">${esc(old.role||old.ad.slice(0,32))} · ${esc(old.company)}</option>`).join('')}</select>`:''}
+      ${savedDrafts.length?`<select id="ht-roles" aria-label="${tr('Previous roles','之前的岗位')}"><option value="">${tr('Other roles','其他岗位')} (${savedDrafts.length})</option>${savedDrafts.map((old,i)=>`<option value="${i}">${esc([old.role||old.ad.slice(0,32)||tr('Untitled','未命名'),old.company,old.appliedAt?tr('Submitted','已投原稿'):titles[stageOf(old)]].filter(Boolean).join(' · '))}</option>`).join('')}</select>`:''}
       ${step||d.ad?button('new',icon('plus',16)+tr('New role','新岗位')):''}</div></div>
+      ${vault?vault.ribbon(storage,button,icon)+(storage.uid?vault.cloudPanel(button):''):''}
       <ol class="ht-progress">${titles.map((name,i)=>`<li ${i===step?'aria-current="step"':''} class="${i<step?'done':''}"><span>${i<step?icon('check',16):i+1}</span>${name}</li>`).join('')}</ol>
       ${d.sample?`<p class="ht-demo">${tr('Example job · fictional details for practice only','示例岗位 · 内容为虚构，仅供练习')}</p>`:''}
       ${[start,profileStep,documents,practice][step](r)}
       ${nextStep()}
+      ${r?window.HTPath?.related(r.skills.map(s=>s.name),d.role)||'':''}
+      ${window.HTPilot?.panel()||''}
       <div class="ht-storage ht-row ht-spread">
-        <span>${icon('lock',15)} ${tr('Drafts clear on reload or sign out. Backups contain private text.','刷新或退出将清空草稿。备份含个人信息，请妥善保存。')}</span>
-        <div class="ht-row">${button('download',tr('Download backup','下载备份'),'ht-text')}${button('restore',tr('Open backup','打开备份'),'ht-text')}${button('clear',tr('Clear all','全部清空'),'ht-text')}<input hidden id="ht-backup" type="file" accept=".json"></div>
+        <span>${icon('lock',15)} ${tr('Backups contain personal details. Keep them private.','备份含个人信息，请妥善保管。')}</span>
+        <div class="ht-row">${button('download',tr('Download backup','下载备份'),'ht-text')}${button('restore',tr('Open backup','打开备份'),'ht-text')}${savedDrafts.length?button('drop-role',tr('Remove this role','删除当前岗位'),'ht-text'):''}${button('clear',tr('Clear local drafts','清空本机草稿'),'ht-text')}<input hidden id="ht-backup" type="file" accept=".json"></div>
       </div>
     </div>`;
   }
@@ -236,12 +353,12 @@ BSc Computer Science`;
     const focused=document.activeElement;
     const focusKey=focused?.dataset?.hv;
     const range=focusKey && focused.selectionStart!=null ? [focused.selectionStart,focused.selectionEnd] : null;
-    if (owner && owner!==me?.id) reset();
-    owner=me?.id || '';
+    syncOwner();
     app.innerHTML=`<div id="ht" data-no-translate lang="${lang==='zh'?'zh-CN':'en-GB'}" aria-busy="${busy}">
       ${studio()}
       ${busy?`<div class="ht-wait" role="status">${tr('Working…','正在处理…')}</div>`:''}
     </div>`;
+    if(!busy&&step>0)window.HTCoach?.mount({d,step,active,r:analyse()});
     if(busy) app.querySelectorAll('#ht input,#ht textarea,#ht button,#ht select').forEach(x=>x.disabled=true);
     if(range) {
       const el=app.querySelector(`[data-hv="${focusKey}"]`);
@@ -259,35 +376,43 @@ BSc Computer Science`;
   function stash() {
     if (!d.ad&&!d.evidence&&!d.url&&!d.role&&!d.company) return true;
     if(savedDrafts.length>=9) {
-      tell(tr('Ten drafts open. Back up and clear the session before adding more.','最多同时保存十份草稿，请先备份并清空。')); return false;
+      tell(tr('Ten roles open. Remove one after backing up to make room.','工作台最多保留十个岗位。请先备份，再移除其中一个。')); return false;
     }
+    d.stage=step;d.active=active;
     savedDrafts.push(d);return true;
   }
-  function begin(example=false) {
+  function begin(example=false,project='') {
+    syncOwner();
+    if(busy)return;
     if(!stash())return;
-    const evidence=d.sample||example?'':d.confirmed;
+    const evidence=project||(d.sample||example?'':d.confirmed);
     d=newDraft(evidence);
     if(example) Object.assign(d,{ad:sampleAd,role:'Junior Data Analyst',company:'Example Studio',sample:true});
 
-    active='copy';step=example?1:0;
+    active='copy';step=example?1:0;persist();
     if(route().path!=='studio')go('#studio'); else redraw(true);
   }
   function openSaved(id) {
     if(busy||!me||jobs.listFor!==me.id||!Array.isArray(jobs.list))return;
+    syncOwner();
     const item=jobs.list.find(row=>row.id===id);
-    if(!item||!stash())return;
+    if(!item)return;
+    const related=[d,...savedDrafts].findIndex(x=>x.jobId===id&&(storage.on||x.appliedAt));
+    if(related>=0)return resume(related);
+    if(!stash())return;
     const cvText=jobs.profileFor===me.id?jobs.profile?.cv_text:'';
     d=Object.assign(newDraft(String(cvText||'').slice(0,20000)),{
-      role:item.role||'',company:item.company||'',url:item.url||'',ad:item.ad||'',saved:true
+      role:item.role||'',company:item.company||'',url:item.url||'',ad:item.ad||'',saved:true,jobId:id
     });
-    owner=me.id;active='copy';step=d.ad?1:0;go('#studio');
+    owner=me.id;active='copy';step=d.ad?1:0;persist();go('#studio');
   }
   function guessRole(){
     const title=d.ad.split('\n')[0].trim();
     if(!d.role&&title.length>=2&&title.length<=72&&!/[.!?。！？]$/.test(title))d.role=title;
   }
-  function goStep(n){step=n;active='copy';redraw(true);}
+  function goStep(n){step=n;active='copy';persist();redraw(true);}
   function templates(){
+    if(window.HTCoach)return window.HTCoach.templates(d,lang);
     const r=analyse(), who=d.company||'[company]', role=d.role||'[role]';
     if(r.policy.restricted)return {letter:'',answer:''};
     const enLine=d.confirmed.split(/\n/).map(x=>x.trim()).find(x=>/^(I |Cleaned |Designed |Built |Used |Created |Developed |Managed |Analysed |Presented )/i.test(x)&&x.length>22&&!/[@<>]/.test(x));
@@ -305,15 +430,35 @@ BSc Computer Science`;
   }
   // Whitelist fields and always re-check imported evidence. Account links never
   // travel between sessions; imported data cannot trigger requests or privileges.
-  function sanitise(x){
-    if(!x||typeof x!=='object'||typeof x.ad!=='string')throw Error();
+  function sanitise(x,internal=false){
+    if(!x||typeof x!=='object'||typeof x.ad!=='string')throw Error('invalid');
     const y=newDraft();
     y.jobChanged=x.jobChanged===true;
-    for(const [k,limit] of Object.entries({ad:8000,company:120,role:160,url:500,evidence:20000,confirmed:20000,copy:40000,letter:40000,answer:40000,note:2000,practice:6000})){
+    for(const [k,limit] of Object.entries({ad:8000,company:120,role:160,url:500,evidence:20000,confirmed:20000,copy:40000,letter:40000,answer:40000,question:900,note:2000,practice:6000})){
       if(typeof x[k]==='string') y[k]=x[k].slice(0,limit);
     }
     y.sample=x.sample===true;
-    if(Array.isArray(x.frozen?.answers))y.frozen={copy:y.copy,answers:[0,1,2].map(i=>String(x.frozen.answers[i]||'').slice(0,6000))};
+    const validDate=n=>Number.isSafeInteger(n)&&n>0&&n<=Date.now()+86400000;
+    if(Array.isArray(x.frozen?.answers)){
+      const v=x.frozen;
+      y.frozen={copy:typeof v.copy==='string'?v.copy.slice(0,40000):y.copy,letter:typeof v.letter==='string'?v.letter.slice(0,40000):'',
+        answer:typeof v.answer==='string'?v.answer.slice(0,40000):'',at:validDate(v.at)?v.at:0,
+        answers:[0,1,2].map(i=>typeof v.answers[i]==='string'?v.answers[i].slice(0,6000):'')};
+    }
+    if(internal){
+      y.active=['copy','letter','answer'].includes(x.active)?x.active:'copy';
+      y.focus=[0,1,2].includes(x.focus)?x.focus:0;
+      y.checked=x.checked===true&&!!y.confirmed&&y.evidence.trim()===y.confirmed;
+      // Every new export or AI request still needs an explicit action.
+      y.approved=false;
+      y.appliedAt=y.frozen&&validDate(x.appliedAt)?x.appliedAt:0;
+      y.stage=y.ad&&[1,2,3].includes(x.stage)?x.stage:0;
+      if(y.stage===3&&!y.frozen)y.stage=2;
+      if(y.stage===2&&!y.confirmed)y.stage=1;
+      if(y.frozen&&y.stage===3)y.practice=y.frozen.answers[y.focus];
+      if(typeof x.jobId==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.jobId)){y.jobId=x.jobId;y.saved=x.saved===true;}
+      if(typeof x.pilotId==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(x.pilotId))y.pilotId=x.pilotId;
+    }
     return y;
   }
   async function fileChange(input){
@@ -325,14 +470,14 @@ BSc Computer Science`;
         const backup=JSON.parse(await file.text());
         if(ticket!==version)return;
         if(backup?.format!=='hertech-studio-1'||!Array.isArray(backup.others)||backup.others.length>9)throw Error();
-        const next=sanitise(backup.current),previous=backup.others.map(sanitise);
+        const next=sanitise(backup.current),previous=backup.others.map(item=>sanitise(item));
         if(!confirm(tr('Replace all open drafts with this backup?','用备份替换本次所有草稿？')))return;
-        d=next;savedDrafts=previous;active='copy';step=d.ad?1:0;
+        d=next;savedDrafts=previous;active='copy';step=d.ad?1:0;persist();
       }else{
         const str=await readCvFile(file);
         if(ticket!==version)return;
         if(!str.trim())throw Error();
-        d.evidence=str.slice(0,20000);d.checked=false;
+        d.evidence=str.slice(0,20000);d.checked=false;persist();
       }
     }catch{if(ticket===version)tell(tr('Could not import the file. Check its format, text and size.','无法读取文件，请检查格式、正文及大小。'));}
     finally{if(ticket===version){busy=false;redraw();}}
@@ -363,13 +508,13 @@ BSc Computer Science`;
         if(!valid())return;
         if(error||!data?.ok||!data.job?.ad)return tell(tr('Could not read this page. Paste the advert instead.','无法读取此网页，请直接粘贴职位描述。'));
         const j=data.job;d.ad=j.ad.slice(0,8000);d.role=String(j.role||'').slice(0,160);d.company=String(j.company||'').slice(0,120);
-        d.jobChanged=true;d.saved=false;
+        d.jobChanged=true;d.saved=false;d.jobId='';
       }else if(action==='save'){
         if(d.saved)return;
         const row=await addApplication({company:d.company.trim(),role:d.role.trim(),ad:d.ad,url:d.url,source:'hertech',status:'saved',cv_review_id:d.review||null});
         if(!valid())return;
         if(!row)throw Error();
-        d.saved=true;tell(tr('Job saved. No application was sent.','已保存到待投列表，尚未提交申请。'));
+        d.saved=true;d.jobId=row.id;tell(tr('Job saved. No application was sent.','已保存到待投列表，尚未提交申请。'));
       }else{
         const {data,error}=await sb.rpc('cv_allowance');
         if(!valid())return;
@@ -387,7 +532,17 @@ BSc Computer Science`;
       }
     }catch{
       if(valid())tell(tr('Could not confirm the result. Check your account before trying again. Your edits are still here.','操作结果暂未确认，请先查看账号记录。编辑内容仍保留。'));
-    }finally{if(valid()){busy=false;redraw();}}
+    }finally{if(valid()){busy=false;persist();redraw();}}
+  }
+  const unfinished=text=>!text?.trim()||/\[(?:company|role|Your name|Describe |Explain |Connect )/i.test(text);
+  function downloadVersion(){
+    const v=d.frozen;
+    if(!v||unfinished(v.copy))return tell(tr('Review your CV before exporting.','请核对简历后再导出。'));
+    const labels=docLabels();
+    const text=[d.role,d.company,'',...['copy','letter','answer'].filter(k=>!unfinished(v[k])).map(k=>labels[k]+'\n'+v[k])].join('\n\n');
+    const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='HerTech-application.txt';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   function verify(){
     if(!d[active].trim())return tell(tr('Write your draft first.','请先填写材料。'));
@@ -399,6 +554,32 @@ BSc Computer Science`;
   function run(action,btn){
     if(busy)return;
     switch(action) {
+      case 'device-on':
+        syncOwner();
+        if(!vault||storage.uid===null)return tell(tr('Please wait for your account to load.','请等待账号信息加载完成。'));
+        if(storage.old!==null&&!confirm(tr('Replace the existing local copy?','要替换现有本机副本吗？')))return;
+        if(!vault.askLocal())return;
+        storage.on=true;persist();redraw();return;
+      case 'device-off':
+        if(!vault||!confirm(tr('Delete the saved browser copy? Open drafts stay until you refresh.','删除本机副本？当前草稿在刷新之前仍会保留。')))return;
+        if(!vault.remove(storage.uid))return tell(vault.feedback('device'));
+        storage={...blankStorage(),uid:storage.uid};redraw();return;
+      case 'device-reload':
+        if(!confirm(tr('Replace drafts in this tab with the latest device copy?','用最新的本机副本替换当前页面的草稿？')))return;
+        reset();redraw();return;
+      case 'cloud-menu':{
+        const panel=document.getElementById('hv-cloud');
+        if(panel){panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden));}
+        return;
+      }
+      case 'cloud-push':case 'cloud-pull':case 'cloud-erase':return accountCopy(action.slice(6));
+      case 'bundle':return downloadVersion();
+      case 'pin-submission':
+        if(!d.frozen||d.sample)return;
+        if(!confirm(d.appliedAt
+          ?tr('Unlock this version for editing? This removes the submitted label.','解除此版本的锁定并移除已投标记？')
+          :tr('Have you submitted this exact version yourself? Lock it for interview practice. Work in My applications is separate.','确认你已自行投递这一版材料？确认后锁定原稿供面试练习。「我的投递」进度需另行记录。')))return;
+        d.appliedAt=d.appliedAt?0:Date.now();persist();redraw();return;
       case 'buddy':
         return window.HTConnect?.offer({
           title:tr('Looking for a mock interview partner','寻找模拟面试伙伴'),
@@ -412,7 +593,7 @@ BSc Computer Science`;
         if(!d.ad.trim())return tell(tr('Paste a job description first.','请先粘贴职位描述。'));
         guessRole();return goStep(1);
       case 'upload':return document.getElementById('ht-upload').click();
-      case 'sample-cv': d.evidence=exampleProfile;d.checked=false;return redraw();
+      case 'sample-cv': d.evidence=exampleProfile;d.checked=false;persist();return redraw();
       case 'read':case 'save':case 'tailor':case 'profile':return remote(action);
       case 'evidence': return goStep(1);
       case 'confirm': {
@@ -423,7 +604,7 @@ BSc Computer Science`;
         if(!d.copy||changed)Object.assign(d,{copy:d.confirmed,...templates(),review:'',frozen:null,practice:'',focus:0,jobChanged:false});
         return goStep(2);
       }
-      case 'tab':active=btn.dataset.tab;return redraw();
+      case 'tab':active=btn.dataset.tab;persist();return redraw();
       case 'clipboard':
         if(!verify())return;
         if(!navigator.clipboard)return tell(tr('Select the text and copy it manually.','请选中文本手动复制。'));
@@ -435,19 +616,23 @@ BSc Computer Science`;
         try{window.print();}finally{paper.remove();}return;
       }
       case 'freeze':
-        if(!d.approved||!d.copy.trim())return tell(tr('Verify the CV and tick the confirmation box.','请检查简历并勾选确认。'));
-        d.frozen={copy:d.copy,letter:d.letter,answer:d.answer,answers:d.frozen?.answers||['','','']};
+        if(!d.approved||unfinished(d.copy))return tell(tr('Verify the CV and tick the confirmation box.','请检查简历并勾选确认。'));
+        d.frozen={copy:d.copy,letter:unfinished(d.letter)?'':d.letter,answer:unfinished(d.answer)?'':d.answer,at:Date.now(),answers:d.frozen?.answers||['','','']};
+        if(!d.sample)window.HTPilot?.complete(d);
         d.practice=d.frozen.answers[d.focus]||'';return goStep(3);
       case 'previous':case 'next':
         if(action==='next'&&d.focus===analyse().questions.length-1){
           const details=app.querySelector('#ht-answers');details.open=true;details.scrollIntoView({block:'center'});return;
         }
-        d.focus+=action==='next'?1:-1;d.practice=d.frozen.answers[d.focus]||'';return redraw();
-      case 'revise':return goStep(2);
+        d.focus+=action==='next'?1:-1;d.practice=d.frozen.answers[d.focus]||'';persist();return redraw();
+      case 'revise':if(!d.appliedAt)return goStep(2);return;
       case 'restore':return document.getElementById('ht-backup').click();
       case 'download':return saveFile();
+      case 'drop-role':
+        if(!savedDrafts.length||!confirm(tr('Remove this role, documents and notes from the working copy? Account records and cloud backups stay unchanged.','从当前工作台删除此岗位、材料和面试笔记？账号记录与云端备份保持不变。')))return;
+        d=savedDrafts.pop();active=d.active||'copy';step=stageOf(d);persist();redraw(true);return;
       case 'clear':
-        if(confirm(tr('Clear all local drafts? Account records will be kept.','清空全部本地草稿？账号内的记录会保留。'))){reset();redraw(true);}return;
+        if(confirm(tr('Clear drafts in this tab and the saved device copy? Account records and cloud backups will be kept.','清空当前草稿和本机副本？账号记录和云端备份将保留。'))&&!clearLocal())tell(vault.feedback('device'));return;
     }
   }
   document.addEventListener('click',e=>{
@@ -458,21 +643,24 @@ BSc Computer Science`;
     const k=el.dataset.hv;
     d[k]=el.type==='checkbox'?el.checked:el.value;
     if(k==='practice'){d.frozen.answers[d.focus]=d.practice;app.querySelector(`[data-ht-answer="${d.focus}"]`).textContent=d.practice;}
-    if(['ad','role','company','url'].includes(k)){d.jobChanged=true;d.saved=false;d.approved=false;}
-    if(['copy','answer','letter','evidence'].includes(k)){
+    if(['ad','role','company','url'].includes(k)){d.jobChanged=true;d.saved=false;d.approved=false;d.jobId='';}
+    if(['copy','answer','letter','evidence','question'].includes(k)){
       const name=k==='evidence'?'checked':'approved';d[name]=false;
       if(k!=='evidence')document.getElementById('ht-verify').innerHTML=verifyNumbers();
       else d.approved=false;
-      app.querySelector(`[data-hv="${name}"]`).checked=false;
+      const checkbox=app.querySelector(`[data-hv="${name}"]`);if(checkbox)checkbox.checked=false;
     }
+    persist();
   });
   document.addEventListener('change',e=>{
     if(busy)return;
     if(['ht-upload','ht-backup'].includes(e.target.id))return fileChange(e.target);
     if(e.target.id==='ht-roles'&&e.target.value!==''){
-      const index=Number(e.target.value), next=savedDrafts.splice(index,1)[0];
-      stash();d=next;goStep(d.approved&&d.frozen?3:d.checked&&d.copy?2:d.ad?1:0);
+      resume(Number(e.target.value)+1);
     }
   });
-  window.HTStudio=Object.freeze({mount,reset,openSaved});
+  window.HTStudio=Object.freeze({mount,reset,openSaved,summary,resume,clearLocal,
+    startNew:()=>begin(),openExample:()=>begin(true),
+    fromProject:text=>{if(typeof text==='string'&&text.trim())begin(false,text.trim().slice(0,20000));}
+  });
 })();

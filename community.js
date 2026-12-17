@@ -210,7 +210,7 @@
     else if('hcExample' in t || 'hcOpen' in t) {
       const idx=Number(t.hcExample??t.hcOpen);
       if(!fill(idx,t.offer?[t.offer,t.want]:null,true))return;
-      if(route().path!=='home')go('#home');
+      if(!document.getElementById('hc-compose'))go(me?'#explore':'#home');
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         const panel=document.getElementById('hc-compose');
         panel?.scrollIntoView({block:'center'});
@@ -232,7 +232,7 @@
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-action="cancel"], [data-close-dialog]'))cancelResume();
   });
-  window.HTConnect=Object.freeze({hero,beanBar,support,ideas,offline,offer,ask,reset,syncMotion,contextLink,
+  window.HTConnect=Object.freeze({hero,composer,beanBar,support,ideas,offline,offer,ask,reset,syncMotion,contextLink,
     resume(){if(!loginPending||!pending||!me)return false;editPost();return true;},
     posted(kind){if((kind==='swap-post'&&index!==3)||(kind==='ask'&&index===3))drafts[index]=['',''];}
   });
