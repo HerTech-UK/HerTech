@@ -639,6 +639,7 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <link rel="stylesheet" href="./coach.css">
 <link rel="stylesheet" href="./pilot.css">
 <link rel="stylesheet" href="./path.css">
+<link rel="stylesheet" href="./proof.css">
 </head>
 <body>
 <div class="bg-orb" aria-hidden="true"><div></div></div><div class="bg-orb two" aria-hidden="true"><div></div></div>
@@ -661,6 +662,8 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <script src="./discover.js"></script>
 <script src="./founder.js"></script>
 <script src="./path.js"></script>
+<script src="./proof-engine.js"></script>
+<script src="./proof.js"></script>
 <script>
 // ───────────────────────── Setup ─────────────────────────
 const TOPICS = ['UK Tech Jobs', 'CVs & Portfolios', 'Interviews', 'Moving into Tech', 'Networking', 'Learning & Skills'];
@@ -948,21 +951,24 @@ async function markRead(otherId) {
 const NAV = [
   ['qa','feed','Community',[['today','today','My plan'],['account','account','My account'],['questions','questions','Community Q&A'],['about','who-are-we','Who are we']]],
   ['swaps','exchange','Swaps'], ['resources','resources','Resources'], ['events','uk-events','Event map'], ['members','members','People'], ['beans','points','Coffee Beans'],
-  ['studio','studio','AI career studio',[['journal','journal','Project journal'],['career','jobs','My applications'],['cv','cv','CV check'],['visa','visa-sponsors','Visa-sponsor checker'],['membership','membership','Plans']]],
+  ['studio','studio','Careers',[['proof','proof','Match my experience'],['journal','journal','Project journal'],['career','jobs','My applications'],['cv','cv','CV check'],['visa','visa-sponsors','Visa-sponsor checker'],['membership','membership','Plans']]],
   ['founder','founder','Start a venture']
 ];
 function htNav(text) {
-  if(lang!=='zh')return ({'AI career studio':'AI careers','Start a venture':'Startups'})[text]||text;
+  if(lang!=='zh')return ({'Start a venture':'Startups'})[text]||text;
   if(text==='Resources')return '资源库';
   if(text==='My plan')return '我的计划';
   if(text==='My account')return '我的空间';
+  if(text==='Match my experience')return '匹配项目经历';
   if(text==='Project journal')return '项目记录';
   if(text==='Event map')return '活动地图';
-  return ({'AI career studio':'AI 求职','My applications':'我的投递','Community':'社区','People':'找伙伴','Swaps':'互换','Events':'活动','Coffee Beans':'咖啡豆','Start a venture':'创业孵化','Plans':'方案与价格'})[text] || text;
+  return ({'Careers':'求职','My applications':'我的投递','Community':'社区','People':'找伙伴','Swaps':'互换','Events':'活动','Coffee Beans':'咖啡豆','Start a venture':'创业孵化','Plans':'方案与价格'})[text] || text;
 }
 function navKey(path) {
   if(['today','account','journal'].includes(path))return path;
   if(path==='home'&&me)return 'today';
+  if(['proof','proof-result'].includes(path))return 'proof';
+  if(path==='home' && window.HTProofUI)return '';
   if (path === 'who-are-we') return 'about';
   if (['home','community','feed'].includes(path)) return 'qa';
   if (['members','matches'].includes(path)) return 'members';
@@ -1016,7 +1022,7 @@ function renderHeader() {
   window.HTConnect?.syncMotion();
   window.HTPath?.bar();
   document.querySelector('#nav').innerHTML = NAV.map(([id, hash, label, subs]) => {
-    const short = ({'qa':'Feed','resources':'Library','events':'Map','studio':'AI careers'})[id];
+    const short = ({'qa':'Feed','resources':'Library','events':'Map','studio':'Careers'})[id];
     const text = short && lang==='en' ? `<span class="hd-wide">${htNav(label)}</span><span class="hd-short">${short}</span>` : htNav(label);
     const link = `<a href="#${hash}" aria-current="${id === key ? 'page' : 'false'}">${text}</a>`;
     if (!subs) return link;
@@ -1036,17 +1042,18 @@ function render() {
   renderHeader();
   const {path, params} = route();
   const studioRoute = path === 'studio' && window.HTStudio && window.HTCareer;
-  document.body.classList.toggle('hc-front', path==='home'||path==='community');
+  document.body.classList.toggle('hc-front', ['home','community','proof','proof-result'].includes(path));
   document.body.classList.toggle('ht-active', !!studioRoute);
   if (studioRoute) {
     HTStudio.mount(path);
     return;
   }
-  if (!db.loaded && !['home','community','membership','founder'].includes(path)) { app.innerHTML = '<p class="loading">Loading the community…</p>'; return; }
+  if (!db.loaded && !['home','community','membership','founder','proof','proof-result'].includes(path)) { app.innerHTML = '<p class="loading">Loading the community…</p>'; return; }
   let html=window.HTPath?.pages(path);
   if (html==null) {
   if(path==='home' && me && db.loaded && window.HTPath) html=HTPath.today();
   else if (path === 'home' || path === 'community') html = homePage();
+  else if (['proof','proof-result'].includes(path) && window.HTProofUI) html = HTProofUI.page(path);
   else if (path === 'founder' && window.HTFounder) html = HTFounder.page();
   else if (path === 'who-are-we') html = aboutPage();
   else if (['guidelines','terms','privacy'].includes(path) && db.failed) html = legalPage(path);
@@ -1124,7 +1131,7 @@ function homePage() {
   const events = allEvents().filter(e => e.ends >= ukDate()).slice(0, 3);
   const feed = feedItems().slice(0,8);
   return `<div class="home lp hc-main">
-    ${window.HTPath?.hero()||HTConnect.hero()}
+    ${route().path==='home' && window.HTProofUI ? HTProofUI.hero() : (window.HTPath?.hero()||HTConnect.hero())}
     ${window.HTDiscovery?.home(events)||''}
     ${feed.length ? `<section class="lp-section" aria-labelledby="feedTitle"><div class="topline"><h2 class="section-title" id="feedTitle">Latest from the community</h2><a class="btn" href="#feed">Open the Feed</a></div><div class="feed feed-preview">${feed.map(feedCard).join('')}</div></section>` : HTConnect.ideas()}
     ${me && matchesFor(me.id).length ? `<section class="lp-section" aria-labelledby="forYouTitle"><div class="topline"><h2 class="section-title" id="forYouTitle">People for you</h2><a class="btn" href="#matches">See all</a></div><div class="match-strip">${matchesFor(me.id).map(m => `<a class="card match-mini" href="#member-${esc(m.p.id)}">${avatar(m.p.id)}<span><strong>${esc(m.p.name)}</strong><small>${esc((m.canHelpMe.length ? 'Can help with ' + m.canHelpMe.slice(0, 2).join(', ') : 'Looking for ' + m.iCanHelp.slice(0, 2).join(', ')))}</small></span></a>`).join('')}</div></section>` : ''}
@@ -3920,6 +3927,7 @@ async function setUser(user) {
   if (!changed) { me = next; renderHeader(); return; }
   const epoch = ++accountEpoch;
   window.HTPath?.reset();
+  window.HTProofUI?.reset();
   if (me) {
     // Hide private content synchronously, before waiting for the next account.
     app.replaceChildren();
@@ -4178,7 +4186,7 @@ async function setLang(next) {
   lang = next;
   try { localStorage.setItem(LANG_KEY, next); } catch {}
   setDocLang();
-  if (['home','community','studio','founder','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
+  if (['home','community','studio','founder','proof','proof-result','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
   else renderHeader();
   translateNode(document.body);
 }

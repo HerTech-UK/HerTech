@@ -331,7 +331,7 @@ BSc Computer Science`;
     const titles=[tr('Role','岗位'),tr('Evidence','经历'),tr('Application','材料'),tr('Interview','面试')];
     const r=step?analyse():null;
     return `<div class="ht-desk">
-      <div class="ht-row ht-spread"><h1>${tr('AI career studio','AI 求职工作台')}</h1>
+      <div class="ht-row ht-spread"><h1>${tr('Careers','求职')}</h1>
       <div class="ht-row">
       <a href="#jobs">${tr('My applications','我的投递')} ${icon('diagonal',15)}</a>
       ${savedDrafts.length?`<select id="ht-roles" aria-label="${tr('Previous roles','之前的岗位')}"><option value="">${tr('Other roles','其他岗位')} (${savedDrafts.length})</option>${savedDrafts.map((old,i)=>`<option value="${i}">${esc([old.role||old.ad.slice(0,32)||tr('Untitled','未命名'),old.company,old.appliedAt?tr('Submitted','已投原稿'):titles[stageOf(old)]].filter(Boolean).join(' · '))}</option>`).join('')}</select>`:''}
@@ -381,7 +381,7 @@ BSc Computer Science`;
     d.stage=step;d.active=active;
     savedDrafts.push(d);return true;
   }
-  function begin(example=false,project='') {
+  function begin(example=false,project='',match=null) {
     syncOwner();
     if(busy)return;
     if(!stash())return;
@@ -389,7 +389,8 @@ BSc Computer Science`;
     d=newDraft(evidence);
     if(example) Object.assign(d,{ad:sampleAd,role:'Junior Data Analyst',company:'Example Studio',sample:true});
 
-    active='copy';step=example?1:0;persist();
+    if(match){d.ad=match.ad;guessRole();}
+    active='copy';step=(example||match)?1:0;persist();
     if(route().path!=='studio')go('#studio'); else redraw(true);
   }
   function openSaved(id) {
@@ -661,6 +662,7 @@ BSc Computer Science`;
   });
   window.HTStudio=Object.freeze({mount,reset,openSaved,summary,resume,clearLocal,
     startNew:()=>begin(),openExample:()=>begin(true),
+    fromProof:({ad,evidence})=>{if(ad?.trim()&&evidence?.trim())begin(false,evidence.trim().slice(0,20000),{ad:ad.trim().slice(0,8000)});},
     fromProject:text=>{if(typeof text==='string'&&text.trim())begin(false,text.trim().slice(0,20000));}
   });
 })();

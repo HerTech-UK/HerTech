@@ -83,10 +83,10 @@
    return `<section class="hc-hero hp-hero" data-no-translate aria-labelledby="hc-title">
     <div class="hc-copy"><div class="hc-kicker"><i></i>${t('A community for women in UK tech','英国女性科技互助社区')}</div>
     <h1 id="hc-title">${t('Your future in<br>tech <span>starts here.</span>','在科技的世界里，<br><span>找到你的下一步。</span>')}</h1>
-    <p>${t('Meet women across the UK, swap skills and join events together. Work on a job application with AI or find your first product testers.','认识英国各地的科技女性，交换技能，相约参加活动。让 AI 帮你准备下一份申请，或在社区找到第一批产品体验者。')}</p>
+    <p>${t('Meet women across the UK, swap skills and join events together. Prepare your next application or find your first product testers.','认识英国各地的科技女性，交换技能，相约参加活动。准备下一份申请，或在社区找到第一批产品体验者。')}</p>
     <div class="hc-actions"><a class="btn primary" data-hp-start href="${saved?'#today':'#start'}">${saved?t('Resume my plan','继续我的成长计划'):t('Start my plan for free','免费开始成长计划')}${ico('right',17)}</a>
     <a class="btn hc-ai" href="#feed">${ico('people',18)}${t('Explore community','探索社区')}</a></div>
-    <div class="hc-shortcuts"><a href="#studio">${t('AI career studio','AI 求职工作台')}</a><i></i><a href="#founder">${t('Startup workshop','创业孵化')}</a><i></i><a href="#exchange">${t('Browse swaps','逛互换')}</a></div>
+    <div class="hc-shortcuts"><a href="#studio">${t('Careers','求职')}</a><i></i><a href="#founder">${t('Startup workshop','创业孵化')}</a><i></i><a href="#exchange">${t('Browse swaps','逛互换')}</a></div>
     </div>${goalPanel()}</section>`;
  }
  function exchange(){
@@ -212,7 +212,7 @@
       <h2>${esc(s.focus||(personal?job:s.goal==='founder'?t('Test an idea','验证我的创业想法'):s.goal==='connect'?t('Find my community','找到同行的伙伴'):t('Prepare my next application','准备下一份申请')))}</h2>
       <p>${esc(advice)}</p>
       ${personal?`<div class="hp-last">${ico('file',16)}${esc(job)} · ${sub}</div>`:''}
-      <div class="hp-ctas">${s.goal==='career'?action('#studio',r?t('Continue in studio','继续上次申请'):t('Open career studio','打开求职工作台'),r?'data-hp-resume="'+Number(r.index)+'"':''):s.goal==='founder'?action('#founder',t('Interview guide','准备访谈提纲')):action('#uk-events',t('Find a group','去活动地图组队'))}
+      <div class="hp-ctas">${s.goal==='career'?action(r?'#studio':'#proof',r?t('Continue in studio','继续上次申请'):t('Match my experience','匹配我的项目经历'),r?'data-hp-resume="'+Number(r.index)+'"':''):s.goal==='founder'?action('#founder',t('Interview guide','准备访谈提纲')):action('#uk-events',t('Find a group','去活动地图组队'))}
       ${personal&&r.frozen?`<button data-hp-new>${t('Another role','申请下一个岗位')} ${ico('plus',15)}</button>`:`<a href="#journal">${t('My projects','我的项目')}</a>`}</div>
     </article>
     <section class="hp-box hp-tasks"><div class="hp-heading"><h2>${t('My checklist','本轮行动')}</h2><small id="hp-count">${count} / 3</small></div>
@@ -311,16 +311,16 @@
  function bar(){
    const el=document.getElementById('hp-bottom');if(!el)return;
    const path=route().path,job=['studio','founder','cv','jobs'].includes(path);
-   const current=['home','today','journal','start','community'].includes(path)?0:(/^(q-|feed|questions|messages|member-)/.test(path)?1:job?2:['account','pilot','membership','admin','privacy','delete-account','terms','guidelines'].includes(path)?4:3);
+   const current=['home','today','journal','start','community'].includes(path)?0:(/^(q-|feed|questions|messages|member-)/.test(path)?1:(job||path==='proof'||path==='proof-result')?2:['account','pilot','membership','admin','privacy','delete-account','terms','guidelines'].includes(path)?4:3);
    const nav=[
     [me||read().ready?'today':'home','home',t('Home','首页')],
-    ['feed','people',t('Community','社区')],['studio','spark',t('AI Mentor','AI 导师')],
+    ['feed','people',t('Community','社区')],['studio','spark',t('Careers','求职')],
     ['explore','compass',t('Explore','探索')],['account','person',t('Me','我的')]
    ];
    el.innerHTML=nav.map(([hash,k,label],i)=>`<a href="#${hash}" ${current===i?'aria-current="page"':''}><i>${ico(k,i===2?23:21)}</i>${label}</a>`).join('');
    const back=document.getElementById('hp-work-nav');
    back.hidden=!job;
-   if(job)back.innerHTML=[['today',t('My plan','成长计划')],['studio',t('Career studio','求职工作台')],['founder',t('Startup workshop','创业孵化')],['jobs',t('Applications','我的投递')]].map(([id,l])=>`<a href="#${id}" ${path===id?'aria-current="page"':''}>${l}</a>`).join('');
+   if(job)back.innerHTML=[['today',t('My plan','成长计划')],['proof',t('Match','匹配经历')],['studio',t('Career studio','求职工作台')],['founder',t('Startup workshop','创业孵化')],['jobs',t('Applications','我的投递')]].map(([id,l])=>`<a href="#${id}" ${path===id?'aria-current="page"':''}>${l}</a>`).join('');
  }
  function pages(path){
    const rules={today,start,explore,journal,account:accountPage,'delete-account':deletion,pilot:()=>HTPilot.page()};
@@ -388,5 +388,5 @@
    else if('hpRequests' in a){void request('list',null,btn);}
    else if('hpResolve' in a&&confirm(t('Confirm this request has been processed?','已完成该申请的核实与处理？')))void request('resolve',a.hpResolve,btn);
  });
- window.HTPath=Object.freeze({hero,exchange,bar,pages,today,bookmark,related,adminRequests,reset});
+ window.HTPath=Object.freeze({projects:()=>read().projects.slice(),hero,exchange,bar,pages,today,bookmark,related,adminRequests,reset});
 })();

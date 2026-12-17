@@ -58,10 +58,10 @@
       <div class="hc-copy">
         <div class="hc-kicker"><i aria-hidden="true"></i>${tr('A community for women in UK tech','英国女性科技互助社区')}</div>
         <h1 id="hc-title">${tr('Break into UK tech,<br><span>together.</span>','走进英国科技圈，<br><span>我们一起。</span>')}</h1>
-        <p>${tr('Trade design help for interview practice, meet a co-founder or find a place to stay for a tech event. When you’re ready to apply, take your experience into the AI career studio.','用一次设计指导换一场模拟面试，找伙伴一起创业，或为异地活动安排换宿。准备找工作时，让 AI 陪你从选岗走到面试。')}</p>
+        <p>${tr('Trade design help for interview practice, meet a co-founder or find a place to stay for a tech event. When you’re ready to apply, take your experience into Careers.','用一次设计指导换一场模拟面试，找伙伴一起创业，或为异地活动安排换宿。准备找工作时，从选岗到面试，一步步做准备。')}</p>
         <div class="hc-actions">
           <a class="btn primary" href="#feed">${icon('people')}${tr('Explore community','逛逛社区')}</a>
-          <a class="btn hc-ai" href="#studio">${icon('spark')}${tr('Try AI career tools','免费试用 AI 求职')}</a>
+          <a class="btn hc-ai" href="#studio">${icon('spark')}${tr('Explore careers','开始求职')}</a>
         </div>
         <div class="hc-shortcuts"><a href="#exchange">${tr('Browse swaps','逛互换')}</a><i></i><a href="${me?'#matches':'#members'}">${tr('Meet members','找伙伴')}</a><i></i><a href="#founder">${tr('Start a venture','创业孵化')}</a></div>
       </div>
@@ -79,8 +79,8 @@
     return `<section class="hc-support" data-no-translate aria-labelledby="hc-grow">
       <h2 id="hc-grow">${tr('What are you working towards?','求职，还是创业？')}</h2>
       <div class="hc-pair">
-        <a href="#studio"><div class="hc-symbol">${icon('spark',24)}</div><div><h3>${tr('AI career studio','AI 求职工作台')}</h3>
-        <p>${tr('Check a job advert, tailor your CV with AI and rehearse interview answers using your own projects.','核对岗位要求，用 AI 定制简历，再根据自己的项目经历练习面试。')}</p></div>${icon('arrow',20)}</a>
+        <a href="#studio"><div class="hc-symbol">${icon('spark',24)}</div><div><h3>${tr('Careers','求职')}</h3>
+        <p>${tr('Match your projects to a role, prepare your application and practise answering interview questions.','从项目中选出与岗位相关的经历，准备申请材料，练习面试。')}</p></div>${icon('arrow',20)}</a>
         <a href="#founder"><div class="hc-symbol">${icon('bulb',24)}</div><div><h3>${tr('Startup workshop','创业孵化工作坊')}</h3>
         <p>${tr('Turn an idea into a customer interview plan. Find a testing partner or a potential co-founder in the community.','把创业想法变成用户访谈提纲，邀请社区伙伴测试原型或一起组队。')}</p></div>${icon('arrow',20)}</a>
       </div></section>`;
@@ -104,7 +104,7 @@
     if(!venture && !career)return '';
     const text=venture
       ? tr('Turn your idea into a customer interview plan','把创业想法整理成一份用户访谈提纲')
-      : tr('Check your own job advert and practise in the AI career studio','用自己的岗位要求和项目经历，练习这场面试');
+      : tr('Check your own job advert and practise in Careers','用自己的岗位要求和项目经历，练习这场面试');
     return `<a class="hc-context" data-no-translate href="${venture?'#founder':'#studio'}">${icon(venture?'bulb':'spark',22)}<span>${text}<small>${tr('Start privately. No post or profile is imported.', '仅使用你主动填写的内容，帖子和个人主页不会传入。')}</small></span>${icon('next')}</a>`;
   }
   function offline(path) {
