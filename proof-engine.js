@@ -3,6 +3,7 @@
   'use strict';
   const common = typeof module === 'object' && module.exports;
   const career = common ? require('./career-engine.js') : root.HTCareer;
+  const directions = () => common ? require('./agent-engine.js') : root.HTDirections;
 
   function sentences(text) {
     // Keep semicolon qualifications with their claim, decimals and Node.js intact.
@@ -31,7 +32,14 @@
         return !/\b(?:no|not|without|never)\b|不(?:要求|用|需要)|无需|没有/i.test(before) &&
           !/^\s*(?:(?:experience|skills?)\s+)?(?:is\s+)?(?:not (?:required|needed)|isn['’]t required|不要求|非必需)/i.test(after);
       });
-      if (excerpt) result.push({name:zh && cn ? cn : label, excerpt, re});
+      const name=zh && cn ? cn : label;
+      if (excerpt && !result.some(entry=>entry.name===name)) {
+        if(name==='ROS 2') {
+          const general=result.findIndex(entry=>entry.name==='ROS');
+          if(general>=0)result.splice(general,1);
+        }
+        result.push({name,excerpt,re});
+      }
     }
     // Preserve the original engine's ordering for terms in the same sentence.
     return result.sort((a,b) => ad.indexOf(a.excerpt) - ad.indexOf(b.excerpt));
@@ -130,7 +138,8 @@
 
   function analyse({ad = '', evidence = '', locale = 'en', focus = '', example = 0} = {}) {
     const zh = locale === 'zh';
-    const scan = career.analyse(ad, '', locale);
+    const scan = (directions()?.review || career.analyse)(ad, '', locale);
+    const findEvidence = directions()?.evidenceLine || career.evidenceLine;
     const criteria = requirements(String(ad), scan, zh);
     const skills = criteria.map(s => s.name);
     const restricted = scan.policy.restricted;
@@ -145,7 +154,7 @@
     const examples = [...new Set(sentences(String(evidence)))].map(candidate).filter(Boolean);
     const ranked = examples.map((item,i) => {
       const matches = criteria.filter(({name,re}) => {
-        const mentions = line => re ? re.test(line) : career.evidenceLine(name, line);
+        const mentions = line => re ? re.test(line) : findEvidence(name, line);
         return mentions(item.line) || (item.bullet && mentions(item.bullet));
       }).map(s => s.name).sort(compare);
       return {...item, id:i+1, matches, level:priority.get(matches[0]) ?? -1};

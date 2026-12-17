@@ -204,10 +204,25 @@
     return {restricted: false, quote: ''};
   }
 
-  function followUp(focus, zh) {
+  function followUp(focus, zh, skills) {
     if (!focus) return zh ? '你遇到过什么困难，为什么选择当时的解决方法？' : 'What obstacle did you face and why did you choose that approach?';
+    const field=focus==='Python'?skills.map(s=>s.name).join('|'):focus;
+    if (/Robotics|机器人|Arduino|\bROS\b|Embedded systems|嵌入式系统|Firmware|固件|Microcontrollers|单片机|Raspberry Pi/i.test(field))
+      return zh?'传感器读数偶尔异常，你会如何判断问题来自硬件、通信还是程序？':'If sensor readings became erratic, how would you isolate the cause across hardware, communication and code?';
+    if (/TouchDesigner|p5\.js|Three\.js|Creative coding|Interactive installations|互动装置|创意编程/i.test(field))
+      return zh?'观众没有发现装置可以互动。你会改哪个提示，怎样验证改动有效？':'Visitors miss the interactive part of an installation. Which cue would you change and how would you test it?';
+    if (/Machine learning|Deep learning|PyTorch|TensorFlow|scikit-learn|LLMs|机器学习|深度学习|计算机视觉|Computer vision/i.test(field))
+      return zh?'模型在测试集上表现很好，上线后效果变差。你会先检查哪些样本？':'Your model performs well on the test set but poorly after launch. Which examples would you examine first?';
+    if (/Playwright|Cypress|Selenium|Test automation|自动化测试|软件测试|Software testing/i.test(field))
+      return zh?'一条自动化测试时好时坏。你会如何区分测试问题和产品缺陷？':'One automated test fails intermittently. How would you distinguish a test issue from a product defect?';
+    if (/Terraform|Kubernetes|DevOps|Site reliability|站点可靠性|可观测性|Observability/i.test(field))
+      return zh?'发布后延迟突然升高。你会依据哪些指标决定是否回滚？':'Latency rises after a deployment. Which signals would guide your decision to roll it back?';
+    if (/SIEM|Incident response|事件响应|网络安全|信息安全|Cyber security|Information security/i.test(field))
+      return zh?'同时收到多条安全告警。你如何排查误报并确定处理顺序？':'Several security alerts arrive at once. How would you rule out false positives and prioritise the rest?';
+    if (/IT support|技术支持|Technical demos|技术演示|Pre-sales|售前|Customer success|客户成功/i.test(field))
+      return zh?'客户说系统无法使用。你会先问什么，之后如何确认客户可以继续工作？':'A customer says the system is unusable. What do you ask first, and how do you verify they can resume work?';
     if (focus === 'SQL') return zh ? '两张表关联后记录数增加。你会怎样用 SQL 检查是否重复计数？' : 'A join increased the row count. How would you check for double counting in SQL?';
-    if (focus === 'Python') return zh ? '如果要用 Python 清理数据，如何确认没有误删有效记录？' : 'If you were cleaning data in Python, how would you test that valid records were not removed?';
+    if (focus === 'Python') return zh ? '你如何验证这段 Python 代码能正确处理异常输入？' : 'How would you check that your Python code handles unexpected inputs correctly?';
     if (focus === 'Excel') return zh ? 'Excel 数据透视表与原始数据的总数不一致。你会从哪一步排查？' : 'Your Excel pivot table and source data disagree. What would you check first?';
     if (/^(Power BI|Tableau|Looker|Dashboards|数据看板)$/.test(focus)) return zh ? '用户调整筛选条件后，怎样判断看板上的百分比仍然正确？' : 'How would you check that a dashboard percentage stays accurate when the user changes a filter?';
     if (/^(Figma|UX|UI|User research|用户研究|Prototyping|原型设计|Usability testing|可用性测试)$/.test(focus)) return zh ? '如果访谈反馈和用户的实际操作不一致，你会如何验证设计？' : 'If what people say conflicts with what they do in a test, how would you validate the design?';
@@ -223,12 +238,12 @@
     const questions = zh ? [
       known ? '请举一个与“' + known + '”相关的例子。你本人做了什么决定？'
         : gap ? '如果岗位需要“' + gap + '”，你会怎样着手处理第一项任务？' : '哪一段项目经历最能说明你能胜任这份工作？',
-      followUp(focus, true),
+      followUp(focus, true, skills),
       gap && known ? '岗位还提到“' + gap + '”。哪些已有经验可以迁移，哪些部分需要学习？' : '如何向同事解释成果和局限？如果重做一次，你会改进什么？',
     ] : [
       known ? 'Tell me about a time you used ' + known + '. Which decision was yours?'
         : gap ? 'How would you approach your first task involving ' + gap + ' in this role?' : 'Which project best demonstrates that you can do this job?',
-      followUp(focus, false),
+      followUp(focus, false, skills),
       gap && known ? 'This role also mentions ' + gap + '. What knowledge would transfer, and what would you need to learn?' : 'How would you explain the outcome and its limitations to a colleague? What would you change next time?',
     ];
     const prompts = zh ? [
@@ -243,10 +258,19 @@
     return {questions, prompts};
   }
 
-  function analyse(jdText, confirmedEvidenceText, lang) {
+  function analyse(jdText, confirmedEvidenceText, lang, specialistSkills = []) {
     const advert = sentences(String(jdText || ''));
     const evidence = sentences(String(confirmedEvidenceText || ''));
     const skills = scanSkills(advert, evidence, lang === 'zh');
+    if (specialistSkills.length) {
+      const known = new Set(skills.map(s=>s.name));
+      skills.push(...specialistSkills.filter(s=>!known.has(s.name)));
+      const position = s => {
+        const i = jdText.indexOf(s.excerpt);
+        return i<0 ? Infinity : i;
+      };
+      skills.sort((a,b)=>position(a)-position(b));
+    }
     return {skills, sponsorship: sponsorship(advert), policy: policy(advert), ...coaching(skills, lang === 'zh')};
   }
 

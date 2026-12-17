@@ -25,11 +25,14 @@
  ];
  const keyFor=()=> 'ht-plan-1:'+ (me?.id||'guest');
  const roles=()=>[
-  ['data',t('Data & AI','数据与 AI'),['SQL','Python','Data analysis']],
-  ['design',t('UX & design','体验设计'),['Figma','UX','Design']],
   ['software',t('Software','软件开发'),['JavaScript','Web','GitHub']],
-  ['hardware',t('Robotics','创意机器人'),['Robotics','Python','Arduino']],
-  ['product',t('Product','产品与创业'),['Product','User research','Prototype']],
+  ['design',t('Design & research','设计与用户研究'),['Figma','UX','Design']],
+  ['hardware',t('Robotics & hardware','机器人与硬件'),['Robotics','Python','Arduino']],
+  ['product',t('Product & delivery','产品与项目交付'),['Product','User research','Prototype']],
+  ['data',t('Data & AI','数据与 AI'),['SQL','Python','Data analysis']],
+  ['infrastructure',t('Cloud, IT & security','云计算、IT 与安全'),['Cloud','DevOps','Security']],
+  ['creative',t('Creative technology & games','创意技术与游戏'),['Creative coding','Games','Unity']],
+  ['business',t('Technical services & sales','技术服务与销售'),['Solutions','Support','Sales']],
   ['general',t('Exploring tech','还在探索'),['Tech','Networking']]
  ];
  const code=s=>esc(encodeURIComponent(s));
@@ -62,8 +65,8 @@
  function goalPanel(){
    const label=t('See an example','体验示例');
    const [name,preview,rows,cta,to]=[
-    [t('Junior Data Analyst','初级数据分析师'),t('From a UK job advert to an interview','从英国招聘启事到面试'),
-     [['file',t('Check a role','看岗位'),t('Spot SQL requirements and visa wording','核对 SQL 要求和签证担保原文')],['spark',t('Prepare','做准备'),t('Match project work to the role','从项目里选出能证明能力的经历')],['people',t('Practise','去互练'),t('Find a mock interview partner','邀请社区伙伴模拟面试')]],t('Try the sample job','体验示例岗位'),'#studio'],
+    [t('Your role in tech','你的科技求职方向'),t('From your first project to your next role','从做过的项目，找到下一份工作'),
+     [['file',t('Explore','找方向'),t('See roles that fit your experience','看看你的经历适合哪些岗位')],['spark',t('Compare','看机会'),t('Check skills and sponsorship','核对招聘要求和签证担保原文')],['people',t('Practise','去互练'),t('Find a mock interview partner','邀请社区伙伴模拟面试')]],t('Open my career dashboard','进入我的求职首页'),'#agent'],
     [t('Your first customer','找到第一个用户'),t('Test an idea with the community','带着一个想法来社区验证'),
      [['idea',t('Define','定问题'),t('Choose one user and one problem','先说清楚想为谁解决什么问题')],['file',t('Interview','做访谈'),t('Prepare questions about real behaviour','用访谈提纲了解真实使用习惯')],['swap',t('Test','邀互测'),t('Swap prototype feedback with a peer','邀请另一位创始人互测产品')]],t('Build an interview guide','生成访谈提纲'),'#founder'],
     [t('An event companion','一起去科技活动'),t('Make a connection before the day','出发前，先认识一个朋友'),
@@ -75,7 +78,7 @@
     <div class="hp-sheet"><div class="hp-planet" aria-hidden="true"><i></i><i></i><i></i><b></b>${ico(goals()[demo][1],29)}</div>
       <div class="hp-showcase"><h2>${name}</h2><p>${preview}</p></div>
       <ol>${rows.map(([ic,l,desc])=>`<li><i>${ico(ic,16)}</i><b>${l}</b><span>${desc}</span></li>`).join('')}</ol>
-      <a href="${to}" ${demo===0?'data-hp-example':''}>${cta} ${ico('right',17)}</a>
+      <a href="${to}">${cta} ${ico('right',17)}</a>
     </div></div>`;
  }
  function hero(){
@@ -86,7 +89,7 @@
     <p>${t('Meet women across the UK, swap skills and join events together. Prepare your next application or find your first product testers.','认识英国各地的科技女性，交换技能，相约参加活动。准备下一份申请，或在社区找到第一批产品体验者。')}</p>
     <div class="hc-actions"><a class="btn primary" data-hp-start href="${saved?'#today':'#start'}">${saved?t('Resume my plan','继续我的成长计划'):t('Start my plan for free','免费开始成长计划')}${ico('right',17)}</a>
     <a class="btn hc-ai" href="#feed">${ico('people',18)}${t('Explore community','探索社区')}</a></div>
-    <div class="hc-shortcuts"><a href="#studio">${t('Careers','求职')}</a><i></i><a href="#founder">${t('Startup workshop','创业孵化')}</a><i></i><a href="#exchange">${t('Browse swaps','逛互换')}</a></div>
+    <div class="hc-shortcuts"><a href="#agent">${t('Careers','求职')}</a><i></i><a href="#founder">${t('Startup workshop','创业孵化')}</a><i></i><a href="#exchange">${t('Browse swaps','逛互换')}</a></div>
     </div>${goalPanel()}</section>`;
  }
  function exchange(){
@@ -153,6 +156,9 @@
      data:t('Start with a public dataset. Check for duplicate rows and explain how you verified your clean table.','选一份公开数据，检查重复记录，再讲清你如何验证清洗后的结果。'),
      design:t('Choose a difficult sign-up step. Sketch a new version and observe one person trying it.','挑一个难用的注册步骤，画一版新流程，请一位伙伴试用并记录她卡在哪里。'),
      software:t('Build one small feature. Save a failing example and show how your fix resolves it.','做一个小功能，留下出错的例子，再展示你如何修复并验证。'),
+     infrastructure:t('Document how you diagnosed a service outage and checked the fix.','记录一次服务中断的排查过程，说明你如何验证修复效果。'),
+     creative:t('Record an interaction you built. Show what changed after someone tried it.','录下自己做的一次交互，展示体验者反馈带来的改动。'),
+     business:t('Pick a customer problem and demonstrate how you helped resolve it.','选一个客户遇到的问题，演示你为解决它做过的具体工作。'),
      hardware:t('Record a sensor reading and one noisy case. Document your calibration and its impact.','记录一次传感器读数和一次异常情况，说明你的校准方法与实际效果。'),
      product:t('Talk to one potential user about their last attempt. Record a decision their answer changes.','问一位潜在用户上一次遇到问题时怎么做，记下她的回答改变了哪项产品决定。'),
      general:t('Choose a real job and a project where you can explain your individual contribution.','选一份真实岗位，再挑一个能说清自己具体贡献的项目。')
@@ -212,7 +218,7 @@
       <h2>${esc(s.focus||(personal?job:s.goal==='founder'?t('Test an idea','验证我的创业想法'):s.goal==='connect'?t('Find my community','找到同行的伙伴'):t('Prepare my next application','准备下一份申请')))}</h2>
       <p>${esc(advice)}</p>
       ${personal?`<div class="hp-last">${ico('file',16)}${esc(job)} · ${sub}</div>`:''}
-      <div class="hp-ctas">${s.goal==='career'?action(r?'#studio':'#proof',r?t('Continue in studio','继续上次申请'):t('Match my experience','匹配我的项目经历'),r?'data-hp-resume="'+Number(r.index)+'"':''):s.goal==='founder'?action('#founder',t('Interview guide','准备访谈提纲')):action('#uk-events',t('Find a group','去活动地图组队'))}
+      <div class="hp-ctas">${s.goal==='career'?action(r?'#studio':'#agent',r?t('Continue in studio','继续上次申请'):t('Open my career dashboard','打开我的求职首页'),r?'data-hp-resume="'+Number(r.index)+'"':''):s.goal==='founder'?action('#founder',t('Interview guide','准备访谈提纲')):action('#uk-events',t('Find a group','去活动地图组队'))}
       ${personal&&r.frozen?`<button data-hp-new>${t('Another role','申请下一个岗位')} ${ico('plus',15)}</button>`:`<a href="#journal">${t('My projects','我的项目')}</a>`}</div>
     </article>
     <section class="hp-box hp-tasks"><div class="hp-heading"><h2>${t('My checklist','本轮行动')}</h2><small id="hp-count">${count} / 3</small></div>
@@ -311,16 +317,16 @@
  function bar(){
    const el=document.getElementById('hp-bottom');if(!el)return;
    const path=route().path,job=['studio','founder','cv','jobs'].includes(path);
-   const current=['home','today','journal','start','community'].includes(path)?0:(/^(q-|feed|questions|messages|member-)/.test(path)?1:(job||path==='proof'||path==='proof-result')?2:['account','pilot','membership','admin','privacy','delete-account','terms','guidelines'].includes(path)?4:3);
+   const current=path==='agent'||path==='agent-profile'||(path==='home'&&window.HTAgent?.home())?2:['home','today','journal','start','community'].includes(path)?0:(/^(q-|feed|questions|messages|member-)/.test(path)?1:(job||path==='proof'||path==='proof-result')?2:['account','pilot','membership','admin','privacy','delete-account','terms','guidelines'].includes(path)?4:3);
    const nav=[
     [me||read().ready?'today':'home','home',t('Home','首页')],
-    ['feed','people',t('Community','社区')],['studio','spark',t('Careers','求职')],
+    ['feed','people',t('Community','社区')],['agent','bag',t('Careers','求职')],
     ['explore','compass',t('Explore','探索')],['account','person',t('Me','我的')]
    ];
    el.innerHTML=nav.map(([hash,k,label],i)=>`<a href="#${hash}" ${current===i?'aria-current="page"':''}><i>${ico(k,i===2?23:21)}</i>${label}</a>`).join('');
    const back=document.getElementById('hp-work-nav');
    back.hidden=!job;
-   if(job)back.innerHTML=[['today',t('My plan','成长计划')],['proof',t('Match','匹配经历')],['studio',t('Career studio','求职工作台')],['founder',t('Startup workshop','创业孵化')],['jobs',t('Applications','我的投递')]].map(([id,l])=>`<a href="#${id}" ${path===id?'aria-current="page"':''}>${l}</a>`).join('');
+   if(job)back.innerHTML=[['agent',t('Career home','求职首页')],['today',t('My plan','成长计划')],['proof',t('Match','匹配经历')],['studio',t('Career studio','求职工作台')],['founder',t('Startup workshop','创业孵化')],['jobs',t('Applications','我的投递')]].map(([id,l])=>`<a href="#${id}" ${path===id?'aria-current="page"':''}>${l}</a>`).join('');
  }
  function pages(path){
    const rules={today,start,explore,journal,account:accountPage,'delete-account':deletion,pilot:()=>HTPilot.page()};
@@ -365,7 +371,6 @@
     document.getElementById('hp-demo').outerHTML=goalPanel();
     document.querySelector('[data-hp-tab="'+demo+'"]')?.focus({preventScroll:true});
    }else if('hpStart' in a){edit=null;}
-   else if('hpExample' in a){e.preventDefault();HTStudio.openExample();}
    else if('hpResume' in a){e.preventDefault();HTStudio.resume(Number(a.hpResume));}
    else if('hpNew' in a){HTStudio.startNew();}
    else if('hpBook' in a){

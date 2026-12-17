@@ -1,0 +1,145 @@
+/* Careers uses the community site's ambient background, typography and controls. */
+#ha-page{max-width:1080px;margin:0 auto 55px;--ha-link:#283fc7;--ha-note:#4c5776;--ha-rule:#dfe4f3;color:#101738;overflow-wrap:anywhere}
+#ha-page :is(h1,h2,h3,p,small,label){margin:0}
+#ha-page h1{font-size:clamp(32px,3.35vw,48px);line-height:1.18;letter-spacing:-.044em;margin:12px 0 10px;font-weight:720;text-wrap:balance}
+#ha-page h2,#ha-page h3{font-size:20px;line-height:1.4;letter-spacing:-.025em;font-weight:650}
+#ha-page :is(h2,button,a,small.ha-mode){display:inline-flex;align-items:center;gap:8px}
+#ha-page :is(a,button){text-decoration:none;font-size:14px;line-height:1.45;font-weight:600;justify-content:center}
+#ha-page :is(svg,progress){flex-shrink:0;vertical-align:middle}
+#ha-page a,#ha-page .ha-plain,#ha-page summary{color:var(--ha-link)}
+#ha-page a:hover,#ha-page .ha-plain:hover,#ha-page summary:hover{text-decoration:underline;text-underline-offset:3px}
+#ha-page .ha-plain,#ha-page .ha-danger{padding:4px 0;min-height:31px;border-radius:5px;border:none;background:transparent}
+#ha-page .ha-danger{color:#973348;font-weight:500}
+#ha-page p{font-size:15px;color:#445074;line-height:1.7}
+#ha-page small,#ha-page #ha-filemsg,#ha-page .ha-meta{display:block;color:var(--ha-note);line-height:1.6;font-size:12.5px;font-weight:450}
+#ha-page .ha-intro{max-width:880px;margin:4px 0 25px}
+#ha-page .ha-intro p{font-size:16px}
+#ha-page .ha-intro h1 span{white-space:nowrap}
+#ha-examples{margin:10px 0 0;padding:14px;background:#f4f6ff;border-radius:14px}
+#ha-examples .ha-pills,.ha-empty .ha-pills,.ha-empty .ha-row,#ha-page .ha-custom{margin-top:10px}
+#ha-page .ha-empty p{font-size:14px;margin-top:9px}
+#ha-page .ha-empty .ha-row{gap:8px 20px}
+#ha-page .ha-empty .ha-pill{white-space:normal;overflow-wrap:anywhere}
+.ha-form,.ha-board{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:21px}
+.ha-box,.ha-plan{background:rgba(255,255,255,.94);border:1px solid #ffffffed;border-radius:25px;box-shadow:0 9px 35px #1e32770d,0 0 0 1px #3b4a8310;padding:26px 29px;min-width:0}
+.ha-heading,.ha-title,.ha-tools,.ha-row,.ha-bottom,.ha-pills,.ha-flags,.ha-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ha-heading,.ha-title,.ha-meta,.ha-bottom{justify-content:space-between}
+.ha-title{margin:0 0 23px}
+#ha-page .ha-title h1{margin:9px 0 7px}
+.ha-tools{justify-content:center;gap:12px 25px;margin-top:25px}
+#ha-page .ha-tools a{color:#364263;font-size:14px;font-weight:550}
+#ha-page label{display:block;font-size:14px;line-height:1.55;font-weight:600;min-width:0}
+#ha-page .ha-options>label,#ha-page .ha-fields{margin-top:16px}
+.ha-fields,.ha-insights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px}
+#ha-page :is(textarea,select,input:not([type=checkbox],[type=file])){font:inherit;color:#121b3e;line-height:1.55;padding:10px 13px;background:white;box-shadow:none;border:1px solid #d4daec;border-radius:12px;width:100%;min-width:0;margin-top:6px;font-size:15px;font-weight:450;min-height:45px}
+#ha-page textarea{display:block;resize:vertical;height:150px;margin-bottom:9px;min-height:108px}
+#ha-page :is(textarea,input,select):focus{border-color:#677aed;outline:3px solid #4d62c51a;outline-offset:0}
+#ha-page .ha-drop{margin:18px 0;display:flex;flex-direction:column;width:100%;min-height:148px;background:linear-gradient(130deg,#f7f9ff,#edf0ff);gap:5px;color:#233fae;border:1.5px dashed #9fafe8;border-radius:17px;padding:18px 9px}
+#ha-page .ha-drop:hover,#ha-page .ha-drop.ha-over{background:#e6ebff;border-color:#3953c6}
+.ha-drop i{display:grid;place-items:center;background:#fff;width:43px;height:43px;margin:0 auto 4px;border-radius:14px;box-shadow:0 4px 9px #102faf12}
+.ha-drop b{font-size:16px}
+.ha-drop span{color:var(--ha-note);font-weight:450;font-size:12px}
+#ha-page #ha-filemsg:not(:empty){margin-bottom:6px;color:var(--ha-link);font-weight:550}
+#ha-page .ha-check{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:550}
+#ha-page .ha-check input,.ha-task input{width:18px;height:18px;min-width:18px;display:inline-block;appearance:auto;flex:none;accent-color:#334de9;padding:0;cursor:pointer;margin:2px 0 0}
+#ha-page .ha-check small{margin-top:3px;font-size:12px}
+.ha-options .ha-row{margin-top:20px}
+#ha-page .ha-cta,#ha-page .ha-solid{color:white;background:#101739;border:0;min-height:43px;padding:10px 20px}
+#ha-page .ha-cta{font-size:15px;min-height:49px;background:#3048da;flex:1}
+#ha-page .ha-solid:hover,#ha-page .ha-cta:hover{background:#243ac0}
+#ha-page #ha-alert:not(:empty),#ha-page .ha-warning{margin:10px 0;color:#873717;background:#fff4e6;padding:10px 15px;border-radius:12px;font-size:14px}
+.ha-plan{background:radial-gradient(ellipse at 96% -15%,#5164ee,transparent 69%),linear-gradient(135deg,#12193d,#19265f);color:white;border-color:#ffffff20}
+.ha-plan .ha-heading b{color:#f9dc8e;white-space:nowrap;font-size:15px;letter-spacing:.04em}
+.ha-plan progress{display:block;appearance:none;width:100%;height:5px;border:0;border-radius:8px;background:#ffffff26;margin:14px 0 11px;overflow:hidden}
+.ha-plan progress::-webkit-progress-bar{background:transparent}
+.ha-plan progress::-webkit-progress-value{background:#ffdb86;border-radius:7px}
+.ha-plan progress::-moz-progress-bar{background:#ffdb86}
+.ha-task{display:flex;align-items:center;gap:13px;border-bottom:1px solid #ffffff22}
+.ha-task input{accent-color:#ffdf93;margin:0}
+#ha-page .ha-tasklink{display:flex;justify-content:space-between;flex:1;min-width:0;color:white;min-height:54px;background:transparent;border:0;font-size:14.5px;text-align:left;font-weight:540;padding:11px 0;border-radius:4px}
+.ha-tasklink span{overflow-wrap:anywhere;min-width:0}
+.ha-tasklink svg{opacity:.8}
+#ha-page .ha-tasklink:hover{color:#ffe5ab}
+.ha-task input:checked+button span{opacity:.7;text-decoration:line-through}
+.ha-bottom{margin-top:13px}
+#ha-page .ha-bottom :is(a,button){color:#f5f6ff;font-size:13px;font-weight:500}
+.ha-profile .ha-pills{margin-top:16px;gap:7px}
+#ha-page .ha-pill,#ha-page .ha-save{background:white;border:1px solid #d8dff1;color:#3c4766;padding:7px 13px;min-height:36px;font-size:13px;text-align:left}
+#ha-page button[aria-pressed="true"]{background:#e9edff;color:#243bb2;border-color:#b2bff5}
+#ha-page .ha-pill:hover,#ha-page .ha-save:hover{border-color:#8293e8}
+.ha-insights{margin:17px 0 15px;gap:17px}
+.ha-insights strong{display:block;margin-top:4px;font-size:14px;font-weight:600;line-height:1.55}
+#ha-page summary{font-size:13px;font-weight:560;line-height:1.6;cursor:pointer}
+#ha-page details[open] p{margin-top:6px;font-size:13px}
+#ha-page blockquote{margin:9px 0 4px;padding:6px 13px;border-left:3px solid #bec9ff;color:#3e4a6d;line-height:1.6;font-size:14px}
+#ha-page .ha-mode{margin-top:15px;font-size:12px}
+#ha-list{margin-top:22px}
+#ha-list,.ha-job{scroll-margin-top:130px}
+.ha-search{display:flex;align-items:center;gap:10px;margin:16px 0 8px}
+#ha-page .ha-search #ha-query{margin-top:0}
+.ha-search button{flex:none}
+#ha-page .ha-meta{display:flex;align-items:flex-start;margin-bottom:9px}
+#ha-page .ha-meta .ha-plain{font-size:13px;min-height:20px;padding:0}
+.ha-meta details{max-width:550px}
+.ha-cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin:18px 0}
+.ha-job{border:1px solid #dbe0ef;background:#fafbff;border-radius:17px;padding:19px}
+.ha-job:only-child{grid-column:1/-1}
+.ha-job:target{outline:3px solid #4057e552}
+.ha-job .ha-heading{align-items:flex-start;flex-wrap:nowrap}
+.ha-job .ha-heading>div{min-width:0}
+#ha-page .ha-job h3{margin-top:4px;font-size:18px;line-height:1.35;letter-spacing:-.02em}
+#ha-page .ha-save{flex:none}
+#ha-page .ha-save[aria-pressed=true] svg{fill:currentColor}
+.ha-flags{margin:13px 0;gap:6px;font-size:12px}
+.ha-flags span{background:#eef1f7;color:#424f6b;border-radius:6px;padding:4px 8px;font-weight:550}
+.ha-flags .ha-no{background:#ffebea;color:#97312d}
+.ha-flags .ha-conditional{background:#fff1d9;color:#835319}
+.ha-flags .ha-yes{background:#dff7eb;color:#135a44}
+#ha-page .ha-job p{font-size:13.5px;margin:6px 0}
+.ha-job details{margin:10px 0 15px}
+.ha-ad{background:#fff;font-size:14px;padding:11px 13px;line-height:1.65;white-space:pre-line;max-height:260px;overflow:auto;border:1px solid #d5dbee;border-radius:12px;margin-top:8px}
+#ha-page .ha-job a{font-size:13px}
+.ha-job .ha-row{gap:9px 19px}
+.ha-empty{padding:20px;margin:14px 0;background:#f4f6ff;border-radius:13px;color:#4c5776;font-size:14px}
+@media(max-width:960px){
+  #ha-page .ha-box,#ha-page .ha-plan{padding:21px}
+  .ha-board,.ha-form{gap:15px}
+  #ha-page .ha-job{padding:16px}
+}
+@media(max-width:815px){
+  .ha-board,.ha-form,.ha-cards{grid-template-columns:minmax(0,1fr)}
+  #ha-page h1{font-size:32px}
+  #ha-page .ha-intro p{font-size:15px}
+  #ha-page :is(textarea,input:not([type=checkbox],[type=file]),select){font-size:16px}
+  #ha-page .ha-intro,#ha-page .ha-title{margin-bottom:17px}
+  #ha-page .ha-drop{min-height:120px;margin:12px 0}
+  #ha-page textarea{height:110px}
+  .ha-tools{gap:10px 17px}
+  .ha-search{gap:7px}
+  #ha-page .ha-search button{font-size:13px;padding:10px 12px}
+  #ha-list,.ha-job{scroll-margin-top:100px}
+}
+@media(max-width:520px){
+  #ha-page .ha-box,#ha-page .ha-plan{padding:18px 17px;border-radius:21px}
+  #ha-page .ha-title h1{font-size:29px}
+  #ha-page h2{font-size:18px}
+  #ha-page h3{font-size:17px}
+  #ha-list .ha-heading:not(.ha-job .ha-heading){gap:12px}
+  #ha-page .ha-job .ha-save{font-size:12px;padding:6px 9px;gap:4px}
+  .ha-search{flex-wrap:wrap}
+  #ha-page .ha-search button{width:100%}
+  #ha-page .ha-meta{flex-direction:column;gap:4px}
+  .ha-insights,.ha-fields{gap:10px}
+  #ha-page .ha-pill{font-size:12px;padding:7px 11px}
+  #ha-page .ha-job{padding:15px 13px}
+  .ha-job .ha-row{gap:10px}
+  #ha-page .ha-job .ha-row button{padding:9px 15px}
+  .ha-job .ha-heading{flex-wrap:wrap}
+  .ha-job .ha-heading>div{flex:1 1 155px}
+}
+@media(max-width:365px){
+  .ha-fields,.ha-insights{grid-template-columns:1fr}
+  #ha-page .ha-profile h2{font-size:16px}
+  #ha-page .ha-tasklink{font-size:14px}
+  #ha-page .ha-drop span{font-size:11px}
+}

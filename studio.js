@@ -3,6 +3,8 @@
   // In-memory by default. Saving to the browser or to a user's own private
   // account is optional. The working copy is never placed in a URL.
   const tr = (en, zh) => lang === 'zh' ? zh : en;
+  const reviewRole=(...args)=>(window.HTDirections?.review||HTCareer.analyse)(...args);
+  const skillEvidence=(...args)=>(window.HTDirections?.evidenceLine||HTCareer.evidenceLine)(...args);
   const drawings = {
     arrow:'M4 12h16m-7-7 7 7-7 7', back:'M20 12H4m7 7-7-7 7-7',
     diagonal:'M5 19 19 5M6 5h13v13',
@@ -111,8 +113,8 @@ BSc Computer Science`;
     return ok;
   }
   function describe(x,index){
-    const r=x.ad?HTCareer.analyse(x.ad,x.confirmed||'',lang):null;
-    return {index,role:x.role,company:x.company,step:index===0?step:stageOf(x),frozen:!!x.frozen,
+    const r=x.ad?reviewRole(x.ad,x.confirmed||'',lang):null;
+    return {index,role:x.role,company:x.company,url:x.url,step:index===0?step:stageOf(x),frozen:!!x.frozen,
       applied:!!x.appliedAt,sample:!!x.sample,skills:(r?.skills||[]).filter(s=>s.matched).map(s=>s.name),
       missing:(r?.skills||[]).filter(s=>!s.matched).map(s=>s.name)};
   }
@@ -158,12 +160,12 @@ BSc Computer Science`;
     if(bar)bar.outerHTML=vault.ribbon(storage,button,icon);
   });
   function analyse() {
-    const result=HTCareer.analyse(d.ad, d.confirmed, lang);
+    const result=reviewRole(d.ad, d.confirmed, lang);
     if(step===3&&d.frozen) {
-      const practice=HTCareer.analyse(d.ad, d.frozen.copy, lang);
+      const practice=reviewRole(d.ad, d.frozen.copy, lang);
       const first=practice.skills.find(s=>s.matched);
       if(first) {
-        const source=HTCareer.evidenceLine(first.name,d.frozen.copy);
+        const source=skillEvidence(first.name,d.frozen.copy);
         if(source)practice.questions[0]=tr(
           `Your CV says “${source}”. Which part was your own work and how did you check the result?`,
           `你的简历写道「${source}」。其中哪一步由你独立完成？你如何核查结果？`
@@ -174,7 +176,7 @@ BSc Computer Science`;
     return result;
   }
   function jobFields() {
-    return `<div class="ht-pair">${field('role',tr('Job title','岗位名称'),'Junior Data Analyst')}${field('company',tr('Company','公司'),tr('Employer name','雇主名称'),0,120)}</div>
+    return `<div class="ht-pair">${field('role',tr('Job title','岗位名称'),tr('Job title from the advert','招聘原文中的职位名称'))}${field('company',tr('Company','公司'),tr('Employer name','雇主名称'),0,120)}</div>
       ${field('ad',tr('Job description','职位描述'),tr('Paste the full job advert, including any eligibility requirements.','粘贴完整招聘要求，包括工作权和签证说明。'),8,8000)}
       <details ${d.url?'open':''}><summary>${tr('Import a job link · sign in required','从岗位网址读取 · 需登录')}</summary>
         ${field('url',tr('Public job URL','公开岗位链接'),'https://…',0,500)}
@@ -193,7 +195,7 @@ BSc Computer Science`;
     if(!d.confirmed||d.sample)return '';
     const previous=savedDrafts.slice().reverse().find(x=>x.frozen&&!x.sample&&x.ad!==d.ad);
     if(!previous)return '';
-    const recent=HTCareer.analyse(previous.ad,previous.confirmed,lang);
+    const recent=reviewRole(previous.ad,previous.confirmed,lang);
     const seen=new Set(recent.skills.map(s=>s.name));
     const reusable=r.skills.filter(s=>s.matched&&seen.has(s.name)).map(s=>s.name);
     const newSkills=r.skills.filter(s=>!s.matched&&!seen.has(s.name)).map(s=>s.name);
@@ -214,7 +216,7 @@ BSc Computer Science`;
       <h2>${esc(d.role||tr('Your target role','目标岗位'))}</h2>
       ${d.company?`<p>${esc(d.company)}</p>`:''}
       ${step===1? `<details ${d.role&&d.company?'':'open'}><summary>${tr('Check role details','核对岗位信息')}</summary>
-        ${field('role',tr('Job title','岗位名称'),'Junior Data Analyst')}${field('company',tr('Company','公司'),tr('Employer name','公司名称'),0,120)}</details>`:''}
+        ${field('role',tr('Job title','岗位名称'),tr('Job title from the advert','招聘原文中的职位名称'))}${field('company',tr('Company','公司'),tr('Employer name','公司名称'),0,120)}</details>`:''}
       ${previousRole(r)}
       <h3>${tr('Keywords in the advert','招聘原文中的关键词')}</h3>
       <div class="ht-tags">${r.skills.map(s=>`<span class="${s.matched?'seen':''}" title="${esc(s.excerpt)}">${s.matched?icon('check',14):''}${esc(s.name)}</span>`).join('') || tr('No clear keyword matches. Review the full advert.','未发现明确的技能关键词，请查看原文。')}</div>
@@ -272,7 +274,7 @@ BSc Computer Science`;
   }
   function evidenceRows(r) {
     return r.skills.filter(s=>s.matched).slice(0,8).map(s=>{
-      const line=HTCareer.evidenceLine(s.name, d.confirmed);
+      const line=skillEvidence(s.name, d.confirmed);
       return line ? `<p class="ht-match"><b>${esc(s.name)}</b> ${esc(line)}</p>`:'';
     }).join('');
   }
@@ -389,8 +391,12 @@ BSc Computer Science`;
     d=newDraft(evidence);
     if(example) Object.assign(d,{ad:sampleAd,role:'Junior Data Analyst',company:'Example Studio',sample:true});
 
-    if(match){d.ad=match.ad;guessRole();}
-    active='copy';step=(example||match)?1:0;persist();
+    if(match){
+      d.ad=match.ad;d.company=match.company||'';d.role=match.role||'';d.url=match.url||'';
+      if(match.jobId){d.jobId=match.jobId;d.saved=true;}
+      guessRole();
+    }
+    active='copy';step=(example||match?.ad)?1:0;persist();
     if(route().path!=='studio')go('#studio'); else redraw(true);
   }
   function openSaved(id) {
@@ -662,6 +668,12 @@ BSc Computer Science`;
   });
   window.HTStudio=Object.freeze({mount,reset,openSaved,summary,resume,clearLocal,
     startNew:()=>begin(),openExample:()=>begin(true),
+    fromAgent:({role,company,ad,url,cv,jobId})=>{
+      if(typeof cv!=='string'||!cv.trim())return;
+      const clean=(s,n)=>String(s||'').trim().slice(0,n);
+      begin(false,clean(cv,20000),{ad:clean(ad,8000),role:clean(role,160),company:clean(company,120),
+        url:/^https:\/\//i.test(url)?clean(url,500):'',jobId:jobId||''});
+    },
     fromProof:({ad,evidence})=>{if(ad?.trim()&&evidence?.trim())begin(false,evidence.trim().slice(0,20000),{ad:ad.trim().slice(0,8000)});},
     fromProject:text=>{if(typeof text==='string'&&text.trim())begin(false,text.trim().slice(0,20000));}
   });

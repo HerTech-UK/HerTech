@@ -10,6 +10,22 @@
   // In-memory only. Trying the example never overwrites a visitor's inputs.
   let form=blank(), run=null;
   function reset(){form=blank();run=null;}
+  function fromAgent({ad='',cv=''}){
+    // Only prefill the editable form. Keep complete lines and leave contact
+    // information out of project matching. No upload, submission or AI request.
+    const lines=cv.split(/[\r\n]+|(?<=[。！？])|(?<=\.)\s+/).map(s=>s.trim()).filter(Boolean);
+    let evidence='';
+    for(const line of lines){
+      if(/@|https?:\/\/|www\.|\+?\d[\d ()-]{7,}\d/i.test(line))continue;
+      if(evidence.length+line.length+1>6000)continue;
+      evidence+=(evidence?'\n':'')+line;
+    }
+    if(form.ad!==ad||form.evidence!==evidence){
+      if((form.ad||form.evidence)&&!confirm(t('Replace the last project match with this role and your CV excerpts?','用当前的岗位和简历摘录替换上一次的项目匹配？')))return;
+      run=null;form={ad,evidence};
+    }
+    go('#proof');
+  }
   function hero(){
     const projects=window.HTPath?.projects()||[];
     return `<section class="hc-hero hp-hero pr-hero" data-no-translate aria-labelledby="hc-title">
@@ -209,5 +225,5 @@
     try{await navigator.clipboard.writeText(d.text.trim());tell(t('Sentence copied.','已复制这句话。'));}
     catch{by('text')?.select();tell(t('Copy the selected text manually.','请手动复制选中的文字。'));}
   });
-  window.HTProofUI=Object.freeze({hero,page,reset});
+  window.HTProofUI=Object.freeze({hero,page,reset,fromAgent});
 })();

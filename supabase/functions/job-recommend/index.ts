@@ -1,6 +1,9 @@
-// HerTech server function: recommends live UK jobs for the member's saved CV, only from employers on the
-// Home Office register of licensed visa sponsors. Jobs come from the Reed jobseeker API.
-// Called from the #jobs page with the member's login (Verify JWT: on).
+// Reed Jobseeker API, with the member's login (Verify JWT: on).
+// Career Agent does its matching in the browser, across all employers. It only needs
+// REED_API_KEY and the shared job_rec_runs table from migration 008.
+//   {action:'opportunities', keywords, location?, level?} → {jobs, searched, location, checkedAt}
+// The original #jobs recommendation flow still uses the saved CV, Anthropic and
+// the Home Office register of licensed visa sponsors.
 //   {action:'find', location?, keywords?, lang?} → {jobs:[...], searched:[...], location}
 //   {action:'details', ids:[reed job ids]}       → {ads:{id: full advert text}}
 // Secrets: REED_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_MODEL (optional).
@@ -20,10 +23,126 @@ const cors = {
 };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const reed = (path: string) => fetch(`https://www.reed.co.uk/api/1.0/${path}`, { headers: { Authorization: `Basic ${btoa(`${env('REED_API_KEY')}:`)}` } });
+const reed = (path: string, signal = AbortSignal.timeout(10000)) =>
+  fetch(`https://www.reed.co.uk/api/1.0/${path}`, {
+    signal, redirect: 'error', headers: { Authorization: `Basic ${btoa(`${env('REED_API_KEY')}:`)}` },
+  });
 const strip = (h: string) => String(h || '').replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n').replace(/<li>/gi, '• ').replace(/<[^>]+>/g, ' ')
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
   .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+
+// https://www.reed.co.uk/developers/jobseeker
+// Do not expose arbitrary search parameters, CV data or work eligibility to the provider.
+type Search = { keywords: string; location: string; level: string };
+function searchInput(body: Record<string, unknown>): Search | null {
+  const {keywords, location = '', level = 'any'} = body;
+  if (typeof keywords !== 'string' || !keywords.trim() || keywords.length > 80 ||
+      typeof location !== 'string' || location.length > 60 ||
+      typeof level !== 'string' || !['any', 'graduate', 'junior', 'experienced'].includes(level)) return null;
+  for (const field of [keywords, location]) {
+    if (/[\u0000-\u001f@<>:;=?]|(?:\d[\s()-]*){7}/.test(field)) return null;
+  }
+  return {keywords:keywords.trim(), location:location.trim(), level};
+}
+
+// Compare a calendar-only expiry on the UK business date, throughout the last day.
+const ukDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/London'});
+const instant = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/;
+function reedDay(value: unknown) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (instant.test(raw)) return Number.isFinite(Date.parse(raw)) ? ukDay.format(new Date(raw)) : '';
+  const uk = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  const day = uk ? `${uk[3]}-${uk[2].padStart(2,'0')}-${uk[1].padStart(2,'0')}` :
+    /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}.*)?$/.exec(raw)?.[1];
+  if (!day || !Number.isFinite(Date.parse(day))) return '';
+  return new Date(day).toISOString().slice(0,10) === day ? day : '';
+}
+
+function expired(value: string | undefined, today: string) {
+  if (!value) return false;
+  if (instant.test(value)) return !(Date.parse(value) > Date.now());
+  return reedDay(value) < today;
+}
+
+function reedLink(value: unknown, id: number) {
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    if (!['https://www.reed.co.uk','https://reed.co.uk'].includes(url.origin) ||
+        url.username || url.password || !/^\/jobs\/(?:[^/]+\/)?\d+\/?$/.test(url.pathname) ||
+        url.pathname.split('/').filter(Boolean).pop() !== String(id)) return '';
+    return url.origin + url.pathname;
+  } catch { return ''; }
+}
+
+type ReedJob = {
+  jobId?: number; employerName?: string; jobTitle?: string; locationName?: string;
+  date?: string; datePosted?: string; expirationDate?: string; jobDescription?: string; jobUrl?: string;
+};
+
+function levelOrder(title: string, level: string) {
+  if (level === 'any') return 0;
+  const graduate = /\b(graduate|intern|internship|trainee)\b/i.test(title);
+  const junior = /\b(junior|entry[- ]level|apprentice)\b/i.test(title);
+  const senior = /\b(senior|principal|lead|director|head of)\b/i.test(title);
+  if (level === 'experienced') return senior ? -1 : (graduate || junior ? 1 : 0);
+  if (level === 'graduate' ? graduate : junior) return -2;
+  return graduate || junior ? -1 : senior ? 1 : 0;
+}
+
+function providerFailure(error: unknown) {
+  if (error === 429) return reply({error:'reed_limit'},429);
+  if (error === 401 || error === 403) return reply({error:'reed_key'},502);
+  if ((error as Error)?.name === 'TimeoutError') return reply({error:'timeout'},504);
+  return reply({error:'reed_unavailable'},502);
+}
+
+async function opportunities({keywords,location,level}: Search) {
+  const params = new URLSearchParams({keywords, resultsToTake:'40'});
+  if (location) params.set('locationName',location);
+  // One overall deadline, including the detail requests, for each user action.
+  const timeout = AbortSignal.timeout(12000);
+  try {
+    const search = await reed(`search?${params}`, timeout);
+    if (!search.ok) throw search.status;
+    const data = await search.json();
+    const rows = Array.isArray(data) ? data : data?.results;
+    if (!Array.isArray(rows)) throw Error();
+    const today = ukDay.format(new Date());
+    const candidates = new Map<number,ReedJob>();
+    for (const row of rows as ReedJob[]) {
+      const id = Number(row?.jobId);
+      if (!Number.isSafeInteger(id) || id < 1 || candidates.has(id)) continue;
+      if (expired(row.expirationDate,today)) continue;
+      candidates.set(id,row);
+    }
+    const top = [...candidates.entries()].sort(([,a],[,b]) =>
+      levelOrder(a.jobTitle || '',level) - levelOrder(b.jobTitle || '',level) ||
+      reedDay(b.date).localeCompare(reedDay(a.date))).slice(0,8);
+    // Search snippets may omit important restrictions. Only use the details API for the advert.
+    const results = await Promise.allSettled(top.map(async ([id,row]) => {
+      const res = await reed(`jobs/${id}`, timeout);
+      if ([204,404,410].includes(res.status)) return null;
+      if (!res.ok) throw res.status;
+      const detail: ReedJob = await res.json();
+      if (!detail || (detail.jobId !== undefined && Number(detail.jobId) !== id)) return null;
+      const expiry = detail.expirationDate || row.expirationDate;
+      const posted = reedDay(detail.datePosted || row.date);
+      if (expired(expiry,today) || posted > today) return null;
+      const url = reedLink(detail.jobUrl,id) || reedLink(row.jobUrl,id);
+      const ad = typeof detail.jobDescription === 'string' ? strip(detail.jobDescription) : '';
+      const title = strip(detail.jobTitle || row.jobTitle || '').slice(0,160);
+      const company = strip(detail.employerName || row.employerName || '').slice(0,120);
+      if (!url || !ad || !title || !company) return null;
+      return {id,title,company,location:strip(detail.locationName || row.locationName || '').slice(0,140),
+        url,ad:ad.slice(0,8000),posted,expires:reedDay(expiry),...(ad.length > 8000 ? {truncated:true} : {})};
+    }));
+    const jobs = results.flatMap(r => r.status === 'fulfilled' && r.value ? [r.value] : []);
+    const failure = results.find(r => r.status === 'rejected');
+    if (failure?.status === 'rejected' && !jobs.length) return providerFailure(failure.reason);
+    return reply({jobs,searched:[keywords],location,checkedAt:new Date().toISOString(),partial:!!failure});
+  } catch (error) { return providerFailure(error); }
+}
 
 async function claude(system: string, user: string, tool: Record<string, unknown>) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -74,15 +193,50 @@ const RANK_TOOL = {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
-  if (!env('REED_API_KEY') || !env('ANTHROPIC_API_KEY')) return reply({ error: 'not_configured' }, 503);
-  const admin = createClient(env('SUPABASE_URL'), serverKey());
-  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  const { data: { user } } = await admin.auth.getUser(jwt);
-  if (!user) return reply({ error: 'login' }, 401);
+  const jwt = /^Bearer\s+(\S+)$/i.exec(req.headers.get('Authorization') || '')?.[1];
+  if (!jwt) return reply({ error:'login' },401);
+  const key = serverKey(), base = env('SUPABASE_URL');
+  if (!base || !key || !env('REED_API_KEY')) return reply({ error: 'not_configured' }, 503);
+  const admin = createClient(base, key);
+  const { data: { user }, error: authError } = await admin.auth.getUser(jwt);
+  if (authError || !user) return reply({ error: 'login' }, 401);
   const member = user.id;
   const body = await req.json().catch(() => ({}));
-  const { data: prof } = await admin.from('profiles').select('is_banned').eq('id', member).maybeSingle();
-  if (prof?.is_banned) return reply({ error: 'suspended' }, 403);
+  if (!body || typeof body !== 'object') return reply({error:'input'},400);
+  const { data: prof, error: dbError } = await admin.from('profiles').select('is_banned').eq('id', member).maybeSingle();
+  if (dbError) return reply({error:'db'},503);
+  if (!prof || prof.is_banned) return reply({ error: 'suspended' }, 403);
+
+  // Both searches use the same rolling limit. Store only account ID and time.
+  async function takeSearch() {
+    const since = new Date(Date.now() - 86400_000).toISOString();
+    const usage = () => admin.from('job_rec_runs').select('id',{count:'exact',head:true})
+      .eq('member_id',member).gte('created_at',since);
+    const unavailable = () => reply({error:'quota_unavailable'},503);
+    const limited = () => reply({error:'daily_limit'},429);
+    try {
+      const before = await usage();
+      if (before.error || before.count == null) return unavailable();
+      if (before.count >= DAILY_LIMIT) return limited();
+      const slot = await admin.from('job_rec_runs').insert({member_id:member}).select('id').single();
+      if (slot.error || !slot.data?.id) return unavailable();
+      // Recheck after insertion so concurrent tabs cannot both use the last slot.
+      const after = await usage();
+      if (after.error || after.count == null || after.count > DAILY_LIMIT) {
+        await admin.from('job_rec_runs').delete().eq('id',slot.data.id).eq('member_id',member);
+        return after.error || after.count == null ? unavailable() : limited();
+      }
+      return null;
+    } catch { return unavailable(); }
+  }
+
+  if (body.action === 'opportunities') {
+    if (!user.email_confirmed_at) return reply({error:'login'},401);
+    const input = searchInput(body);
+    if (!input) return reply({error:'input'},400);
+    const refused = await takeSearch();
+    return refused || opportunities(input);
+  }
 
   if (body.action === 'details') {
     const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(n => Number.isInteger(n) && n > 0).slice(0, 15);
@@ -94,12 +248,12 @@ Deno.serve(async (req) => {
   }
 
   if (body.action !== 'find') return reply({ error: 'action' }, 400);
+  if (!env('ANTHROPIC_API_KEY')) return reply({error:'not_configured'},503);
   const { data: cp } = await admin.from('career_profiles').select('cv_text').eq('member_id', member).maybeSingle();
   const cvText = String(cp?.cv_text || '');
   if (cvText.length < 200) return reply({ error: 'no_cv' }, 400);
-  const { count } = await admin.from('job_rec_runs').select('id', { count: 'exact', head: true }).eq('member_id', member).gte('created_at', new Date(Date.now() - 86400_000).toISOString());
-  if ((count ?? 0) >= DAILY_LIMIT) return reply({ error: 'daily_limit' }, 429);
-  await admin.from('job_rec_runs').insert({ member_id: member });
+  const refused = await takeSearch();
+  if (refused) return refused;
   const lang = body.lang === 'zh' ? 'Simplified Chinese' : 'English';
 
   try {
