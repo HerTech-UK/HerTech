@@ -1,8 +1,8 @@
 // HerTech service worker: lets the site be installed as an app and open without a connection.
 // Pages always come from the network first, so a new version of the site shows up straight away.
 // Bump CACHE when the cached files below change.
-const CACHE = 'hertech-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/coffee-bean.png'];
+const CACHE = 'hertech-studio-v2';
+const SHELL = ['/', '/career-engine.js', '/studio.js', '/studio.css', '/studio-hero.svg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/coffee-bean.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -11,7 +11,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('hertech-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
