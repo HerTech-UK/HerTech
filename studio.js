@@ -30,7 +30,7 @@
     copy:'', letter:'', answer:'', practice:'', note:'', focus:0, review:'', saved:false, sample:false,
     mode:'fast', approved:false, frozen:null
   });
-  let d=newDraft(), step=0, hero='', busy=false, version=0, active='copy', owner='', savedDrafts=[];
+  let d=newDraft(), step=0, busy=false, version=0, active='copy', owner='', savedDrafts=[];
   const sampleAd = `Junior Data Analyst
 London · Hybrid
 You will use SQL to build weekly reports, check data quality in Python and present findings to non-technical stakeholders. Experience with Power BI is desirable. Applicants must have the right to work in the UK. We are unable to offer visa sponsorship for this role.`;
@@ -45,7 +45,7 @@ Presented a chart of peak travel times to a group of students.
 Education
 BSc Computer Science`;
   function reset() {
-    d=newDraft(); step=0; hero=''; active='copy'; busy=false; version++;
+    d=newDraft(); step=0;  active='copy'; busy=false; version++;
     savedDrafts=[]; owner='';
   }
   function analyse() {
@@ -64,41 +64,6 @@ BSc Computer Science`;
     }
     return result;
   }
-  function landing() {
-    const tools=[
-      ['lens','studio',tr('Check a job advert','分析职位'),tr('Find the skills and sponsorship terms that matter.','找出所需技能，核对担保原文。')],
-      ['cv','cv',tr('Tailor your CV','AI 简历定制'),tr('Adapt your experience to a UK role with AI.','用真实经历定制英式简历。')],
-      ['bag','jobs',tr('Track applications','管理投递'),tr('Keep deadlines, versions and next steps together.','保存职位、更新状态、跟进进展。')],
-      ['people','community',tr('Meet the community','女性科技社区'),tr('Ask a question, share advice or find an event.','提问互助、分享经验、参加活动。')]
-    ];
-    return `<div class="ht-home">
-      <section class="ht-hero">
-        <div class="ht-pitch">
-          <div class="ht-kicker"><i></i>${tr('For women in UK tech','面向在英国求职的科技女性')}</div>
-          <h1>${tr('One profile.<br><em>Every application.</em>','一份经历，<br><em>用好每次申请。</em>')}</h1>
-          <p>${tr('Check a UK job advert, tailor your CV with AI and practise for interviews. Start with the role you want.','从一份英国职位描述开始，核对岗位要求，用 AI 定制英文简历，再根据已核对的版本练习面试。')}</p>
-          <div class="ht-compose">
-            <label for="ht-home-ad">${icon('paste',17)}${tr('Job description','职位描述')}</label>
-            <textarea id="ht-home-ad" data-hv="hero" rows="3" maxlength="8000" placeholder="${tr('Paste a job description here…','在这里粘贴招聘要求…')}">${esc(hero)}</textarea>
-            <div class="ht-row ht-spread">
-              ${button('example',icon('spark',17)+tr('Try an example','试试示例岗位'),'ht-text')}
-              ${primary('begin',tr('Analyse role','分析职位'))}
-            </div>
-          </div>
-          <div class="ht-hint">${icon('lock',15)} ${tr('Free role check. No account needed.','免费分析职位，无需注册。')}</div>
-        </div>
-        <div class="ht-visual" aria-hidden="true">
-          <img width="540" height="470" src="./studio-hero.svg" alt="" fetchpriority="high">
-          <div class="ht-float"><div class="ht-badge">${icon('bag',22)}</div><div><b>${tr('Data analyst','数据分析师')}</b><small>London  ·  ${tr('Hybrid','混合办公')}</small></div><span>${icon('check',15)}</span></div>
-        </div>
-      </section>
-      <section class="ht-tools"><h2>${tr('Explore HerTech','探索 HerTech')}</h2>
-        <div>${tools.map(([g,href,title,sub])=>`<a href="#${href}"><span class="ht-badge">${icon(g,23)}</span>${icon('diagonal',17)}<h3>${title}</h3><p>${sub}</p></a>`).join('')}</div>
-      </section>
-      <div class="ht-community"><div><b>${tr('Bringing a new product to market?','正在验证自己的创业产品？')}</b>
-      <p>${tr('Explore a user research pilot for women-led technology teams.','了解为女性创始团队设计的产品体验诊断。')}</p></div><a href="#membership">${tr('See pilot plans','查看试点方案')} ${icon('arrow')}</a></div>
-    </div>`;
-  }
   function jobFields() {
     return `<div class="ht-pair">${field('role',tr('Job title','岗位名称'),'Junior Data Analyst')}${field('company',tr('Company','公司'),tr('Employer name','雇主名称'),0,120)}</div>
       ${field('ad',tr('Job description','职位描述'),tr('Paste the full job advert, including any eligibility requirements.','粘贴完整招聘要求，包括工作权和签证说明。'),8,8000)}
@@ -115,6 +80,20 @@ BSc Computer Science`;
       <h2>${tr('Read the details first','先判断是否值得投')}</h2><p>${tr('Paste the advert to identify technical skills, wording about sponsorship and restrictions on AI. The text check runs on your device.','粘贴职位描述，查看技能要求、担保说明及 AI 使用限制。文本分析在当前浏览器中完成。')}</p>
       <a href="#visa-sponsors">${tr('Check the sponsor register','核对担保雇主名录')} ${icon('diagonal',15)}</a></aside></div>`;
   }
+  function previousRole(r) {
+    if(!d.confirmed||d.sample)return '';
+    const previous=savedDrafts.slice().reverse().find(x=>x.frozen&&!x.sample&&x.ad!==d.ad);
+    if(!previous)return '';
+    const recent=HTCareer.analyse(previous.ad,previous.confirmed,lang);
+    const seen=new Set(recent.skills.map(s=>s.name));
+    const reusable=r.skills.filter(s=>s.matched&&seen.has(s.name)).map(s=>s.name);
+    const newSkills=r.skills.filter(s=>!s.matched&&!seen.has(s.name)).map(s=>s.name);
+    return `<div class="ht-assist">
+      <b>${tr('Compared with','对比上次申请')} · ${esc(previous.role||previous.company||tr('Previous role','上个岗位'))}</b>
+      <p>${tr('Evidence you can reuse','可复用经历')} · ${esc(reusable.join(' / ')||tr('Check the original text','请核对原文'))}</p>
+      <p>${tr('New keywords to verify','新增且待核实的关键词')} · ${esc(newSkills.join(' / ')||tr('None detected','暂未发现'))}</p>
+    </div>`;
+  }
   function signals(r) {
     const messages={
       no:tr('The advert rules out sponsorship','原文明确不提供担保'),
@@ -127,6 +106,7 @@ BSc Computer Science`;
       ${d.company?`<p>${esc(d.company)}</p>`:''}
       ${step===1? `<details ${d.role&&d.company?'':'open'}><summary>${tr('Check role details','核对岗位信息')}</summary>
         ${field('role',tr('Job title','岗位名称'),'Junior Data Analyst')}${field('company',tr('Company','公司'),tr('Employer name','公司名称'),0,120)}</details>`:''}
+      ${previousRole(r)}
       <h3>${tr('Keywords in the advert','招聘原文中的关键词')}</h3>
       <div class="ht-tags">${r.skills.map(s=>`<span class="${s.matched?'seen':''}" title="${esc(s.excerpt)}">${s.matched?icon('check',14):''}${esc(s.name)}</span>`).join('') || tr('No clear keyword matches. Review the full advert.','未发现明确的技能关键词，请查看原文。')}</div>
       <p class="ht-small">${tr('A tick means a keyword appears in your confirmed text. It is not a competence score.','勾选表示关键词在已确认材料中出现，不代表能力评分。')}</p>
@@ -142,6 +122,7 @@ BSc Computer Science`;
     const instructions=tr('Include what you did, how you did it and what changed. Remove contact details you do not want to share.','写清自己的任务、做法和结果。可先删除不希望分享的联系方式。');
     return `<div class="ht-grid"><section class="ht-sheet">
       <h2>${tr('Bring your own evidence','用你的经历回答岗位要求')}</h2><p>${instructions}</p>
+      ${d.confirmed && d.evidence===d.confirmed && savedDrafts.some(x=>x.confirmed===d.confirmed)?`<p class="ht-small">${tr('Your last confirmed experience is here. Check it for this role before continuing.','已带入上次确认的经历，请按新岗位核对后继续。')}</p>`:''}
       <div class="ht-row">
         ${button('upload',icon('cv')+tr('Import CV','导入简历'))}
         ${me?button('profile',tr('Use saved CV','读取主简历')):''}
@@ -216,17 +197,35 @@ BSc Computer Science`;
       <p class="ht-small">${tr('Saves the job to your list as “Saved”. Download a private backup to keep edits and practice notes.','账号只记录待投岗位。手动编辑的内容和练习笔记请下载私人备份。')}</p>
       <a href="#questions">${tr('Ask the community','向社区提问')} ${icon('diagonal',15)}</a></aside></div>`;
   }
+  function nextStep() {
+    const repeat=savedDrafts.some(item=>item.frozen);
+    const noCredits=me && cv.allowFor===me.id && cv.allow && !cv.allow.error && !cvCanRun('fast');
+    const ready=repeat||noCredits||step===3;
+    if(!ready && step<2)return '';
+    const plan=ready?`<div><strong>${tr('Planning several applications?', '要同时准备多个岗位？')}</strong>
+      <p>${tr('We’re testing interest in a £9.99 pack for five roles. No purchase or subscription is required.','我们正在评估 £9.99 的 5 岗申请包，暂未开放购买。当前草稿可继续免费编辑。')}</p></div>
+      <a href="#membership">${tr('Compare plans','查看方案与用量')}${icon('arrow',16)}</a>`:'';
+    return `<aside class="ht-next">
+      ${plan?`<div class="ht-row ht-spread">${plan}</div>`:''}
+      <div class="ht-row ht-spread">
+        <span>${tr('Want a second opinion? Arrange a practice session with another member.','想听听别人的建议？找一位社区伙伴互练面试。')}</span>
+        <button type="button" class="ht-btn ht-text" data-ht="buddy">${tr('Draft a swap','起草互助邀请')}${icon('people',16)}</button>
+      </div>
+    </aside>`;
+  }
   function studio() {
     const titles=[tr('Role','岗位'),tr('Evidence','经历'),tr('Application','材料'),tr('Interview','面试')];
     const r=step?analyse():null;
     return `<div class="ht-desk">
-      <div class="ht-row ht-spread"><h1>${tr('Career studio','求职工作台')}</h1>
+      <div class="ht-row ht-spread"><h1>${tr('AI career studio','AI 求职工作台')}</h1>
       <div class="ht-row">
+      <a href="#jobs">${tr('My applications','我的投递')} ${icon('diagonal',15)}</a>
       ${savedDrafts.length?`<select id="ht-roles" aria-label="${tr('Previous roles','之前的岗位')}"><option value="">${tr('Other roles','其他岗位')} (${savedDrafts.length})</option>${savedDrafts.map((old,i)=>`<option value="${i}">${esc(old.role||old.ad.slice(0,32))} · ${esc(old.company)}</option>`).join('')}</select>`:''}
       ${step||d.ad?button('new',icon('plus',16)+tr('New role','新岗位')):''}</div></div>
       <ol class="ht-progress">${titles.map((name,i)=>`<li ${i===step?'aria-current="step"':''} class="${i<step?'done':''}"><span>${i<step?icon('check',16):i+1}</span>${name}</li>`).join('')}</ol>
       ${d.sample?`<p class="ht-demo">${tr('Example job · fictional details for practice only','示例岗位 · 内容为虚构，仅供练习')}</p>`:''}
       ${[start,profileStep,documents,practice][step](r)}
+      ${nextStep()}
       <div class="ht-storage ht-row ht-spread">
         <span>${icon('lock',15)} ${tr('Drafts clear on reload or sign out. Backups contain private text.','刷新或退出将清空草稿。备份含个人信息，请妥善保存。')}</span>
         <div class="ht-row">${button('download',tr('Download backup','下载备份'),'ht-text')}${button('restore',tr('Open backup','打开备份'),'ht-text')}${button('clear',tr('Clear all','全部清空'),'ht-text')}<input hidden id="ht-backup" type="file" accept=".json"></div>
@@ -240,7 +239,7 @@ BSc Computer Science`;
     if (owner && owner!==me?.id) reset();
     owner=me?.id || '';
     app.innerHTML=`<div id="ht" data-no-translate lang="${lang==='zh'?'zh-CN':'en-GB'}" aria-busy="${busy}">
-      ${path==='home'?landing():studio()}
+      ${studio()}
       ${busy?`<div class="ht-wait" role="status">${tr('Working…','正在处理…')}</div>`:''}
     </div>`;
     if(busy) app.querySelectorAll('#ht input,#ht textarea,#ht button,#ht select').forEach(x=>x.disabled=true);
@@ -251,7 +250,7 @@ BSc Computer Science`;
   }
   function redraw(top=false) {
     const p=route().path;
-    if (p==='studio'||p==='home') mount(p);
+    if (p==='studio') mount(p);
     if(top && p==='studio') {
       window.scrollTo(0,0);
       const h=app.querySelector('.ht-sheet h2'); if(h){h.tabIndex=-1;h.focus({preventScroll:true});}
@@ -269,10 +268,8 @@ BSc Computer Science`;
     const evidence=d.sample||example?'':d.confirmed;
     d=newDraft(evidence);
     if(example) Object.assign(d,{ad:sampleAd,role:'Junior Data Analyst',company:'Example Studio',sample:true});
-    else d.ad=hero.trim();
-    hero=''; active='copy';step=d.ad && !/^https?:\/\/\S+$/i.test(d.ad)?1:0;
-    if(!step && d.ad){d.url=d.ad.slice(0,500);d.ad='';}
-    if(step&&!d.role)guessRole();
+
+    active='copy';step=example?1:0;
     if(route().path!=='studio')go('#studio'); else redraw(true);
   }
   function openSaved(id) {
@@ -283,7 +280,7 @@ BSc Computer Science`;
     d=Object.assign(newDraft(String(cvText||'').slice(0,20000)),{
       role:item.role||'',company:item.company||'',url:item.url||'',ad:item.ad||'',saved:true
     });
-    owner=me.id;active='copy';step=d.ad?1:0;hero='';go('#studio');
+    owner=me.id;active='copy';step=d.ad?1:0;go('#studio');
   }
   function guessRole(){
     const title=d.ad.split('\n')[0].trim();
@@ -402,8 +399,14 @@ BSc Computer Science`;
   function run(action,btn){
     if(busy)return;
     switch(action) {
+      case 'buddy':
+        return window.HTConnect?.offer({
+          title:tr('Looking for a mock interview partner','寻找模拟面试伙伴'),
+          offer:tr('I can practise with you for 30 minutes and share feedback.','我可以陪你练习面试 30 分钟，分享反馈。'),
+          want:tr('I would like to practise explaining one project in English.','我想练习用英语介绍一段项目经历。')
+        });
       case 'example': return begin(true);
-      case 'begin':case 'new': return begin();
+      case 'new': return begin();
       case 'edit':return goStep(0);
       case 'check':
         if(!d.ad.trim())return tell(tr('Paste a job description first.','请先粘贴职位描述。'));
@@ -453,7 +456,6 @@ BSc Computer Science`;
   document.addEventListener('input',e=>{
     const el=e.target;if(!el.closest('#ht [data-hv]'))return;
     const k=el.dataset.hv;
-    if(k==='hero'){hero=el.value;return;}
     d[k]=el.type==='checkbox'?el.checked:el.value;
     if(k==='practice'){d.frozen.answers[d.focus]=d.practice;app.querySelector(`[data-ht-answer="${d.focus}"]`).textContent=d.practice;}
     if(['ad','role','company','url'].includes(k)){d.jobChanged=true;d.saved=false;d.approved=false;}
