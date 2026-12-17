@@ -1,11 +1,15 @@
 /* Keep the original dotted paper and the blue/gold orb palette throughout the site. */
 :root{--hc-blue:#334ddb;--hc-sub:#424d78;--hc-glass:rgba(255,255,255,.72)}
-body .bg-orb{top:-8vh;right:-13vw;width:min(79vw,1020px);height:min(88vw,900px);filter:blur(66px);opacity:.79;animation:hc-tide 20s ease-in-out infinite alternate}
-body .bg-orb>div{background:radial-gradient(ellipse at 73% 24%,#5e77ff 0%,#8498ff 20%,transparent 51%),radial-gradient(ellipse at 63% 78%,#ffca52 0%,#ffdb82 21%,transparent 52%),radial-gradient(ellipse at 18% 54%,#b1b9ff 3%,#dee4ff 43%,transparent 62%);animation:hc-current 17s ease-in-out infinite alternate}
-body .bg-orb.two{left:-21vw;top:auto;bottom:-38vh;width:68vw;height:80vh;opacity:.5;animation:hc-tide 15s ease-in-out -8s infinite alternate-reverse}
+body .bg-orb{top:-8vh;right:-13vw;width:min(79vw,1020px);height:min(88vw,900px);filter:blur(66px);opacity:.79;animation:hc-tide 29s linear infinite}
+body .bg-orb>div{background:radial-gradient(ellipse at 73% 24%,#5e77ff 0%,#8498ff 20%,transparent 51%),radial-gradient(ellipse at 63% 78%,#ffca52 0%,#ffdb82 21%,transparent 52%),radial-gradient(ellipse at 18% 54%,#b1b9ff 3%,#dee4ff 43%,transparent 62%);animation:hc-current 46s linear infinite}
+body .bg-orb.two{left:-21vw;top:auto;bottom:-38vh;width:68vw;height:80vh;opacity:.5;animation:hc-tide 23s linear -5s infinite reverse}
 body .bg-orb.two>div{animation-delay:-7s;background:radial-gradient(ellipse at 58% 45%,#8e9eff,#acbfff 32%,transparent 67%)}
-@keyframes hc-current{from{transform:rotate(-17deg) scale(1.12)}to{transform:rotate(57deg) scale(1.25)}}
-@keyframes hc-tide{0%{transform:translate3d(4vw,3vh,0) scale(1)}55%{transform:translate3d(-3vw,-6vh,0) scale(.94)}100%{transform:translate3d(-5vw,10vh,0) scale(1.05)}}
+/* Matching end transforms let the colours keep moving through each loop. */
+@keyframes hc-current{from{transform:rotate(-17deg) scale(1.12)}to{transform:rotate(343deg) scale(1.12)}}
+@keyframes hc-tide{
+  from{transform:rotate(0turn) translate3d(4vw,3vh,0) rotate(0turn)}
+  to{transform:rotate(1turn) translate3d(4vw,3vh,0) rotate(-1turn)}
+}
 @keyframes hc-ink{from{background-position:0 50%}to{background-position:100% 50%}}
 @keyframes hc-lift{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-3px) rotate(7deg)}}
 .ht-still :is(.bg-orb,.bg-orb div,.hc-copy h1 span,.hc-compose h2 span,.hc-coin img){animation-play-state:paused!important}

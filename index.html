@@ -968,7 +968,6 @@ function navKey(path) {
   if(['today','account','journal'].includes(path))return path;
   if(path==='home'&&me)return 'today';
   if(['proof','proof-result'].includes(path))return 'proof';
-  if(path==='home' && window.HTProofUI)return '';
   if (path === 'who-are-we') return 'about';
   if (['home','community','feed'].includes(path)) return 'qa';
   if (['members','matches'].includes(path)) return 'members';
@@ -1131,7 +1130,7 @@ function homePage() {
   const events = allEvents().filter(e => e.ends >= ukDate()).slice(0, 3);
   const feed = feedItems().slice(0,8);
   return `<div class="home lp hc-main">
-    ${route().path==='home' && window.HTProofUI ? HTProofUI.hero() : (window.HTPath?.hero()||HTConnect.hero())}
+    ${window.HTPath?.hero()||HTConnect.hero()}
     ${window.HTDiscovery?.home(events)||''}
     ${feed.length ? `<section class="lp-section" aria-labelledby="feedTitle"><div class="topline"><h2 class="section-title" id="feedTitle">Latest from the community</h2><a class="btn" href="#feed">Open the Feed</a></div><div class="feed feed-preview">${feed.map(feedCard).join('')}</div></section>` : HTConnect.ideas()}
     ${me && matchesFor(me.id).length ? `<section class="lp-section" aria-labelledby="forYouTitle"><div class="topline"><h2 class="section-title" id="forYouTitle">People for you</h2><a class="btn" href="#matches">See all</a></div><div class="match-strip">${matchesFor(me.id).map(m => `<a class="card match-mini" href="#member-${esc(m.p.id)}">${avatar(m.p.id)}<span><strong>${esc(m.p.name)}</strong><small>${esc((m.canHelpMe.length ? 'Can help with ' + m.canHelpMe.slice(0, 2).join(', ') : 'Looking for ' + m.iCanHelp.slice(0, 2).join(', ')))}</small></span></a>`).join('')}</div></section>` : ''}
