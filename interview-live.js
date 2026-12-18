@@ -16,7 +16,7 @@
     ++s.token;
     clearInterval(s.timer);clearTimeout(s.cut);clearTimeout(s.guard);
     s.listener?.abort();s.listener=null;
-    voice.stopRead();room.talking('');
+    room.stopTest();voice.stopRead();room.talking('');
   }
   function reset(){
     if(state)clearWork(state);
@@ -94,6 +94,7 @@
     el('live-error').textContent=s.message||'';
     const note=el('note');
     note.textContent=s.phase==='paused'?t('Your timer is paused and your microphone is off.','计时已暂停，麦克风已关闭。'):
+      s.phase==='answer'&&s.data.silence?t('We move on after a 5-second pause or when time runs out.','作答中停顿 5 秒或倒计时结束后自动进入下一步。'):
       s.phase==='answer'?t('We move on when time runs out. To finish early, say “That’s my answer.”','倒计时结束自动进入下一步。想提前结束，说 “That’s my answer.”'):
       s.phase==='asking'||s.phase==='prepare'?(s.captionsOnly?t('British voice unavailable. Read the question. Your mic will open automatically.','设备无可用英式语音。请阅读问题，稍后会自动开麦。'):t('Your mic will open after the question and countdown.','提问和准备倒计时结束后自动开麦。')):'';
     paintClock(s);captions(s);
@@ -117,6 +118,7 @@
     const tag=s.token;
     clearInterval(s.timer);clearTimeout(s.cut);
     s.phase=s.data.history.length===2?'finishing':'sending';paint(s);
+    room.stopTest();
     const last=await s.listener.finish();
     if(s!==state||s.token!==tag||!visible(s))return;
     s.listener=null;
@@ -127,7 +129,9 @@
     if(/@|(?:\+?\d[\s().-]*){10,}|https?:\/\/|www\.|\b(?:my name is|passport|national insurance number|home address|date of birth)\b/i.test(text))return fail(s,'privacy');
     const time=Math.max(1,Math.round(s.data.duration-s.left/1000));
     const speed=time>=10?Math.round(text.split(/\s+/).length*60/time):0;
-    s.data.delivery=t('Speaking time ','作答用时 ')+clock(time)+(speed?' · '+speed+t(' words/min',' 词/分钟'):'');
+    const fillers=(text.match(/\b(?:um+|uh+|erm+|er)\b/gi)||[]).length;
+    s.data.delivery=t('Speaking time ','作答用时 ')+clock(time)+(speed?' · '+speed+t(' words/min',' 词/分钟'):'')+
+      (fillers?' · '+t('Hesitations ','语气词 ')+fillers:'');
     captions(s);
     s.send();
   }
@@ -142,15 +146,23 @@
       onstart(){
         if(!current())return;
         clearTimeout(s.guard);
-        s.phase='answer';s.until=performance.now()+s.left;paint(s);
+        s.phase='answer';s.until=performance.now()+s.left;s.lastHeard=null;paint(s);
+        room.testMic(level=>{
+          if(!current()||s.phase!=='answer')return;
+          if(level>6&&s.lastHeard!==null)s.lastHeard=performance.now();
+          const bars=el('live').querySelectorAll('.hi-bars i');
+          bars.forEach((bar,i)=>bar.style.height=Math.min(18,4+level*(1.6-Math.abs(i-2)*.45))+'px');
+        });
         s.timer=setInterval(()=>{
           if(!current())return pause();
           s.left=Math.max(0,s.until-performance.now());paintClock(s);
-          if(!s.left)finish(s);
+          const silence=s.data.silence&&s.lastHeard!==null&&performance.now()-s.lastHeard>=5000;
+          if(!s.left||silence)finish(s);
         },150);
       },
       ontext(text){
         if(!current()||!['answer','opening'].includes(s.phase))return;
+        s.lastHeard=performance.now();
         s.data.answer=[s.prefix,text].filter(Boolean).join(' ');
         captions(s);
         if(s.data.answer.length>2500)return fail(s,'length');
@@ -171,18 +183,37 @@
       if(n!==s.count){s.count=n;paint(s);}
     },150);
   }
+  async function speak(s,words){
+    const tag=s.token;
+    const result=await voice.read(words,{
+      allowRemote:true,
+      onstart:()=>{if(visible(s)&&s.token===tag)room.talking(words);},
+      onboundary:index=>{if(visible(s)&&s.token===tag)room.boundary(index);}
+    });
+    if(s!==state||s.token!==tag||result==='cancelled')return 'cancelled';
+    room.talking('');
+    return result;
+  }
+  function acknowledge(){
+    const s=state;
+    if(!s||!visible(s)||s.captionsOnly||s.thanked)return;
+    s.thanked=true;
+    return speak(s,['Thank you.','Thanks for that.','Thank you for your time. That’s the end of the interview.'][s.index]);
+  }
   async function ask(s){
     if(s!==state)return;
     clearWork(s);const tag=s.token;
     s.phase='asking';s.message='';s.captionsOnly=false;paint(s);
     if(pausedAtRender(s)){s.hold=false;pause();return;}
-    const result=await voice.read(s.data.question,{
-      allowRemote:true,
-      onstart:()=>{if(visible(s)&&s.token===tag)room.talking(s.data.question);},
-      onboundary:index=>{if(visible(s)&&s.token===tag)room.boundary(index);}
-    });
+    let result='done';
+    if(!s.index&&!s.welcomed){
+      s.welcomed=true;
+      result=await speak(s,'Hello, I’m Eleanor. I’ll be interviewing you today. Let’s get started.');
+      if(!visible(s)||tag!==s.token||result==='cancelled')return;
+    }
+    if(result==='done')result=await speak(s,s.data.question);
     if(s!==state||tag!==s.token||result==='cancelled')return;
-    room.talking('');s.captionsOnly=result==='captions';
+    s.captionsOnly=result==='captions';
     countIn(s);
   }
   function mount(data,send,message){
@@ -221,5 +252,5 @@
       clearWork(state);state.phase='problem';state.message=issue('other');
     }else pause();
   }
-  window.HTLive=Object.freeze({render,mount,handle,suspend,reset,issue});
+  window.HTLive=Object.freeze({render,mount,handle,suspend,reset,issue,acknowledge});
 })();

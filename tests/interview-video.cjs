@@ -240,7 +240,9 @@ async function exercise(browser,width,language){
     const clock=p.locator('#hi-clock');
     const duration=p.locator('#hi-duration');
     assert.equal(await duration.inputValue(),'90');
-    const seconds=language==='zh'?(width===390?60:120):90;
+    const seconds=language==='zh'?(width===390?60:120):(width===390?180:90);
+    assert.deepEqual(await duration.locator('option').evaluateAll(list=>list.map(o=>o.value)),['60','90','120','180']);
+    assert.equal(await p.isChecked('#hi-silence'),false);
     await duration.selectOption(String(seconds));
     await p.fill('#hi-role',role);await p.fill('#hi-advert',advert);
     await p.check('#hi-consent');
@@ -316,7 +318,7 @@ async function exercise(browser,width,language){
       }else{
         if(i===2){
           await p.evaluate(text=>qa.active.result(text,true),turns[i].answer);
-          // Distinguish the 60, 90 and 120 second settings from a fixed clock.
+          // Distinguish the 60, 90, 120 and 180 second settings from a fixed clock.
           await jump((seconds-10)*1000);
           assert.deepEqual(await calls(),[0,1,2].map(expected));
           await jump(11500);
@@ -338,6 +340,8 @@ async function exercise(browser,width,language){
     for(const text of [company,advert,role,preview,...turns.map(t=>t.answer)])assert(!storage.includes(text));
     assert(await p.evaluate(()=>qa.spoken.every(s=>s.local&&s.lang==='en-GB'&&s.locale==='en-GB')),'Only the local UK voice should be selected');
     assert.deepEqual(await p.evaluate(()=>!!qa.overlap),false,'Playback and recognition must not overlap');
+    assert(await p.evaluate(()=>qa.spoken.some(s=>s.text.includes('I’m Eleanor'))));
+    assert(await p.evaluate(()=>qa.spoken.some(s=>s.text.includes('end of the interview'))));
     for(const turn of turns)assert(await p.evaluate(text=>qa.spoken.some(s=>s.text===text),turn.question));
     if(width===1366&&language==='en'){
       // A failed model request must not create an automatic retry loop.

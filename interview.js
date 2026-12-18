@@ -8,7 +8,7 @@
   const cap=(text,n)=>typeof text==='string'?text.slice(0,n):'';
   const contact=/@|(?:\+?\d[\s().-]*){10,}|https?:\/\/|www\./i;
   const room=window.HTRoom,live=window.HTLive,voice=window.HTVoice;
-  const blank=()=>({owner:null,video:!!(room&&live&&voice),role:'',company:'',advert:'',consent:false,duration:90,hold:false,delivery:'',question:'',answer:'',history:[],report:null,error:'',busy:false});
+  const blank=()=>({owner:null,video:!!(room&&live&&voice),role:'',company:'',advert:'',consent:false,duration:90,silence:false,hold:false,delivery:'',question:'',answer:'',history:[],report:null,error:'',busy:false});
   let session=blank(),request=null,utterance=null,joining=0;
   const icons={
     next:'M4 12h16m-6-6 6 6-6 6',
@@ -62,7 +62,7 @@
       ${s.video?room.panel(false):''}
       <form id="hi-setup" class="hi-card" autocomplete="off" aria-busy="${s.busy}">
         <div class="hi-setup-row"><strong lang="en-GB">English (UK)</strong>
-          ${s.video?`<label for="hi-duration">${t('Per answer','每题时长')} <select id="hi-duration" ${s.busy?'disabled':''}>${[60,90,120].map(n=>`<option value="${n}" ${n===s.duration?'selected':''}>${n} ${t('sec','秒')}</option>`).join('')}</select></label>`:`<small>${t('Three questions','共三题')}</small>`}
+          ${s.video?`<label for="hi-duration">${t('Per answer','每题时长')} <select id="hi-duration" ${s.busy?'disabled':''}>${[60,90,120,180].map(n=>`<option value="${n}" ${n===s.duration?'selected':''}>${n} ${t('sec','秒')}</option>`).join('')}</select></label>`:`<small>${t('Three questions','共三题')}</small>`}
         </div>
         <div class="hi-job-pair">
           <label>${t('Company','目标公司')}${s.video?'':` <small>${t('Optional','选填')}</small>`}
@@ -72,6 +72,8 @@
         </div>
         <label for="hi-advert" class="hi-row"><span>${t('Job requirements','岗位要求')}${s.video?'':` <small>${t('Optional','选填')}</small>`}</span><small id="hi-count">${s.advert.length} / 3500</small></label>
         <textarea id="hi-advert" name="advert" ${s.video?'required':''} maxlength="3500" rows="4" placeholder="${t('Paste the responsibilities and skills from the job advert. Remove names, contact details and links.','粘贴招聘信息中的职责和技能要求，请移除姓名、联系方式和链接。')}" ${s.busy?'readonly':''}>${esc(s.advert)}</textarea>
+        ${s.video?`<label class="hi-check"><input id="hi-silence" type="checkbox" ${s.silence?'checked':''} ${s.busy?'disabled':''}>
+          <span>${t('Move on early if I stop speaking for 5 seconds','回答过程中，停顿 5 秒后自动进入下一题')}</span></label>`:''}
         ${!online()?`<p class="hi-notice">${problem('offline')}</p>`:!me?
           `<button type="button" class="primary" data-action="login">${t('Log in to practise','登录后开始练习')} ${icon('next')}</button>`:
           `<label class="hi-check"><input id="hi-consent" type="checkbox" required ${s.consent?'checked':''} ${s.busy?'disabled':''}>
@@ -241,7 +243,7 @@
     if(first){
       s.role=$('role').value.trim();s.advert=$('advert').value.trim();s.consent=$('consent').checked;
       s.company=$('company').value.trim();
-      if(s.video)s.duration=Number($('duration').value);
+      if(s.video){s.duration=Number($('duration').value);s.silence=$('silence').checked;}
     }else if(!s.video)s.answer=$('answer').value;
     if(!s.consent)return;
     const invalid=!validText(s.role,160)?'role':s.company.length>120||(s.video&&!s.company)?'company':
@@ -266,6 +268,7 @@
     const current=()=>s===session&&s.owner===me?.id&&request===controller;
     const timer=setTimeout(()=>controller.abort(),45000);
     s.busy=true;s.error='';redraw();
+    const closing=s.video&&!first?live.acknowledge():null;
     try{
       const {data,error}=await sb.functions.invoke('career-coach',{body,signal:controller.signal});
       if(!current())return;
@@ -276,6 +279,8 @@
           :data.report!=null||!validText(data.question,500))){
         s.error='retry';return;
       }
+      if(closing)await closing;
+      if(!current())return;
       if(!first)s.history.push({...turns[turns.length-1],feedback:data.feedback,delivery:s.delivery});
       s.delivery='';
       s.answer='';
@@ -309,8 +314,9 @@
     }
   });
   document.addEventListener('change',event=>{
-    if(event.target.id==='hi-duration'&&here()&&!session.question&&!session.busy){
-      session.duration=Number(event.target.value);
+    if(['hi-duration','hi-silence'].includes(event.target.id)&&here()&&!session.question&&!session.busy){
+      session.duration=Number($('duration').value);
+      session.silence=$('silence').checked;
       if($('consent')){session.consent=false;$('consent').checked=false;$('start').disabled=true;}
       return;
     }

@@ -148,7 +148,9 @@
     document.querySelectorAll('#hi-room .hi-meter i').forEach(i=>i.classList.remove('on'));
     note('check-message',message);paintCheck(false);
   }
-  async function testMic(){
+  // A single analyser serves both the sound check and the live input meter.
+  // It never records, routes to the speakers, or sends the audio to HerTech.
+  async function testMic(onLevel){
     if(check)return stopTest();
     if(!active())return;
     const n=++micSerial;
@@ -156,7 +158,7 @@
     try{
       const ctx=check.ctx=new (window.AudioContext||window.webkitAudioContext)();
       const ready=ctx.resume().catch(()=>{});
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
       if(!active()||n!==micSerial){stopTracks(stream);return;}
       check.stream=stream;
       checkTimer=setTimeout(()=>stopTest(t('Mic test timed out. Try again.','麦克风测试超时，请重试。')),10000);
@@ -167,17 +169,18 @@
       ctx.createMediaStreamSource(stream).connect(analyser);
       const data=new Uint8Array(analyser.fftSize);
       let peak=0;
-      note('check-message',t('Speak for a few seconds. This test stays on your device.','请说几句话。此测试仅在本机进行。'));
+      if(!onLevel)note('check-message',t('Speak for a few seconds. This test stays on your device.','请说几句话。此测试仅在本机进行。'));
       function measure(){
         if(n!==micSerial)return;
         analyser.getByteTimeDomainData(data);
         const level=Math.sqrt(data.reduce((s,v)=>s+(v-128)**2,0)/data.length);
         peak=Math.max(peak,level);
-        document.querySelectorAll('#hi-room .hi-meter i').forEach((bar,i)=>bar.classList.toggle('on',i<Math.round(level*1.7)));
+        if(onLevel)onLevel(level);
+        else document.querySelectorAll('#hi-room .hi-meter i').forEach((bar,i)=>bar.classList.toggle('on',i<Math.round(level*1.7)));
         meterFrame=requestAnimationFrame(measure);
       }
       measure();
-      checkTimer=setTimeout(()=>stopTest(peak>1.1?t('Sound detected. Your mic is working.','检测到声音，麦克风正常。'):t('No sound detected. Check your input device.','没有检测到声音，请检查输入设备。')),6000);
+      if(!onLevel)checkTimer=setTimeout(()=>stopTest(peak>1.1?t('Sound detected. Your mic is working.','检测到声音，麦克风正常。'):t('No sound detected. Check your input device.','没有检测到声音，请检查输入设备。')),6000);
     }catch{if(n===micSerial)stopTest(t('Microphone unavailable. Check site permissions or type your answers.','无法使用麦克风，请检查网站权限或使用文字作答。'));}
   }
   function release(){forgetHost();closeCamera();stopTest();}

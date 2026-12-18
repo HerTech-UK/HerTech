@@ -30,14 +30,14 @@
         if(done||current)return;
         try{
           const british=synth.getVoices().filter(v=>/^en[-_]GB(?:[-_]|$)/i.test(v.lang));
-          const local=british.filter(v=>v.localService===true);
-          const voices=local.length?local:allowRemote===true?british:[];
-          // Do not leave voice unset: the browser can otherwise choose another accent or a remote voice.
-          const voice=voices.find(v=>/\b(Sonia|Serena|Susan|Hazel|Female)\b/i.test(v.name))||voices[0];
+          // Restrict the accent first. Prefer natural voices, then local voices at equal quality.
+          const rank=v=>(/natural|neural/i.test(v.name)?60:0)+(/premium|enhanced/i.test(v.name)?40:0)+
+            (/sonia|libby|maisie|serena|hazel|susan|kate|martha|stephanie|female/i.test(v.name)?4:0)+(v.localService?8:0);
+          const voice=british.filter(v=>v.localService===true||allowRemote===true).sort((a,b)=>rank(b)-rank(a))[0];
           if(!voice)return;
           cleanup();
           const u=current=new Utterance(text);
-          u.lang=locale;u.voice=voice;
+          u.lang=locale;u.voice=voice;u.rate=0.97;u.pitch=1;
           u.onstart=()=>{
             if(done)return;
             clearTimeout(timer);
