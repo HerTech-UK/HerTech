@@ -1,0 +1,18 @@
+3D interviewer
+
+The character geometry, facial poses and textures in interviewer.bin, skin.webp,
+eyes.webp, hair.webp, teeth.webp, tongue.webp and the corresponding rendered
+poster.webp are adapted from the CC0 example avatar mpfb.glb by the TalkingHead
+project. The source asset was created in Blender with MPFB.
+
+Source revision:
+https://github.com/met4citizen/TalkingHead/tree/e3facf9551020fa19fdbc9d6abb92f223498abb6
+
+Avatar license declaration:
+https://github.com/met4citizen/TalkingHead/blob/e3facf9551020fa19fdbc9d6abb92f223498abb6/README.md
+
+CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The HerTech browser renderer uses native WebGL. No TalkingHead library code,
+third-party speech service or remote model is bundled with this character.

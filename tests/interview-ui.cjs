@@ -44,11 +44,11 @@ function fixtures(language){
   };
   window.supabase={createClient:()=>client};
   // Simulate a remote default voice and a local alternative. No audio leaves the browser.
-  const locale=language==='zh'?'zh-CN':'en-GB';
+  const locale='en-GB';
   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text;}}});
   Object.defineProperty(window,'speechSynthesis',{value:{
-    getVoices:()=>[false,true].map(localService=>({localService,lang:locale})),
-    speak(msg){qa.spoken={local:msg.voice?.localService,text:msg.text};},
+    getVoices:()=>[{localService:true,lang:'zh-CN'},...[false,true].map(localService=>({localService,lang:locale}))],
+    speak(msg){qa.spoken={local:msg.voice?.localService,lang:msg.lang,text:msg.text};msg.onstart?.();},
     cancel(){qa.stopped=true;}
   }});
   // Keep the generated review in memory, outside the user's downloads folder.
@@ -67,7 +67,8 @@ async function exercise(browser,width,language){
     await context.addInitScript(fixtures,language);
     await context.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url());
-      if(req.method()!=='GET'||['fetch','xhr'].includes(req.resourceType()))errors.push('Unexpected '+req.method()+' to '+url.hostname);
+      const asset=url.origin===origin&&(url.pathname.startsWith('/vendor/interviewer/')||url.pathname==='/vendor/facefinder.bin');
+      if(req.method()!=='GET'||(['fetch','xhr'].includes(req.resourceType())&&!asset))errors.push('Unexpected '+req.method()+' to '+url.hostname);
       if(url.origin===origin){
         const file=path.resolve(site,'.'+(url.pathname==='/'?'/index.html':url.pathname));
         if(file.startsWith(site+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
@@ -89,13 +90,14 @@ async function exercise(browser,width,language){
     const summary={strengths:'Your examples show ownership.',improvements:'Explain how you chose each test.',practice:'Rehearse one trade-off in a minute.'};
     const reply=(value,hold=false)=>p.evaluate(({value,hold})=>{qa.reply=value;qa.hold=hold;},{value,hold});
     const calls=()=>p.evaluate(()=>qa.calls);
-    const expected=n=>({name:'career-coach',body:{task:'mock',lang:language,role,advert,turns:turns.slice(0,n),consent:true}});
+    const expected=n=>({name:'career-coach',body:{task:'mock',lang:'en',role,advert,turns:turns.slice(0,n),consent:true}});
     const fits=async stage=>{
       const gap=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
       assert(gap<=1,stage+' overflow '+gap+'px at '+width+' '+language);
     };
     const checkEmpty=async()=>{
       await p.locator('#hi-setup').waitFor();
+      await p.click('[data-hi=mode-text]');
       assert.equal(await p.inputValue('#hi-role'),'');
       assert.equal(await p.inputValue('#hi-advert'),'');
       assert(!await consent.isChecked());
@@ -135,7 +137,7 @@ async function exercise(browser,width,language){
     await question.filter({hasText:turns[0].question}).waitFor();
     assert.deepEqual(await calls(),[expected(0)]);
     await p.click('[data-hi=speak]');
-    assert.deepEqual(await p.evaluate(()=>qa.spoken),{local:true,text:turns[0].question});
+    assert.deepEqual(await p.evaluate(()=>qa.spoken),{local:true,lang:'en-GB',text:turns[0].question});
     await p.click('[data-hi=speak]');
     assert(await p.evaluate(()=>qa.stopped));
     await fits('first question');

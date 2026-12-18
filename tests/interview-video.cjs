@@ -14,9 +14,13 @@ function fixtures(language){
   const users=['alpha','beta'].map(id=>({id,name:id,bio:'QA',created_at:'2025-01-01',email_confirmed_at:'2025-01-02'}));
   let current=users[0],notify;
   const qa=window.qa={
-    calls:[],requests:[],tracks:[],recognisers:[],spoken:[],
+    calls:[],requests:[],tracks:[],recognisers:[],spoken:[],offset:0,
     switchTo(id){current=users.find(u=>u.id===id);notify('SIGNED_IN',{user:current});}
   };
+  // Move the application's monotonic clock without disabling animation frames,
+  // real media cleanup, or the timer callbacks which observe elapsed time.
+  const now=performance.now.bind(performance);
+  Object.defineProperty(performance,'now',{value:()=>now()+qa.offset});
   window.supabase={createClient:()=>({
     auth:{
       async getSession(){return {data:{session:{user:current}}};},
@@ -44,7 +48,8 @@ function fixtures(language){
   const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async options=>{
     qa.requests.push(structuredClone(options));
-    if(qa.virtual){
+    if(options.audio&&qa.denyMic)throw new DOMException('Microphone denied','NotAllowedError');
+    if(qa.virtual||options.audio){
       const stream=await capture(options);
       qa.tracks.push(...stream.getTracks());
       return stream;
@@ -66,15 +71,17 @@ function fixtures(language){
     paint();
     return stream;
   }});
-  const locale=language==='zh'?'zh-CN':'en-GB';
   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text;}}});
   let speaking;
   Object.defineProperty(window,'speechSynthesis',{value:{
-    getVoices:()=>[false,true].map(localService=>({localService,lang:locale})),
+    getVoices:()=>[{localService:true,lang:'zh-CN'},{localService:true,lang:'en-US'},
+      ...[false,true].map(localService=>({localService,lang:'en-GB'}))],
     speak(msg){
-      qa.spoken.push({local:msg.voice?.localService,text:msg.text});
+      qa.spoken.push({local:msg.voice?.localService,locale:msg.voice?.lang,lang:msg.lang,text:msg.text});
       speaking=msg;msg.onstart?.({type:'start'});
-      setTimeout(()=>{if(speaking===msg){speaking=null;msg.onend?.({type:'end'});}},30);
+      const end=()=>{if(speaking===msg){speaking=null;msg.onend?.({type:'end'});}};
+      if(qa.waitForQuestion===msg.text)qa.completeQuestion=end;
+      else setTimeout(end,30);
     },
     cancel(){speaking=null;}
   }});
@@ -84,6 +91,7 @@ function fixtures(language){
       this.dispatchEvent(event);this['on'+type]?.(event);
     }
     start(){
+      if(qa.active||speaking)qa.overlap=true;
       qa.recognisers.push(this);qa.active=this;
       queueMicrotask(()=>{if(qa.active===this)this.emit('start');});
     }
@@ -110,7 +118,7 @@ async function exercise(browser,width,language){
     await context.addInitScript(fixtures,language);
     await context.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url());
-      const localModel=url.origin===origin&&url.pathname==='/vendor/facefinder.bin'&&!url.search;
+      const localModel=url.origin===origin&&(url.pathname==='/vendor/facefinder.bin'||url.pathname.startsWith('/vendor/interviewer/'));
       if(req.method()!=='GET'||(['fetch','xhr'].includes(req.resourceType())&&!localModel))errors.push('Unexpected '+req.method()+' to '+url.hostname);
       if(url.origin!==origin)return route.fulfill({contentType:req.resourceType()==='stylesheet'?'text/css':'application/javascript',body:''});
       const file=path.resolve(site,'.'+(url.pathname==='/'?'/index.html':url.pathname));
@@ -118,11 +126,11 @@ async function exercise(browser,width,language){
       return route.fulfill({status:404,body:''});
     });
     const p=await context.newPage();
-    p.setDefaultTimeout(5500);
+    p.setDefaultTimeout(9000);
     p.on('pageerror',e=>errors.push(e.message));
     p.on('dialog',dialog=>dialog.accept());
-    const camera=p.locator('[data-hi=camera]'),listen=p.locator('[data-hi=listen]');
-    const answer=p.locator('#hi-answer'),question=p.locator('#hi-question');
+    const camera=p.locator('[data-hi=camera]'),pause=p.locator('[data-hi=pause]');
+    const question=p.locator('#hi-question'),transcript=p.locator('#hi-transcript');
     let pageNo=0;
     const open=async()=>{
       // A hash-only navigation would keep the previous mock permission state.
@@ -141,6 +149,13 @@ async function exercise(browser,width,language){
       await p.locator('#hi-page').waitFor({state:'detached'});
     };
     const capture=async stage=>{
+      if(stage!=='review'){
+        await p.waitForFunction(()=>{
+          const host=document.querySelector('#hi-person'),poster=host?.querySelector('img');
+          return host?.clientWidth>0&&host.clientHeight>0&&
+            (host.querySelector('canvas:not([hidden])')||(!poster?.hidden&&poster?.naturalWidth>0));
+        });
+      }
       const overflow=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
       assert(overflow<=1,stage+' overflow '+overflow+'px at '+width+' '+language);
       if(shots)await p.screenshot({path:path.join(shots,language+'-'+width+'-'+stage+'.png'),fullPage:true,animations:'disabled'});
@@ -195,65 +210,163 @@ async function exercise(browser,width,language){
     await p.evaluate(()=>qa.switchTo('beta'));await stopped();
 
     // Full interview. The camera must survive DOM replacements, but must be
-    // released immediately when the review appears. Only reviewed text is sent.
+    // released when the review appears. Only the job context and spoken text are sent.
     await open();
-    const role='Embedded robotics engineer',advert='Test sensor interfaces.';
+    const role='Embedded robotics engineer',company='Fenwick Robotics';
+    const advert='Calibrate lidar sensors for warehouse robots. Explain how you validate an interface and reduce measurement error.';
     const turns=[
-      {question:'Which sensor did you test?',answer:'I tested a lidar sensor in a robotics project.'},
+      {question:'Which sensor did you test on the robot?',answer:'I tested a lidar sensor in a robotics project.'},
       {question:'How did you check the sensor?',answer:'I checked the readings against a ruler.'},
       {question:'What did you change?',answer:'I corrected the offset and repeated the test.'}
     ];
     const report={strengths:'A clear example.',improvements:'Explain the impact.',practice:'Rehearse a comparison.'};
-    const expected=n=>({name:'career-coach',body:{task:'mock',role,advert,turns:turns.slice(0,n),lang:language,consent:true}});
+    const expected=n=>({name:'career-coach',body:{task:'mock',role,company,advert,turns:turns.slice(0,n),lang:'en',consent:true}});
     const reply=data=>p.evaluate(data=>{qa.reply={ok:true,...data};},data);
     const calls=()=>p.evaluate(()=>qa.calls);
+    const jump=async ms=>{
+      await p.evaluate(ms=>{qa.offset+=ms;},ms);
+      await p.waitForTimeout(310); // Let the interval observe the new monotonic time.
+    };
+    const waitForMic=async()=>{
+      await p.waitForFunction(()=>!!qa.active);
+      assert.equal(await p.evaluate(()=>qa.active.lang),'en-GB');
+    };
+    const countIn=async()=>{
+      await p.locator('#hi-live[data-phase=prepare]').waitFor();
+      assert(!await p.evaluate(()=>!!qa.active),'Recognition must wait for the preparation countdown');
+      await jump(3300);
+      await waitForMic();
+    };
+    const clock=p.locator('#hi-clock');
+    const duration=p.locator('#hi-duration');
+    assert.equal(await duration.inputValue(),'90');
+    const seconds=language==='zh'?(width===390?60:120):90;
+    await duration.selectOption(String(seconds));
     await p.fill('#hi-role',role);await p.fill('#hi-advert',advert);
+    await p.check('#hi-consent');
+    await p.locator('#hi-setup').evaluate(form=>form.requestSubmit());
+    assert.deepEqual(await calls(),[],'Company is required before starting video practice');
+    await p.fill('#hi-company',company);
     await camera.click();await live();await capture('setup');
     await p.check('#hi-consent');
     await reply({question:turns[0].question,feedback:'',report:null});
     assert.deepEqual(await calls(),[]);
+    await p.evaluate(()=>{qa.denyMic=true;});
     await p.click('#hi-start');
+    await p.locator('#hi-error').waitFor();
+    assert.deepEqual(await calls(),[],'Microphone denial must not spend quota');
+    assert.equal(await p.inputValue('#hi-company'),company);
+    await p.evaluate(()=>{qa.denyMic=false;});
+    if(!await p.evaluate(()=>document.querySelector('#hi-video')?.srcObject?.active)){
+      await camera.click();await live();
+    }
+    await p.check('#hi-consent');
+    await p.evaluate(text=>{qa.waitForQuestion=text;},turns[0].question);
+    await p.click('#hi-start');
+    await p.locator('#hi-live').waitFor();
     await question.filter({hasText:turns[0].question}).waitFor();await live();
-    await p.waitForFunction(text=>qa.spoken.some(msg=>msg.local&&msg.text===text),turns[0].question);
-    assert.equal(await p.evaluate(()=>qa.recognisers.length),0,'No automatic dictation');
-    await listen.click();await p.waitForFunction(()=>!!qa.active);
-    assert.equal(await p.evaluate(()=>qa.active.lang.slice(0,2)),language);
+    await p.waitForFunction(()=>!!qa.completeQuestion);
+    assert.deepEqual(await calls(),[expected(0)]);
+    assert.equal(await p.locator('[data-hi=listen], #hi-answer, #hi-send').count(),0);
+    assert.equal(await p.evaluate(()=>qa.recognisers.length),0,'The interviewer must finish before recognition begins');
+    assert(await p.evaluate(()=>qa.requests.some(r=>r.audio)),'Missing microphone permission preflight');
+    await capture('interviewer');
+    await p.evaluate(()=>qa.completeQuestion());
+    assert.equal(await p.evaluate(()=>qa.recognisers.length),0,'Allow time for preparation');
+    await countIn();
+    await clock.waitFor();
     const preview='I tested a light';
     await p.evaluate(text=>qa.active.result(text,false),preview);
-    await p.waitForFunction(text=>document.querySelector('#hi-answer').value.includes(text)||document.querySelector('#hi-page').innerText.includes(text),preview);
+    await transcript.filter({hasText:preview}).waitFor();
+    await p.evaluate(text=>qa.active.result(text,true),turns[0].answer);
+    await transcript.filter({hasText:turns[0].answer}).waitFor();
     await capture('speaking');
-    const final='I tested a lidar sensor.';
-    await p.evaluate(text=>qa.active.result(text,true),final);
-    await listen.click();await p.waitForFunction(()=>!qa.active);
-    await p.waitForFunction(text=>document.querySelector('#hi-answer').value.trim()===text,final);
-    assert(await answer.isEditable());
-    assert.deepEqual(await calls(),[expected(0)],'No auto-submit of a transcript');
+    assert.deepEqual(await calls(),[expected(0)],'Speech alone must not send before the time limit');
 
+    // A paused clock stays frozen even when more than a full answer window elapses.
+    await jump(4000);
+    await pause.click();await p.waitForFunction(()=>!qa.active);
+    const frozen=await clock.innerText();
+    await jump((seconds+5)*1000);
+    assert.equal(await clock.innerText(),frozen);
+    assert.deepEqual(await calls(),[expected(0)]);
+    await pause.click();await waitForMic();
+    await transcript.filter({hasText:turns[0].answer}).waitFor();
     for(let i=0;i<3;i++){
       if(i===1){
-        await listen.click();await p.waitForFunction(()=>!!qa.active);
         await p.evaluate(()=>qa.active.deny());await p.waitForFunction(()=>!qa.active);
-        assert(await answer.isEditable(),'Microphone denial must leave a text fallback');
-        assert.deepEqual(await calls(),[expected(0),expected(1)]);
+        await p.locator('[data-hi=retry-turn]').waitFor();
+        await jump((seconds+5)*1000);
+        assert.deepEqual(await calls(),[expected(0),expected(1)],'Permission denial must not submit an answer');
+        await p.click('[data-hi=retry-turn]');await waitForMic();
+        if(width===1366&&language==='en'){
+          for(const exercise of ['empty','network','privacy']){
+            if(exercise==='network')await p.evaluate(()=>qa.active.emit('error',{error:'network'}));
+            if(exercise==='privacy')await p.evaluate(()=>qa.active.result('My name is Example.',true));
+            await jump((seconds+1)*1000);
+            await p.locator('[data-hi=retry-turn]').waitFor();
+            assert.deepEqual(await calls(),[expected(0),expected(1)],exercise+' must not submit');
+            await p.click('[data-hi=retry-turn]');await waitForMic();
+          }
+        }
       }
-      await answer.fill(turns[i].answer);
       await reply({question:turns[i+1]?.question||'',feedback:'Describe how you measured the outcome.',report:i===2?report:null});
-      await p.click('#hi-send');
+      if(i===1){
+        await p.evaluate(text=>qa.active.result(text+" That's my answer.",true),turns[i].answer);
+      }else{
+        if(i===2){
+          await p.evaluate(text=>qa.active.result(text,true),turns[i].answer);
+          // Distinguish the 60, 90 and 120 second settings from a fixed clock.
+          await jump((seconds-10)*1000);
+          assert.deepEqual(await calls(),[0,1,2].map(expected));
+          await jump(11500);
+        }else await jump((seconds+1)*1000);
+      }
       if(i<2){
         await question.filter({hasText:turns[i+1].question}).waitFor();await live();
-        assert.equal(await answer.inputValue(),'');
+        await countIn();
+        assert.deepEqual(await calls(),Array.from({length:i+2},(_,n)=>expected(n)));
       }else{
         await p.locator('#hi-report').waitFor();await stopped();await capture('review');
         const history=await p.locator('#hi-report').textContent();
         for(const turn of turns)assert(history.includes(turn.answer));
       }
     }
-    assert.deepEqual(await calls(),[0,1,2,3].map(expected));
+    await jump((seconds+10)*1000);
+    assert.deepEqual(await calls(),[0,1,2,3].map(expected),'Exactly one call per question and one review');
     const storage=await p.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
-    for(const text of [role,preview,final,...turns.map(t=>t.answer)])assert(!storage.includes(text));
-    assert(await p.evaluate(()=>qa.spoken.every(s=>s.local)),'No remote voice');
+    for(const text of [company,advert,role,preview,...turns.map(t=>t.answer)])assert(!storage.includes(text));
+    assert(await p.evaluate(()=>qa.spoken.every(s=>s.local&&s.lang==='en-GB'&&s.locale==='en-GB')),'Only the local UK voice should be selected');
+    assert.deepEqual(await p.evaluate(()=>!!qa.overlap),false,'Playback and recognition must not overlap');
+    for(const turn of turns)assert(await p.evaluate(text=>qa.spoken.some(s=>s.text===text),turn.question));
+    if(width===1366&&language==='en'){
+      // A failed model request must not create an automatic retry loop.
+      // An explicit reconnect reuses the same transcript and advances one round.
+      await open();
+      await p.fill('#hi-role',role);await p.fill('#hi-company',company);await p.fill('#hi-advert',advert);
+      await p.check('#hi-consent');
+      await reply({question:turns[0].question,feedback:'',report:null});
+      await p.click('#hi-start');await countIn();
+      await p.evaluate(answer=>{
+        qa.active.result(answer,true);
+        qa.reply={ok:false,error:'unavailable'};
+      },turns[0].answer);
+      await jump(94000);
+      const reconnect=p.locator('[data-hi=retry-connection]');
+      await reconnect.waitFor();
+      await transcript.filter({hasText:turns[0].answer}).waitFor();
+      await jump(94000);
+      assert.deepEqual(await calls(),[expected(0),expected(1)]);
+      assert(!await p.evaluate(()=>!!qa.active));
+      await reply({question:turns[1].question,feedback:'Describe a measurement.',report:null});
+      await reconnect.click();await countIn();
+      assert.deepEqual(await calls(),[expected(0),expected(1),expected(1)]);
+      await leave();await stopped();
+      await jump(94000);
+      assert.equal((await calls()).length,3,'Leaving an active turn must stop the deadline');
+    }
     assert.deepEqual(errors,[]);
-    console.log('PASS',language,width,'video, delayed permission, track shutdown, microphone denial, transcript, private three-turn history');
+    console.log('PASS',language,width,'British speech, mic recovery, pause, timer',seconds,'early finish, one call per turn, cleanup and privacy');
   }finally{await context.close();}
 }
 

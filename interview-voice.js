@@ -1,0 +1,162 @@
+// British English interview audio. The caller controls consent, turn length and submission.
+(() => {
+  'use strict';
+  const locale='en-GB';
+  const recogniser=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
+  const supported=()=>typeof recogniser()==='function';
+  let cancelReader,abortListener;
+  const stopRead=()=>cancelReader?.();
+  function read(text,{allowRemote=false,onstart,onboundary}={}){
+    stopRead();
+    const synth=window.speechSynthesis,Utterance=window.SpeechSynthesisUtterance;
+    if(!synth||!Utterance||!text)return Promise.resolve('captions');
+    return new Promise(resolve=>{
+      let current,timer,done=false;
+      function cleanup(){
+        clearTimeout(timer);
+        synth.removeEventListener?.('voiceschanged',choose);
+      }
+      function finish(result){
+        if(done)return;
+        done=true;cleanup();cancelReader=null;
+        if(current){
+          current.onend=current.onstart=current.onerror=current.onboundary=null;
+          if(result!=='done')try{synth.cancel();}catch{}
+        }
+        resolve(result);
+      }
+      cancelReader=()=>finish('cancelled');
+      function choose(){
+        if(done||current)return;
+        try{
+          const british=synth.getVoices().filter(v=>/^en[-_]GB(?:[-_]|$)/i.test(v.lang));
+          const local=british.filter(v=>v.localService===true);
+          const voices=local.length?local:allowRemote===true?british:[];
+          // Do not leave voice unset: the browser can otherwise choose another accent or a remote voice.
+          const voice=voices.find(v=>/\b(Sonia|Serena|Susan|Hazel|Female)\b/i.test(v.name))||voices[0];
+          if(!voice)return;
+          cleanup();
+          const u=current=new Utterance(text);
+          u.lang=locale;u.voice=voice;
+          u.onstart=()=>{
+            if(done)return;
+            clearTimeout(timer);
+            timer=setTimeout(()=>finish('captions'),Math.max(16000,text.length*145));
+            onstart?.();
+          };
+          u.onboundary=e=>{
+            if(!done&&Number.isInteger(e.charIndex)&&e.charIndex>=0&&e.charIndex<text.length)onboundary?.(e.charIndex);
+          };
+          u.onend=()=>finish('done');
+          u.onerror=()=>finish('captions');
+          timer=setTimeout(()=>finish('captions'),4500);
+          synth.speak(u);
+        }catch{finish('captions');}
+      }
+      // Chrome may initially report an empty voice list. Some engines omit voiceschanged.
+      synth.addEventListener?.('voiceschanged',choose);
+      timer=setTimeout(()=>{choose();if(!current)finish('captions');},1500);
+      choose();
+    });
+  }
+
+  function classify(reason){
+    switch(reason){
+      case 'not-allowed':case 'service-not-allowed':case 'NotAllowedError':case 'SecurityError':return 'denied';
+      case 'network':case 'NetworkError':return 'network';
+      case 'language-not-supported':case 'NotSupportedError':return 'unsupported';
+      case 'audio-capture':case 'NotFoundError':case 'NotReadableError':return 'audio';
+      default:return 'other';
+    }
+  }
+  function merge(before,after){
+    if(!before||!after)return before||after;
+    // A recogniser may repeat its final phrase when restarting or return a cumulative result.
+    const a=before.toLowerCase(),b=after.toLowerCase();
+    if(a===b||a.endsWith(' '+b))return before;
+    if(b.startsWith(a+' '))return after;
+    return before+' '+after;
+  }
+  function listen({onstart,ontext,onerror}={}){
+    abortListener?.();
+    const Engine=recogniser();
+    let active=null,restartTimer,flushTimer,closed=false,finishing=false;
+    let rapidEnds=0,started=false,text='',resolveText;
+    const result=new Promise(resolve=>{resolveText=resolve;});
+    function detach(abort){
+      const r=active;active=null;
+      if(!r)return;
+      r.onresult=r.onstart=r.onend=r.onerror=null;
+      if(abort)try{r.abort();}catch{}
+    }
+    function close(reason,abort=true){
+      if(closed)return;
+      closed=true;abortListener=null;
+      clearTimeout(restartTimer);clearTimeout(flushTimer);detach(abort);
+      resolveText(reason?'':text);
+      if(reason&&reason!=='cancelled')onerror?.(reason);
+    }
+    function finish(){
+      if(!closed&&!finishing){
+        finishing=true;clearTimeout(restartTimer);
+        if(!active)close();
+        else{
+          // stop() can deliver one last corrected sentence after the clock reaches zero.
+          flushTimer=setTimeout(()=>close(),1000);
+          try{active.stop();}catch{close();}
+        }
+      }
+      return result;
+    }
+    function begin(){
+      if(closed||finishing)return;
+      if(!Engine){close('unsupported');return;}
+      const before=text,opened=Date.now();
+      try{
+        const r=active=new Engine();
+        r.lang=locale;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+        r.onstart=()=>{
+          if(active!==r||finishing||started)return;
+          started=true;onstart?.();
+        };
+        r.onresult=event=>{
+          if(active!==r)return;
+          // Each results list replaces its previous interim hypotheses. Append only to prior sessions.
+          let segment='';
+          for(const item of Array.from(event.results)){
+            const part=item[0]?.transcript?.trim();
+            if(part)segment=merge(segment,part);
+          }
+          if(!segment)return;
+          const next=merge(before,segment);
+          if(next===text)return;
+          text=next;ontext?.(text);
+          if(text.length>2500)close('length');
+        };
+        function restart(interrupted){
+          if(active!==r)return;
+          detach(interrupted);
+          if(finishing){close();return;}
+          // Ordinary pauses must not cut the answer short. Back off on repeated immediate closures.
+          rapidEnds=text===before&&Date.now()-opened<1600?rapidEnds+1:0;
+          if(rapidEnds>=5){close('audio');return;}
+          restartTimer=setTimeout(begin,250*2**rapidEnds);
+        }
+        r.onend=()=>restart(false);
+        r.onerror=e=>{
+          if(active!==r)return;
+          if(e.error==='no-speech'){restart(true);return;}
+          if(finishing&&e.error==='aborted'){close();return;}
+          close(classify(e.error));
+        };
+        r.start();
+      }catch(e){close(classify(e?.name));}
+    }
+    const abort=()=>close('cancelled');
+    abortListener=abort;
+    // Return the controller before a missing API or synchronous permission error can fire.
+    queueMicrotask(begin);
+    return {finish,abort};
+  }
+  window.HTVoice=Object.freeze({read,stopRead,supported,listen});
+})();

@@ -1,4 +1,4 @@
-// Camera frames stay on-device. Only #hi-answer, after review and submit, enters the interview API.
+// Camera frames and microphone test data stay on the device.
 (() => {
   'use strict';
   const t=(en,zh)=>lang==='zh'?zh:en;
@@ -12,13 +12,11 @@
     stop:'M6 6h12v12H6z',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3'
   };
   const icon=k=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-  const recognition=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
   let camera=null,camSerial=0,opening=false,unbind=null,mounted=null,camMessage='';
   let check=null,micSerial=0,checkTimer=0,meterFrame=0;
-  let dict=null,ticker=0,stopTimer=0,elapsed=0,spoken='',listeningSince=0;
-  const active=()=>!!el('room')&&route().path==='interview'&&!document.hidden;
+  let cameraChoice=null,avatar=null,modelRoot=null,animating='',sequence=0;
   const stopTracks=s=>s?.getTracks().forEach(track=>track.stop());
-  const fmt=seconds=>[Math.floor(seconds/60),seconds%60].map(i=>String(i).padStart(2,'0')).join(':');
+  const active=()=>!!el('room')&&route().path==='interview'&&!document.hidden;
   function tabs(video){
     return `<div class="hi-tabs" role="group" aria-label="${t('Practice mode','练习方式')}">
       <button type="button" data-hi="mode-video" aria-pressed="${video}">${icon('camera')}${t('Video','视频面试')}</button>
@@ -26,32 +24,55 @@
   }
   function panel(practice){
     return `<section id="hi-room" aria-label="${t('Interview room','面试间')}">
-      <div class="hi-stage" id="hi-stage">
-        <video id="hi-video" muted autoplay playsinline disablepictureinpicture aria-label="${t('Your mirrored preview','你的镜像预览')}"></video>
-        <div class="hi-camera-top"><span><i></i><b id="hi-camera-label"></b></span><span>${icon('lock')}${t('Only you','仅自己可见')}</span></div>
-        <div class="hi-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="hi-off">
-          <div class="hi-lens" aria-hidden="true">${icon('camera')}</div>
-          <h2>${t('Check your camera','调整你的镜头')}</h2>
-          <p>${t('Centre your face and sit facing the light.','面向光源，让脸部位于画面中央。')}</p>
+      <div class="hi-set">
+        <div id="hi-person" aria-hidden="true"></div>
+        <span class="hi-air"><i></i>${practice?t('Interview','面试中'):t('Preview','设备预览')}</span>
+        <div class="hi-stage" id="hi-stage">
+          <video id="hi-video" muted autoplay playsinline disablepictureinpicture aria-label="${t('Your mirrored preview','你的镜像预览')}"></video>
+          <div class="hi-off">${icon('camera')}</div><span id="hi-camera-label"></span>
         </div>
-        <div class="hi-camera-bottom"><button type="button" data-hi="camera"></button><span id="hi-frame-hint"></span></div>
+        <div class="hi-id"><b>Eleanor</b><span>${t('AI interviewer','AI 面试官')}</span><em><i></i><i></i><i></i><i></i><i></i></em></div>
+        <span id="hi-frame-hint"></span>
       </div>
       <div id="hi-cam-error" class="hi-device-note" role="status" hidden></div>
-      ${!practice?`<div class="hi-checks"><button type="button" data-hi="check-mic">${icon('mic')} ${t('Test mic','测试麦克风')}</button>
-        <span class="hi-meter" aria-hidden="true">${'<i></i>'.repeat(10)}</span>
-        <button type="button" data-hi="check-voice">${icon('sound')}${t('Test speaker','测试扬声器')}</button></div>
-        <div id="hi-check-message" class="hi-device-note" role="status" hidden></div>
-        ${recognition()?'':`<div class="hi-device-note">${t('This browser does not support speech recognition. Open in Chrome for voice input or use keyboard dictation.','此浏览器不支持语音转写。请用 Chrome 打开，或通过键盘听写作答。')}</div>`}`:''}
-      <div class="hi-room-note">${icon('lock')}<span>${t('Framing and lighting are checked on this device. HerTech never records or uploads video.','仅在本机检查取景和光线，HerTech 不录制或上传视频。')}</span></div>
+      <div class="hi-checks">
+        <button type="button" data-hi="camera"></button>
+        ${practice?`<button type="button" data-hi="pause" disabled></button>
+          <button type="button" data-hi="clear" class="hi-leave"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14q10-9 20 0l-3 4-5-3v-3m-4 0v3l-5 3-3-4Z"/></svg>${t('Leave','退出面试')}</button>`:
+        `<button type="button" data-hi="check-mic">${icon('mic')} ${t('Test mic','测试麦克风')}</button>
+        <span class="hi-meter" aria-hidden="true">${'<i></i>'.repeat(8)}</span>
+        <button type="button" data-hi="check-voice">${icon('sound')}${t('Sound check','测试声音')}</button>`}
+      </div>
+      ${practice?'':`<div id="hi-check-message" class="hi-device-note" role="status" hidden></div>
+        ${window.HTVoice?.supported()?'':`<div class="hi-device-note">${t('Open in a browser with speech recognition or use text practice.','请使用支持语音识别的浏览器，或切换到文字练习。')}</div>`}
+        <div class="hi-room-note">${icon('lock')}<span>${t('Your video stays on this device. Position and lighting checks are private.','取景和光线检测在本机完成，视频不会上传。')}</span></div>`}
     </section>`;
   }
-  function voiceControls(busy){
-    return recognition()?`<div class="hi-talk"><button type="button" data-hi="listen" aria-pressed="false" ${busy?'disabled':''}>${icon('mic')}${t('Speak your answer','开口回答')}</button>
-      <span id="hi-clock">${fmt(Math.floor(elapsed/1000))}</span></div>
-      <p class="hi-voice-note">${t('Your browser may send audio to its speech service. Check the transcript before sending.','浏览器可能会将声音发给其语音识别服务。请核对转写后再提交。')}</p>
-      <div id="hi-dict-note" role="status" class="hi-device-note" hidden></div>`:
-      `<p class="hi-voice-note">${t('Voice input is unavailable here. Try Chrome or use keyboard dictation below.','当前浏览器不支持语音转写。可在 Chrome 打开，或用键盘听写作答。')}</p>`;
+  function forgetHost(){
+    sequence++;avatar?.dispose();avatar=null;modelRoot=null;animating='';
+  }
+  async function host(){
+    const node=el('person');
+    if(!node||modelRoot===node)return;
+    if(modelRoot&&avatar){
+      node.replaceWith(modelRoot);
+      return;
+    }
+    modelRoot=node;
+    const current=++sequence;
+    try{
+      const api=await import('./vendor/interviewer/avatar.js?v=1');
+      if(current!==sequence||!node.isConnected)return;
+      const instance=await api.mount(node);
+      if(current!==sequence||!node.isConnected){instance?.dispose();return;}
+      avatar=instance;
+      if(animating)avatar?.speak(animating);
+    }catch{ /* Static portrait is available even when WebGL is disabled. */ }
+  }
+  function talking(text){
+    animating=text||'';
+    el('room')?.classList.toggle('is-speaking',!!text);
+    if(text)avatar?.speak(text);else avatar?.stop();
   }
   function note(id,text){
     const e=el(id);if(e){e.hidden=!text;e.textContent=text;}
@@ -59,10 +80,10 @@
   function renderCamera(){
     if(!el('room'))return;
     el('stage').classList.toggle('is-live',!!camera);
-    el('camera-label').textContent=camera?t('You','你的画面'):t('Camera off','摄像头已关闭');
+    el('camera-label').textContent=camera?t('You','我'):t('Camera off','镜头已关');
     const b=btn('camera');
     b.setAttribute('aria-pressed',String(!!camera));
-    b.innerHTML=icon('camera')+(camera?t('Turn off','关闭摄像头'):opening?t('Cancel','取消开启'):t('Turn on camera','开启摄像头'));
+    b.innerHTML=icon('camera')+(camera?t('Camera off','关闭摄像头'):opening?t('Cancel','取消开启'):t('Camera on','开启摄像头'));
     note('cam-error',camMessage);
   }
   function detach(){
@@ -80,14 +101,14 @@
   }
   function mount(){
     if(!active()){release();return;}
-    renderCamera();
+    renderCamera();host();
     const video=el('video');
     if(camera&&mounted!==video){
       detach();mounted=video;video.muted=true;video.srcObject=camera;
       video.play()?.catch(()=>{if(mounted===video)closeCamera(t('Unable to play the preview. Try again.','无法显示预览，请再试一次。'));});
       unbind=window.HTFraming?.start(video,frameHint);
     }
-    if(dict)paintDict();
+    talking(animating);
     if(check)paintCheck(true);
   }
   function closeCamera(error=''){
@@ -97,6 +118,7 @@
     if(el('frame-hint'))el('frame-hint').textContent='';
   }
   async function toggleCamera(){
+    cameraChoice=!(camera||opening);
     if(camera||opening)return closeCamera();
     if(!active())return;
     const id=++camSerial;
@@ -158,85 +180,9 @@
       checkTimer=setTimeout(()=>stopTest(peak>1.1?t('Sound detected. Your mic is working.','检测到声音，麦克风正常。'):t('No sound detected. Check your input device.','没有检测到声音，请检查输入设备。')),6000);
     }catch{if(n===micSerial)stopTest(t('Microphone unavailable. Check site permissions or type your answers.','无法使用麦克风，请检查网站权限或使用文字作答。'));}
   }
-  function paintDict(){
-    const b=btn('listen'),field=el('answer');
-    if(!b||!field)return;
-    const live=!!dict;
-    b.setAttribute('aria-pressed',String(live));
-    b.innerHTML=icon(live?'stop':'mic')+(live?t('Stop speaking','结束回答'):t('Speak your answer','开口回答'));
-    field.readOnly=live;
-    el('send').disabled=live;
-    const read=btn('speak');if(read)read.disabled=live;
-    if(live)b.classList.add('listening');else b.classList.remove('listening');
-  }
-  function tick(){
-    if(el('clock'))el('clock').textContent=fmt(Math.floor((elapsed+(listeningSince?performance.now()-listeningSince:0))/1000));
-  }
-  function finishDict(reason='',cancel=false){
-    if(!dict)return;
-    const current=dict;dict=null;
-    clearTimeout(stopTimer);clearInterval(ticker);
-    if(listeningSince)elapsed+=Math.max(0,performance.now()-listeningSince);
-    listeningSince=0;
-    current.onend=current.onstart=current.onerror=current.onresult=null;
-    if(cancel)try{current.abort();}catch{}
-    paintDict();tick();
-    note('dict-note',reason);
-  }
-  function listen(locale){
-    if(dict){
-      const current=dict;
-      clearTimeout(stopTimer);
-      stopTimer=setTimeout(()=>{if(current===dict)finishDict('',true);},1600);
-      try{current.stop();}catch{finishDict('',true);}
-      return;
-    }
-    const SR=recognition();
-    if(!SR||!active()||!el('answer')||el('answer').readOnly)return;
-    const previous=el('answer').value.trim(),priorSpeech=spoken;
-    const join=locale==='zh'?'':' ';
-    note('dict-note','');
-    try{
-      const r=dict=new SR();
-      r.lang=locale==='zh'?'zh-CN':'en-GB';r.interimResults=true;r.continuous=true;
-      paintDict();
-      r.onstart=()=>{
-        if(dict!==r)return;
-        listeningSince=performance.now();ticker=setInterval(tick,300);
-        note('dict-note',t('Listening… Stop to review your answer.','正在听你说话，结束后可以修改文字。'));
-      };
-      r.onresult=e=>{
-        if(dict!==r||!active()||!el('answer'))return;
-        const text=Array.from(e.results,item=>item[0]?.transcript?.trim()||'').filter(Boolean).join(join);
-        if(!text)return;
-        const full=[previous,text].filter(Boolean).join(join);
-        const field=el('answer');field.value=full.slice(0,2500);
-        spoken=[priorSpeech,text].filter(Boolean).join(join);
-        field.dispatchEvent(new Event('input',{bubbles:true}));field.scrollTop=field.scrollHeight;
-        if(full.length>2500)finishDict(t('Reached 2,500 characters. Check the end before submitting.','已达 2500 字符上限，请检查结尾后再提交。'),true);
-      };
-      r.onerror=e=>{
-        if(dict!==r)return;
-        const errors={
-          'not-allowed':t('Allow microphone access in site settings, or type below.','请在网站设置中允许麦克风，或在下方输入文字。'),
-          'no-speech':t('No speech detected. Try again or type below.','没有听到声音，请再试一次或输入文字。'),
-          'network':t('Speech recognition is offline. Use keyboard dictation or type below.','语音识别服务连接失败，可用键盘听写或输入文字。')
-        };
-        finishDict(errors[e.error]||t('Voice input stopped. You can still edit your answer.','语音输入已停止，仍可编辑回答。'),true);
-      };
-      r.onend=()=>{if(dict===r)finishDict();};
-      r.start();
-    }catch{finishDict('',true);note('dict-note',t('Voice input unavailable. Type your answer below.','无法使用语音输入，请改用文字。'));}
-  }
-  function delivery(locale){
-    if(!spoken||elapsed<1000)return '';
-    const n=(locale==='zh'?spoken.match(/[\u3400-\u9fff]|[A-Za-z0-9]+/g):spoken.match(/\S+/g))?.length||0;
-    const pace=elapsed>=10000&&n?Math.round(n*60000/elapsed):0;
-    return t('Voice input ','口述用时 ')+fmt(Math.floor(elapsed/1000))+(pace?' · '+t('about ','约 ')+pace+(locale==='zh'?t(' characters/min',' 字/分钟'):t(' words/min',' 词/分钟')):'');
-  }
-  function next(){finishDict('',true);elapsed=0;spoken='';}
-  function release(){closeCamera();stopTest();finishDict('',true);}
-  function reset(){release();next();}
-  window.HTRoom=Object.freeze({tabs,panel,voiceControls,mount,toggleCamera,testMic,stopTest,listen,release,reset,next,delivery,
-    isListening:()=>!!dict,hasCamera:()=>!!camera});
+  function release(){forgetHost();closeCamera();stopTest();}
+  function reset(){cameraChoice=null;release();}
+  function joinCamera(){if(cameraChoice!==false&&!camera&&!opening&&active())toggleCamera();}
+  window.HTRoom=Object.freeze({tabs,panel,mount,toggleCamera,joinCamera,testMic,stopTest,release,reset,talking,
+    soundNote:message=>note('check-message',message),boundary:index=>avatar?.boundary(index)});
 })();

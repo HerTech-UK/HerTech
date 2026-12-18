@@ -567,7 +567,7 @@ BSc Computer Science`;
       case 'interview': {
         if(analyse().policy.restricted)return tell(tr('This employer restricts AI use. Continue with the local exercises here.','这个岗位限制使用 AI，可继续在工作台进行本地练习。'));
         const context={role:d.role,advert:d.ad};
-        if(action==='interview')return HTInterview.start(context);
+        if(action==='interview')return HTInterview.start({...context,company:d.company});
         return HTWriting.start({...context,company:d.company});
       }
       case 'device-on':
