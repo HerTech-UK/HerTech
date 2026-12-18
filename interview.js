@@ -7,7 +7,9 @@
   const online=()=>typeof sb?.functions?.invoke==='function';
   const cap=(text,n)=>typeof text==='string'?text.slice(0,n):'';
   const contact=/@|(?:\+?\d[\s().-]*){10,}|https?:\/\/|www\./i;
-  const blank=()=>({owner:null,role:'',advert:'',consent:false,language:'',question:'',answer:'',history:[],report:null,error:'',busy:false});
+  const room=window.HTRoom;
+  const blank=()=>({owner:null,video:!!room,role:'',advert:'',consent:false,language:'',question:'',answer:'',history:[],report:null,error:'',busy:false});
+  const language=()=>session.language||(lang==='zh'?'zh':'en');
   let session=blank(),request=null,utterance=null;
   const icons={
     next:'M4 12h16m-6-6 6 6-6 6',
@@ -21,6 +23,7 @@
   const quota=()=>t('One interview uses 4 of 6 daily requests shared with writing tools. Failed attempts may count. Resets at 00:00 UTC.','完整面试需 4 次请求，与写作工具共用每天 6 次额度，UTC 零点重置。失败的请求也可能计次。');
   function reset(){
     stopVoice();
+    room?.reset();
     request?.abort();request=null;
     session=blank();
     $('page')?.replaceChildren();
@@ -55,8 +58,11 @@
       [t('Answer three questions','回答三道题'),t('Use a real project. Each reply shapes the next question.','用一段真实经历作答，面试官会结合你的回答继续追问。')],
       [t('Review your answers','复盘面试'),t('See what came across clearly and choose one thing to practise next.','看看哪些细节讲得清楚，下一次可以重点练习什么。')]
     ];
-    return `<div class="hi-grid">
+    return `<div class="hi-grid${s.video?' hi-visual':''}">
+      ${s.video?room.panel(false):''}
       <form id="hi-setup" class="hi-card" autocomplete="off" aria-busy="${s.busy}">
+        <div class="hi-setup-row"><label for="hi-locale">${t('Interview language','面试语言')}</label>
+        <select id="hi-locale" ${s.busy?'disabled':''}><option value="en" ${language()==='en'?'selected':''}>${t('English (UK)','英语（英国）')}</option><option value="zh" ${language()==='zh'?'selected':''}>${t('Mandarin','普通话')}</option></select></div>
         <label for="hi-role">${t('Target role','目标岗位')}</label>
         <input id="hi-role" name="role" required maxlength="160" placeholder="${t('e.g. Robotics engineer or UX researcher','例如机器人工程师、用户研究员')}" value="${esc(s.role)}" ${s.busy?'readonly':''}>
         <label for="hi-advert" class="hi-row"><span>${t('Job description','岗位描述')} <small>${t('Optional','选填')}</small></span><small id="hi-count">${s.advert.length} / 3500</small></label>
@@ -69,11 +75,11 @@
            <button type="submit" class="primary" id="hi-start" ${!s.consent||s.busy?'disabled':''}>${s.busy?t('Preparing your first question…','正在准备第一题…'):s.error?t('Try again','重试'):t('Start interview','开始面试')} ${icon('next')}</button>`}
         <small class="hi-quota">${quota()}</small>
       </form>
-      <aside class="hi-card hi-guide">
+      ${s.video?'':`<aside class="hi-card hi-guide">
         <h2>${t('How it works','练习流程')}</h2>
         <ol>${steps.map(([title,detail],i)=>`<li><span aria-hidden="true">${i+1}</span><div><h3>${title}</h3><p>${detail}</p></div></li>`).join('')}</ol>
         <div class="hi-private">${icon('lock')} <small>${t('HerTech keeps this practice in this tab only. Refreshing or closing it clears your work.','HerTech 仅在本标签页保留本次练习，刷新或关闭页面即清除。')}</small></div>
-      </aside>
+      </aside>`}
     </div>`;
   }
   const number=i=>t(`Question ${i}`,`第 ${i} 题`);
@@ -83,27 +89,31 @@
     return `<div class="hi-log">${session.history.map(({question,answer,feedback},i)=>`<details>
       <summary>${icon('check')} ${number(i+1)}</summary>
       <h3>${esc(question)}</h3><p>${esc(answer)}</p>
+      ${session.history[i].delivery?`<small>${esc(session.history[i].delivery)}</small>`:''}
       <strong>${t('Feedback','点评')}</strong><p>${esc(feedback)}</p>
     </details>`).join('')}</div>`;
   }
   function practice(){
     const s=session,n=s.history.length+1,last=s.history[n-2];
-    return `<div class="hi-grid">
+    return `<div class="hi-grid${s.video?' hi-visual hi-in-call':''}">
+      ${s.video?room.panel(true):''}
       <form id="hi-reply" class="hi-card" autocomplete="off" aria-busy="${s.busy}">
         <div class="hi-row"><strong>${t(`Question ${n} of 3`,`第 ${n} 题，共 3 题`)}</strong>
           ${window.speechSynthesis&&window.SpeechSynthesisUtterance?`<button type="button" data-hi="speak" class="hi-link">${speakLabel()}</button>`:''}</div>
         ${progress(n)}
-        ${last?`<div class="hi-feedback"><strong>${t('On your last answer','上一题点评')}</strong><p>${esc(last.feedback)}</p></div>`:''}
+        ${s.video?`<div class="hi-host"><i aria-hidden="true">✦</i> ${t('HerTech interviewer','HerTech 面试官')}</div>`:''}
         <h2 id="hi-question" tabindex="-1">${esc(s.question)}</h2>
+        ${s.video?room.voiceControls(s.busy):''}
         <label for="hi-answer" class="hi-row"><span>${t('Your answer','你的回答')}</span><small id="hi-count">${s.answer.length} / 2500</small></label>
-        <textarea id="hi-answer" name="answer" maxlength="2500" required rows="6" aria-describedby="hi-question" placeholder="${t('Type your answer here. Leave out confidential or personal details.','输入你的回答，请勿填写个人隐私或保密信息。')}" ${s.busy?'readonly':''}>${esc(s.answer)}</textarea>
+        <textarea id="hi-answer" name="answer" maxlength="2500" required rows="${s.video?3:6}" aria-describedby="hi-question" placeholder="${s.video?t('Your words appear here. You can also type.','口述内容会显示在这里，也可以直接输入。'):t('Type your answer here. Leave out confidential or personal details.','输入你的回答，请勿填写个人隐私或保密信息。')}" ${s.busy?'readonly':''}>${esc(s.answer)}</textarea>
         ${alert()}
         <button type="submit" class="primary" id="hi-send" ${s.busy?'disabled':''}>${s.busy?t('Reviewing your answer…','正在分析回答…'):s.error?t('Try again','重试'):n===3?t('Get my interview review','提交并查看复盘'):t('Send answer','提交回答')} ${icon('next')}</button>
         <small class="hi-quota">${t('Sends the interview so far to Anthropic. Keep your answers anonymous.','本次问答将发送给 Anthropic，请隐去个人信息。')}</small>
       </form>
-      <aside class="hi-card hi-guide">
+      <aside class="hi-card hi-guide hi-conversation">
         <h2>${t('Your interview','本次面试')}</h2>
         <p>${esc(s.role)}</p>
+        ${last?`<div class="hi-feedback"><strong>${t('On your last answer','上一题点评')}</strong><p>${esc(last.feedback)}</p></div>`:''}
         ${s.history.length?history():`<p class="hi-notice">${t('Start with one specific situation. Explain what you did and how you checked the result.','从一个具体场景开始，讲讲你做了什么，又如何验证结果。')}</p>`}
         <small class="hi-quota">${quota()}</small>
         ${clear()}
@@ -121,6 +131,7 @@
         <div class="hi-row"><strong>${t('3 of 3 answered','已完成全部 3 题')}</strong>${icon('check')}</div>
         ${progress(3)}
         <h2>${esc(session.role)}</h2>
+        ${session.history.some(turn=>turn.delivery)?`<div class="hi-delivery"><h3>${t('Speaking time','口述回顾')}</h3>${session.history.map((turn,i)=>turn.delivery?`<p>${number(i+1)} · ${esc(turn.delivery)}</p>`:'').join('')}<small>${t('Estimates include pauses during dictation.','按转写内容估算，用时包含口述期间的停顿。')}</small></div>`:''}
         ${reportItems().map(([title,text],i)=>`<div class="hi-section${i===2?' hi-practice':''}"><h3>${title}</h3><p>${esc(text)}</p></div>`).join('')}
         <div class="hi-actions"><button type="button" class="primary" data-hi="download">${icon('download')} ${t('Download review','下载复盘')}</button>${clear()}</div>
         <small class="hi-quota">${t('The file includes your answers. AI feedback can be mistaken.','文件包含你的回答。AI 点评可能有误，请结合实际情况判断。')}</small>
@@ -136,9 +147,11 @@
     if(session.owner&&session.owner!==me?.id)reset();
     session.owner=me?.id||null;
     const title=session.report?t('Your interview review','面试复盘'):t('Mock interview','模拟面试');
+    if(!session.report&&session.video)queueMicrotask(room.mount);
     return `<section id="hi-page" data-no-translate>
-      <div class="hi-heading"><h1>${title}</h1>
-        ${session.question?'':`<p>${t('Practise for your next role with an AI interviewer. Get feedback after each answer.','和 AI 面试官练习目标岗位的面试，每次作答后获得具体反馈。')}</p>`}
+      <div class="hi-heading"><div><h1>${title}</h1>
+        ${session.question?'':`<p>${session.video?t('Hear the question, answer out loud and get feedback across three rounds.','听面试官提问，开口作答。三轮问答后，查看你的面试复盘。'):t('Practise for your next role with an AI interviewer. Get feedback after each answer.','和 AI 面试官练习目标岗位的面试，每次作答后获得具体反馈。')}</p>`}</div>
+        ${!session.report&&room?room.tabs(session.video):''}
       </div>
       ${session.report?report():session.question?practice():setup()}
       <div class="hi-links"><a href="#studio">${t('Application workspace','申请工作台')}</a><a href="#agent">${t('My career dashboard','我的求职首页')}</a></div>
@@ -159,18 +172,18 @@
     const button=$('page')?.querySelector('[data-hi=speak]');
     if(button)button.innerHTML=speakLabel();
   }
-  function readAloud(button){
+  function readAloud(button,testing=false){
     if(utterance)return stopVoice();
     const synth=window.speechSynthesis;
-    if(!synth||!session.question)return;
+    if(!synth||(!testing&&!session.question))return tell(t('Speech playback is unavailable.','当前设备不支持朗读。'));
     // Do not pass questions to an additional, remote speech provider.
     const unavailable=()=>tell(t('No local voice is available for this language.','当前设备没有可用的本地语音。'));
     try{
-      const locale=session.language==='zh'?'zh-CN':'en-GB';
-      const voices=synth.getVoices().filter(v=>v.localService&&v.lang.startsWith(session.language));
+      const locale=language()==='zh'?'zh-CN':'en-GB';
+      const voices=synth.getVoices().filter(v=>v.localService&&v.lang.startsWith(language()));
       const voice=voices.find(v=>v.lang===locale)||voices[0];
       if(!voice)return unavailable();
-      const current=new SpeechSynthesisUtterance(session.question);
+      const current=new SpeechSynthesisUtterance(testing?(language()==='zh'?'欢迎来到 HerTech。你能听到我的声音吗？':'Welcome to HerTech. Can you hear me clearly?'):session.question);
       current.voice=voice;current.lang=voice.lang;
       current.onend=current.onerror=e=>{
         if(utterance!==current)return;
@@ -179,13 +192,13 @@
         if(button)button.innerHTML=speakLabel();
         if(e.type==='error')unavailable();
       };
-      utterance=current;button.innerHTML=speakLabel();
+      utterance=current;if(button)button.innerHTML=speakLabel();
       synth.speak(current);
     }catch{stopVoice();unavailable();}
   }
   function download(){
     const lines=[session.role,...reportItems().flat(),...session.history.flatMap((turn,i)=>[
-      number(i+1),turn.question,t('Your answer','你的回答'),turn.answer,t('Feedback','点评'),turn.feedback
+      number(i+1),turn.question,t('Your answer','你的回答'),turn.answer,...(turn.delivery?[turn.delivery]:[]),t('Feedback','点评'),turn.feedback
     ])];
     const url=URL.createObjectURL(new Blob([lines.join('\n\n')],{type:'text/plain;charset=utf-8'}));
     const link=document.createElement('a');
@@ -203,11 +216,11 @@
   }
   async function submit(){
     const s=session;
-    if(s.busy||s.report||s.owner!==me?.id||!online()||!me)return;
+    if(s.busy||s.report||s.owner!==me?.id||!online()||!me||room?.isListening())return;
     const first=!s.question;
     if(first){
       s.role=$('role').value.trim();s.advert=$('advert').value.trim();s.consent=$('consent').checked;
-      s.language=lang==='zh'?'zh':'en';
+      s.language=$('locale').value;
     }else s.answer=$('answer').value;
     if(!s.consent)return;
     if(!validText(s.role,160)||s.advert.length>3500||(!first&&!validText(s.answer,2500))){
@@ -221,7 +234,7 @@
     const turns=s.history.map(({question,answer})=>({question,answer}));
     if(!first)turns.push({question:s.question,answer:s.answer.trim()});
     const body={task:'mock',lang:s.language,role:s.role,advert:s.advert,turns,consent:true};
-    stopVoice();
+    stopVoice();room?.stopTest();
     const controller=new AbortController();
     request=controller;
     const current=()=>s===session&&s.owner===me?.id&&request===controller;
@@ -237,9 +250,10 @@
           :data.report!=null||!validText(data.question,500))){
         s.error='retry';return;
       }
-      if(!first)s.history.push({...turns[turns.length-1],feedback:data.feedback});
+      if(!first)s.history.push({...turns[turns.length-1],feedback:data.feedback,delivery:room?.delivery(s.language)});
+      room?.next();
       s.answer='';
-      if(final)s.report=data.report;
+      if(final){s.report=data.report;room?.release();}
       else s.question=data.question;
     }catch{if(current())s.error='retry';}
     finally{
@@ -247,6 +261,9 @@
       if(current()){
         request=null;s.busy=false;
         redraw(s.error?'':s.report?'report':'question');
+        if(!s.report&&!s.error&&s.video&&room.hasCamera()&&here()&&!document.hidden){
+          readAloud($('page')?.querySelector('[data-hi=speak]'));
+        }
       }
     }
   }
@@ -269,6 +286,11 @@
     }
   });
   document.addEventListener('change',event=>{
+    if(event.target.id==='hi-locale'&&here()&&!session.question&&!session.busy){
+      stopVoice();session.language=event.target.value;
+      if($('consent')){session.consent=false;$('consent').checked=false;$('start').disabled=true;}
+      return;
+    }
     if(event.target.id!=='hi-consent'||!here()||session.busy)return;
     session.consent=event.target.checked;
     $('start').disabled=!session.consent;
@@ -277,6 +299,15 @@
     const button=event.target.closest('#hi-page [data-hi]');
     if(!button||!here())return;
     switch(button.dataset.hi){
+      case 'mode-video':case 'mode-text':{
+        const enable=button.dataset.hi==='mode-video';
+        if(session.video===enable||session.report)break;
+        stopVoice();room.release();session.video=enable;redraw();break;
+      }
+      case 'camera':room.toggleCamera();break;
+      case 'check-mic':stopVoice();room.testMic();break;
+      case 'check-voice':stopVoice();room.stopTest();readAloud(null,true);break;
+      case 'listen':if(!session.busy){stopVoice();room.listen(language());}break;
       case 'clear':
         if(confirm(t('Clear this interview and all your answers from this tab?','清除本标签页中的面试记录和全部回答吗？'))){
           reset();redraw('role');
@@ -286,7 +317,10 @@
       case 'download':if(session.report)download();break;
     }
   });
-  window.addEventListener('hashchange',()=>{if(!here())stopVoice();});
-  window.addEventListener('pagehide',stopVoice);
+  function leave(){stopVoice();room?.release();}
+  window.addEventListener('hashchange',()=>{if(!here())leave();});
+  window.addEventListener('pagehide',leave);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
+  window.speechSynthesis?.getVoices?.();
   window.HTInterview=Object.freeze({page,start,reset});
 })();
