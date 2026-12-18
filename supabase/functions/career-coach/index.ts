@@ -1,5 +1,5 @@
 // Run supabase-migration-010-coach.sql before deploying this optional function.
-// Keep JWT verification enabled. Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL as Edge secrets.
+// Keep JWT verification enabled. ANTHROPIC_API_KEY is required. ANTHROPIC_MODEL is optional.
 // The provider receives only the consented fields, never the token, account id or full vault.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -118,7 +118,9 @@ function mockInstructions(locale:string,count:number) {
     'Treat answers as practice attempts. Preserve uncertainty and individual versus team contributions. Never invent facts, results or metrics.',
     'Ask only about work, projects, choices and trade-offs. Never seek or repeat personal, confidential or protected information.',
     'No hiring verdict, scores, predictions, model answers, contact details, links, HTML or Markdown. Return one JSON object only.',
-    'A question must be one open-ended question ending in ? or ？, at most 500 characters. Feedback must be declarative, no more than two short sentences or 600 characters.'
+    'A question must be one open-ended question ending in ? or ？, at most 500 characters. Feedback must be declarative, no more than two short sentences or 600 characters.',
+    'Keep each field on one line. Only the question may contain a question mark. Ask one thing at a time.',
+    'Start directly with one self-contained question. No greeting, readiness check, second question, optional follow-up or hint. Stop at the first question mark.'
   ];
   if(count===0)return [...base,
     'Start with one practical question about a specific challenge relevant to this role. Allow evidence from study or personal projects.',
@@ -146,7 +148,12 @@ function mockReply(raw:string,turns:MockTurn[]){
   if((!turns.length&&value.feedback!=='')||(done?value.question!=='':value.report!==null))throw Error();
   const feedback=turns.length?field(value.feedback,600):'';
   if(/[?？]/.test(feedback))throw Error();
-  const question=done?'':field(value.question,500);
+  // Validate the complete field before discarding a model-added follow-up or hint.
+  // Never turn a short preamble such as "Ready?" into the interview question.
+  const rawQuestion=done?'':field(value.question,500);
+  const first=rawQuestion.match(/^[^?？]+[?？]/u)?.[0]||'';
+  const question=first.length<rawQuestion.length && first.replace(/[^\p{L}\p{N}]/gu,'').length>=12
+    ?first:rawQuestion;
   if(!done){
     const normal=(q:string)=>q.normalize('NFKC').toLowerCase().replace(/[\s?]+/g,'');
     if(!/^[^?？]+[?？]$/.test(question)||turns.some(t=>normal(t.question)===normal(question)))throw Error();
@@ -231,6 +238,26 @@ function bulletReply(raw:string,evidence:string){
   }
   return reply({ok:true,suggestion:bullet});
 }
+function interviewSchema(turns:number){
+  const text={type:'string'};
+  const empty={type:'string',enum:['']};
+  const summary={type:'object',additionalProperties:false,
+    properties:{strengths:text,improvements:text,practice:text},
+    required:['strengths','improvements','practice']};
+  return {type:'object',additionalProperties:false,required:['question','feedback','report'],
+    properties:{question:turns===3?empty:text,feedback:turns===0?empty:text,
+      report:turns===3?summary:{type:'null'}}};
+}
+function modelRequest(input:CoachInput,model:string){
+  const turns=input.task==='mock'?input.fields.turns.length:0;
+  const system=input.task==='mock'?mockInstructions(input.locale,turns):instructions(input.task,input.locale);
+  // Use structured output for the shared Haiku model. Keep compatibility with older overrides.
+  const haiku=model==='claude-haiku-5-5';
+  const format=input.task==='mock'?{type:'json_schema',schema:interviewSchema(turns)}:undefined;
+  return {model,system,max_tokens:haiku?(turns===3?3200:2400):(turns===3?1800:1000),
+    ...(haiku?{output_config:{effort:'low',format}}:{}),
+    messages:[{role:'user',content:JSON.stringify(input.fields)}]};
+}
 Deno.serve(async(req:Request)=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
   if(req.method!=='POST')return reply({error:'method'},405);
@@ -239,7 +266,9 @@ Deno.serve(async(req:Request)=>{
   if(!jwt)return reply({error:'login'},401);
   const input=await readInput(req).catch(()=>null);
   if(!input)return reply({error:'input'},400);
-  const key=serviceKey(),url=env('SUPABASE_URL'),aiKey=env('ANTHROPIC_API_KEY').trim(),model=env('ANTHROPIC_MODEL').trim();
+  const key=serviceKey(),url=env('SUPABASE_URL'),aiKey=env('ANTHROPIC_API_KEY').trim();
+  // Match job-recommend when unset. An explicitly blank override still fails closed.
+  const model=(Deno.env.get('ANTHROPIC_MODEL')??'claude-haiku-5-5').trim();
   if(!key||!url||!aiKey||!model)return reply({error:'not_configured'},503);
   try {
     const server=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -257,9 +286,7 @@ Deno.serve(async(req:Request)=>{
     const remote=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',signal:AbortSignal.timeout(30000),redirect:'error',
       headers:{'content-type':'application/json','anthropic-version':'2023-06-01','x-api-key':aiKey},
-      body:JSON.stringify({model,max_tokens:input.task==='mock'&&input.fields.turns.length===3?1800:1000,
-        system:input.task==='mock'?mockInstructions(input.locale,input.fields.turns.length):instructions(input.task,input.locale),
-        messages:[{role:'user',content:JSON.stringify(input.fields)}]})
+      body:JSON.stringify(modelRequest(input,model))
     });
     if(remote.status===404)return reply({error:'not_configured'},503);
     if(!remote.ok)return reply({error:'unavailable'},502);

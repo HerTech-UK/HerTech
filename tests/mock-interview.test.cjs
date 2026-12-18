@@ -97,6 +97,35 @@ check('invalid history, sensitive content and blocked adverts do not spend reque
   assert.deepEqual(s.calls,[]);
   assert.deepEqual(s.reservations,[]);
 });
+check('interviews and letters share the job model when unset and honour an explicit override',async()=>{
+  for(const [setting,expected] of [[undefined,'claude-haiku-5-5'],[' custom-model ','custom-model']]){
+    const s=server({env:{ANTHROPIC_MODEL:setting}});
+    assert.equal((await s.send({model:'untrusted'})).body.ok,true);
+    assert.equal((await s.send({task:'letter',company:'',question:'',response:'',
+      evidence:'I tested the prototype.',model:'untrusted'})).body.ok,true);
+    assert.deepEqual(s.calls.map(c=>c.body.model),[expected,expected]);
+  }
+});
+check('Haiku constrains each interview stage and leaves cover letters as plain text',async()=>{
+  const s=server({env:{ANTHROPIC_MODEL:undefined}});
+  for(let i=0;i<=3;i++){
+    const result=await s.send({turns:turns.slice(0,i)});
+    assert.equal(result.body.ok,true);
+    const body=s.calls[i].body;
+    assert.equal(body.output_config.effort,'low');
+    assert.equal(body.output_config.format.type,'json_schema');
+    const schema=body.output_config.format.schema;
+    assert.deepEqual(schema.required,['question','feedback','report']);
+    assert.equal(schema.additionalProperties,false);
+    assert.equal(schema.properties.report.type,i===3?'object':'null');
+    if(i===0)assert.deepEqual(schema.properties.feedback.enum,['']);
+    if(i===3)assert.deepEqual(schema.properties.question.enum,['']);
+    assert.equal(body.max_tokens,i===3?3200:2400);
+  }
+  await s.send({task:'letter',company:'',question:'',response:'',evidence:'I tested the prototype.'});
+  assert.deepEqual(s.calls[4].body.output_config,{effort:'low'});
+  assert.equal(s.calls[4].body.max_tokens,2400);
+});
 check('auth, model configuration and quota errors are handled before sending an interview',async()=>{
   for(const [options,token,status,error] of [
     [{},null,401,'login'],[{},'other',401,'login'],[{unverified:true},undefined,401,'login'],
@@ -107,6 +136,18 @@ check('auth, model configuration and quota errors are handled before sending an 
     assert.deepEqual(await s.send({},token),{status,body:{error}});
     assert.equal(s.calls.length,0);
   }
+});
+check('keep one complete interview question and validate the entire field before removing extra prompts',async()=>{
+  const q='你在机器人项目中怎样验证传感器的精度？';
+  for(const suffix of ['你为什么这样做？可以举一个具体例子。','（也可以谈课程项目）']){
+    const s=server({result:{...output(0),question:q+suffix}});
+    assert.deepEqual((await s.send()).body,{ok:true,...output(0),question:q});
+  }
+  for(const question of ['Ready? '+q,q+' Write to me@private.invalid',q+' <script>',q+'a'.repeat(501)]){
+    assert.equal((await server({result:{...output(0),question}}).send()).status,502);
+  }
+  const repeated=server({result:{...output(1),question:questions[0]+' Why?'}});
+  assert.equal((await repeated.send({turns:turns.slice(0,1)})).status,502);
 });
 check('reject malformed output, repeated questions and mixed stages without exposing provider content',async()=>{
   for(const [n,patch] of [

@@ -44,7 +44,7 @@
 | 3 | supabase-migration-011-pilot.sql | 自愿参加、撤回、按日期去重、管理员汇总 |
 | 4 | supabase-migration-012-deletion.sql | 账号删除申请、管理员工单列表与处理记录 |
 
-在线教练位于 `supabase/functions/career-coach/index.ts`。仅在 Supabase Edge Function 的服务器密钥设置中配置 `ANTHROPIC_API_KEY` 和 `ANTHROPIC_MODEL`。确认函数能获取 Supabase 服务端凭证，保留 JWT 验证，在绑定正确测试项目后部署 `career-coach`。不更换原有简历服务。确认传输范围及数据处理安排再给真实用户使用。
+在线教练位于 `supabase/functions/career-coach/index.ts`。仅在 Supabase Edge Function 的服务器密钥设置中配置 `ANTHROPIC_API_KEY`。未设置 `ANTHROPIC_MODEL` 时沿用岗位推荐的默认模型 `claude-haiku-5-5`。如需指定其他模型，请填写有效的模型 ID。显式设为空白会暂停调用。确认函数能获取 Supabase 服务端凭证，保留 JWT 验证，在绑定正确测试项目后部署 `career-coach`。不更换原有简历服务。确认传输范围及数据处理安排再给真实用户使用。
 
 - 每个登录且未被停用的账号目前每日共用 6 次在线教练请求，进入处理后失败的尝试也计入，UTC 零点重置。此为试用配置。修改时同步更新 SQL、界面和测试。
 - 逐次展示发送给模型的摘录，确认后发出。验证求职信、申请回答、模拟面试和创业访谈。测试取消、错误、无额度、服务超时与切换用户。不自动把建议写入公开帖子或替用户投递。
