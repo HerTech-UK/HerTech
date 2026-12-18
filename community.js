@@ -61,9 +61,9 @@
         <p>${tr('Trade design help for interview practice, meet a co-founder or find a place to stay for a tech event. When you’re ready to apply, take your experience into Careers.','用一次设计指导换一场模拟面试，找伙伴一起创业，或为异地活动安排换宿。准备找工作时，从选岗到面试，一步步做准备。')}</p>
         <div class="hc-actions">
           <a class="btn primary" href="#feed">${icon('people')}${tr('Explore community','逛逛社区')}</a>
-          <a class="btn hc-ai" href="#studio">${icon('spark')}${tr('Explore careers','开始求职')}</a>
+          <a class="btn hc-ai" href="#agent">${icon('spark')}${tr('Explore careers','开始求职')}</a>
         </div>
-        <div class="hc-shortcuts"><a href="#exchange">${tr('Browse swaps','逛互换')}</a><i></i><a href="${me?'#matches':'#members'}">${tr('Meet members','找伙伴')}</a><i></i><a href="#founder">${tr('Start a venture','创业孵化')}</a></div>
+        <div class="hc-shortcuts"><a href="#exchange">${tr('Browse swaps','逛互换')}</a><i></i><a href="#uk-events">${tr('Event map','活动地图')}</a><i></i><a href="#founder">${tr('Start a venture','创业孵化')}</a></div>
       </div>
       ${composer()}
     </section>`;
@@ -79,7 +79,7 @@
     return `<section class="hc-support" data-no-translate aria-labelledby="hc-grow">
       <h2 id="hc-grow">${tr('What are you working towards?','求职，还是创业？')}</h2>
       <div class="hc-pair">
-        <a href="#studio"><div class="hc-symbol">${icon('spark',24)}</div><div><h3>${tr('Careers','求职')}</h3>
+        <a href="#agent"><div class="hc-symbol">${icon('spark',24)}</div><div><h3>${tr('Careers','求职')}</h3>
         <p>${tr('Match your projects to a role, prepare your application and practise answering interview questions.','从项目中选出与岗位相关的经历，准备申请材料，练习面试。')}</p></div>${icon('arrow',20)}</a>
         <a href="#founder"><div class="hc-symbol">${icon('bulb',24)}</div><div><h3>${tr('Startup workshop','创业孵化工作坊')}</h3>
         <p>${tr('Turn an idea into a customer interview plan. Find a testing partner or a potential co-founder in the community.','把创业想法变成用户访谈提纲，邀请社区伙伴测试原型或一起组队。')}</p></div>${icon('arrow',20)}</a>
@@ -210,7 +210,7 @@
     else if('hcExample' in t || 'hcOpen' in t) {
       const idx=Number(t.hcExample??t.hcOpen);
       if(!fill(idx,t.offer?[t.offer,t.want]:null,true))return;
-      if(!document.getElementById('hc-compose'))go(me?'#explore':'#home');
+      if(!document.getElementById('hc-compose'))go('#community');
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         const panel=document.getElementById('hc-compose');
         panel?.scrollIntoView({block:'center'});

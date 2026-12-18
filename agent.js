@@ -110,7 +110,7 @@
     }
   }
   function actions(){
-    return `<nav class="ha-tools"><a href="#community">${t('Community home','社区首页')}</a><a href="#studio">${t('Application workspace','求职工作台')}</a><a href="#proof">${t('Match a project','匹配项目经历')}</a><a href="#jobs">${t('My applications','我的投递')}</a></nav>`;
+    return `<nav class="ha-tools"><a href="#feed">${t('Ask the community','去社区交流')}</a><a href="#resources">${t('Resource library','资源库')}</a></nav>`;
   }
   function setup(){
     if(!pending)pending={...(state.profile||fresh())};
@@ -304,7 +304,7 @@
     return `<div class="ha-title"><div>
       <div class="hc-kicker"><i></i>HerTech Career Agent</div><h1>${esc(label)}</h1>
       <p>${esc(p.city||t('Across the UK','全英'))} · ${levels().find(x=>x[0]===p.level)[1]} · ${esc(date)}</p>
-    </div><a href="#community">${t('Community home','社区首页')} ${ico('outside',16)}</a></div>
+    </div></div>
     <div class="ha-board">${plan(result,rows)}${direction(result,rows)}</div>${listings(rows)}${actions()}`;
   }
   function page(path){

@@ -645,13 +645,13 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <body>
 <div class="bg-orb" aria-hidden="true"><div></div></div><div class="bg-orb two" aria-hidden="true"><div></div></div>
 <header><div class="bar">
-<a class="brand" href="#home" style="text-decoration:none;color:inherit"><span class="mark" aria-hidden="true">✦</span> HerTech</a>
+<a class="brand" href="#community" style="text-decoration:none;color:inherit"><span class="mark" aria-hidden="true">✦</span> HerTech</a>
 <nav id="nav" aria-label="Main navigation"></nav>
 <div id="navMenu" class="nav-menu" hidden></div>
 <div id="account" class="account"></div>
 <button type="button" id="ht-motion" data-no-translate aria-label="Pause gradient"></button>
 </div></header>
-<div class="wrap"><div id="hp-work-nav" data-no-translate hidden></div><main id="app"></main><nav id="hp-bottom" data-no-translate aria-label="HerTech"></nav><footer>HerTech · A UK community for women in tech · Be kind, share generously, and keep personal details private.<div class="foot-links"><a href="#account">My account</a><a href="#delete-account">Delete account</a><a href="#guidelines">Community guidelines</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="mailto:hello@hertech.uk">Contact us</a><button type="button" class="link-btn" id="foot-install" data-action="install">Install the app</button></div></footer></div>
+<div class="wrap"><nav id="hp-work-nav" hidden></nav><main id="app"></main><nav id="hp-bottom" data-no-translate aria-label="HerTech"></nav><footer>HerTech · A UK community for women in tech · Be kind, share generously, and keep personal details private.<div class="foot-links"><a href="#account">My account</a><a href="#delete-account">Delete account</a><a href="#guidelines">Community guidelines</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="mailto:hello@hertech.uk">Contact us</a><button type="button" class="link-btn" id="foot-install" data-action="install">Install the app</button></div></footer></div>
 <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
 <script src="./career-engine.js"></script>
@@ -951,42 +951,67 @@ async function markRead(otherId) {
 }
 
 // ───────────────────────── Layout ─────────────────────────
-// Items with a 4th element get a small dropdown of sub-pages under them.
+// One hierarchy for the desktop header, compact directory and phone tabs.
+// #home is the personal return route. #community is the original public landing
+// page. The Community tab always opens conversations, regardless of sign-in.
 const NAV = [
-  ['qa','feed','Community',[['today','today','My plan'],['account','account','My account'],['questions','questions','Community Q&A'],['about','who-are-we','Who are we']]],
-  ['swaps','exchange','Swaps'], ['resources','resources','Resources'], ['events','uk-events','Event map'], ['members','members','People'], ['beans','points','Coffee Beans'],
-  ['agent','agent','Careers',[['studio','studio','Application workspace'],['proof','proof','Match my experience'],['journal','journal','Project journal'],['career','jobs','My applications'],['cv','cv','CV check'],['visa','visa-sponsors','Visa-sponsor checker'],['membership','membership','Plans']]],
-  ['founder','founder','Start a venture']
+  ['home','community','Home'],
+  ['qa','feed','Community',[
+    ['questions','questions','Community Q&A'], ['swaps','exchange','Swaps'],
+    ['events','uk-events','Event map'], ['resources','resources','Resources']
+  ]],
+  ['agent','agent','Careers',[
+    ['studio','studio','Application workspace'], ['career','jobs','My applications'],
+    ['proof','proof','Match my experience'], ['cv','cv','CV check'],
+    ['journal','journal','Project journal'], ['visa','visa-sponsors','Visa-sponsor checker']
+  ]],
+  ['founder','founder','Startups'],
+  ['account','account','My space',[
+    ['today','today','My plan'], ['messages','messages','Messages'],
+    ['beans','points','Coffee Beans'], ['membership','membership','Plans']
+  ]]
 ];
+const NAV_PAGES=new Map(NAV.flatMap(row=>[row,...(row[3]||[])]).map(([id,hash])=>[hash,id]));
 function htNav(text) {
-  if(lang!=='zh')return ({'Start a venture':'Startups'})[text]||text;
-  if(text==='Resources')return '资源库';
-  if(text==='My plan')return '我的计划';
-  if(text==='My account')return '我的空间';
-  if(text==='Application workspace')return '求职工作台';
-  if(text==='Match my experience')return '匹配项目经历';
-  if(text==='Project journal')return '项目记录';
-  if(text==='Event map')return '活动地图';
-  return ({'Careers':'求职','My applications':'我的投递','Community':'社区','People':'找伙伴','Swaps':'互换','Events':'活动','Coffee Beans':'咖啡豆','Start a venture':'创业孵化','Plans':'方案与价格'})[text] || text;
+  if(lang!=='zh')return text;
+  return ({'Home':'首页','Community':'社区','Careers':'求职','Startups':'创业','My space':'我的',
+    'Community Q&A':'社区问答','Swaps':'互换','Event map':'活动地图','Resources':'资源库',
+    'My plan':'我的计划','My account':'我的空间','Messages':'私信','Coffee Beans':'咖啡豆',
+    'Application workspace':'求职工作台','Match my experience':'匹配项目经历','Project journal':'项目记录',
+    'My applications':'我的投递','CV check':'简历诊断','Visa-sponsor checker':'担保雇主查询',
+    'Plans':'方案与用量','Search':'站内搜索','About HerTech':'关于 HerTech',
+    'Discussions':'讨论区','Career home':'求职首页','My profile':'个人主页','Explore':'探索','Account settings':'账号设置'})[text]||text;
 }
 function navKey(path) {
-  if(['today','account','journal'].includes(path))return path;
-  if(path==='agent'||path==='agent-profile'||(path==='home' && window.HTAgent?.home()))return 'agent';
-  if(path==='home'&&me)return 'today';
-  if(['proof','proof-result'].includes(path))return 'proof';
-  if (path === 'who-are-we') return 'about';
-  if (['home','community','feed'].includes(path)) return 'qa';
-  if (['members','matches'].includes(path)) return 'members';
-  if (['studio','founder','questions'].includes(path)) return path;
-  if (path.startsWith('resources') || path.startsWith('r-')) return 'resources';
-  if (path === 'exchange' || path === 'stay-dates' || path.startsWith('swap-')) return 'swaps';
-  if (path === 'uk-events') return 'events';
-  if (path === 'points') return 'beans';
-  if (path.startsWith('messages') || path.startsWith('member-')) return '';
-  if (path === 'visa-sponsors') return 'visa';
-  if (path === 'jobs') return 'career';
-  if (path === 'cv' || path === 'membership') return path;
-  return 'qa';
+  if(path==='home')return window.HTAgent?.home()?'agent':me?'today':'home';
+  if(NAV_PAGES.has(path))return NAV_PAGES.get(path);
+  if(path==='agent-profile')return 'agent';
+  if(path==='proof-result')return 'proof';
+  if(path==='start')return 'today';
+  if(path==='who-are-we')return 'about';
+  if(path.startsWith('messages-'))return 'messages';
+  if(path.startsWith('q-')){
+    const q=db.questions.find(q=>String(q.id)===path.slice(2));
+    return q&&!isStory(q)?'questions':'qa';
+  }
+  if(path.startsWith('member-')&&me&&path.slice(7)===me.id)return 'profile';
+  if(path==='members'||path==='matches'||path.startsWith('member-')||path==='explore')return 'qa';
+  if(path==='resources-review'||path.startsWith('r-'))return 'resources';
+  if(path==='stay-dates'||path.startsWith('swap-'))return 'swaps';
+  if(['delete-account','admin','guidelines','privacy','terms','pilot'].includes(path))return 'account';
+  return '';
+}
+function navSection(key){
+  if(key==='about')return 'home';
+  if(key==='profile')return 'account';
+  return NAV.find(([id,,,links])=>id===key||links?.some(([k])=>k===key))?.[0]||'';
+}
+function navChildren(row){
+  const [id,hash,,items=[]]=row;
+  if(id==='qa')return [[id,hash,'Discussions'],...items];
+  if(id==='agent')return [[id,hash,'Career home'],...items];
+  if(id==='account'&&me)return [['profile','member-'+me.id,'My profile'],...items];
+  return items;
 }
 // The sub-menu lives outside #nav, because #nav scrolls sideways on small screens and would clip it.
 function closeNavMenu() {
@@ -996,24 +1021,42 @@ function closeNavMenu() {
 }
 function openNavMenu(caret) {
   const all=caret.dataset.navMenu==='all';
-  const item = all ? ['all','','', [['search','search','Search'], ...NAV.flatMap(row=>[row.slice(0,3),...(row[3] || [])]).filter((row,i,all)=>all.findIndex(x=>x[0]===row[0])===i)]] : NAV.find(n => n[0] === caret.dataset.navMenu);
-  const menu = document.querySelector('#navMenu'), bar = caret.closest('.bar');
-  if (!item?.[3] || !menu || !bar) return;
-  const key = navKey(route().path);
+  const item=NAV.find(n=>n[0]===caret.dataset.navMenu);
+  const menu=document.querySelector('#navMenu'),bar=caret.closest('.bar');
+  if((!all&&!item?.[3])||!menu||!bar)return;
+  const key=navKey(route().path);
+  const link=([id,hash,label])=>`<a href="#${esc(hash)}"${id===key?' aria-current="page"':''}>${esc(htNav(label))}</a>`;
+  menu.style.maxHeight='';
   menu.classList.toggle('hd-directory',all);
-  menu.innerHTML = item[3].map(([id, hash, label]) => `<a href="#${hash}" aria-current="${id === key ? 'page' : 'false'}">${htNav(label)}</a>`).join('');
+  if(all){
+    const group=(title,links)=>`<section class="hn-group"><h3>${htNav(title)}</h3>${links.map(link).join('')}</section>`;
+    const [home,community,jobs,founder,personal]=NAV;
+    menu.innerHTML=`<div class="hn-col">${group(community[2],navChildren(community))}
+      ${group(personal[2],[['account','account','Account settings'],...navChildren(personal)])}</div>
+      <div class="hn-col">${group(jobs[2],navChildren(jobs))}
+      ${group('Explore',[founder,['search','search','Search'],home,['about','who-are-we','About HerTech']])}</div>`;
+  }else menu.innerHTML=navChildren(item).map(link).join('');
   menu.hidden = false;
   const group = caret.closest('.nav-group').getBoundingClientRect(), box = bar.getBoundingClientRect();
   menu.style.top = (group.bottom - box.top + 6) + 'px';
   menu.style.left = (all ? 8 : Math.max(8, Math.min(group.left - box.left, box.width - menu.offsetWidth - 8))) + 'px';
   caret.setAttribute('aria-expanded', 'true');
   translateNode(menu);
+  menu.scrollTop=0;
+  menu.style.maxHeight=Math.max(90,window.innerHeight-menu.getBoundingClientRect().top-18)+'px';
+  menu.querySelector('a')?.focus({preventScroll:true});
 }
 document.addEventListener('click', event => {
   const caret = event.target.closest('.nav-caret');
   if (caret) { const open = caret.getAttribute('aria-expanded') === 'true'; closeNavMenu(); if (!open) openNavMenu(caret); return; }
   if (!event.target.closest('#navMenu')) closeNavMenu();
   else if (event.target.closest('a')) closeNavMenu();
+  if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&event.target.closest('a[href="#feed"]')&&location.hash==='#feed'){
+    ui.feedKind='talk';render();window.scrollTo(0,0);
+  }
+});
+document.addEventListener('focusin',event=>{
+  if(!event.target.closest('.nav-caret,#navMenu')&&!document.querySelector('#navMenu').hidden)closeNavMenu();
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || document.querySelector('#navMenu')?.hidden !== false) return;
@@ -1023,15 +1066,13 @@ document.addEventListener('keydown', event => {
 document.querySelector('#nav')?.addEventListener('scroll', closeNavMenu, {passive: true});
 addEventListener('resize', closeNavMenu);
 function renderHeader() {
-  const key = navKey(route().path);
+  const key = navKey(route().path), section=navSection(key);
   window.HTConnect?.syncMotion();
-  window.HTPath?.bar();
+  window.HTPath?.bar(key,section);
   document.querySelector('#nav').innerHTML = NAV.map(([id, hash, label, subs]) => {
-    const short = ({'qa':'Feed','resources':'Library','events':'Map','agent':'Careers'})[id];
-    const text = short && lang==='en' ? `<span class="hd-wide">${htNav(label)}</span><span class="hd-short">${short}</span>` : htNav(label);
-    const link = `<a href="#${hash}" aria-current="${id === key ? 'page' : 'false'}">${text}</a>`;
+    const inside=section===id;
+    const link=`<a href="#${hash}"${inside?' aria-current="page"':''}>${htNav(label)}</a>`;
     if (!subs) return link;
-    const inside = subs.some(([sid]) => sid === key);
     return `<span class="nav-group${inside ? ' has-current' : ''}">${link}<button type="button" class="nav-caret" data-nav-menu="${id}" aria-expanded="false" aria-controls="navMenu" aria-label="${lang==='zh'?'展开':'More in '}${htNav(label)}"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>`;
   }).join('') + '<span class="nav-group hd-more"><button class="nav-caret" type="button" data-nav-menu="all" aria-controls="navMenu" aria-expanded="false" aria-label="'+(lang==='zh'?'所有功能':'All pages')+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></span>';
   closeNavMenu();
@@ -1137,12 +1178,11 @@ const TESTIMONIALS = [];
 function homePage() {
   if(!window.HTConnect)return db.failed?offlinePage():swapsPage();
   const events = allEvents().filter(e => e.ends >= ukDate()).slice(0, 3);
-  const feed = feedItems().slice(0,8);
+  const feed = feedItems('talk').slice(0,6);
   return `<div class="home lp hc-main">
     ${window.HTPath?.hero()||HTConnect.hero()}
     ${window.HTDiscovery?.home(events)||''}
     ${feed.length ? `<section class="lp-section" aria-labelledby="feedTitle"><div class="topline"><h2 class="section-title" id="feedTitle">Latest from the community</h2><a class="btn" href="#feed">Open the Feed</a></div><div class="feed feed-preview">${feed.map(feedCard).join('')}</div></section>` : HTConnect.ideas()}
-    ${me && matchesFor(me.id).length ? `<section class="lp-section" aria-labelledby="forYouTitle"><div class="topline"><h2 class="section-title" id="forYouTitle">People for you</h2><a class="btn" href="#matches">See all</a></div><div class="match-strip">${matchesFor(me.id).map(m => `<a class="card match-mini" href="#member-${esc(m.p.id)}">${avatar(m.p.id)}<span><strong>${esc(m.p.name)}</strong><small>${esc((m.canHelpMe.length ? 'Can help with ' + m.canHelpMe.slice(0, 2).join(', ') : 'Looking for ' + m.iCanHelp.slice(0, 2).join(', ')))}</small></span></a>`).join('')}</div></section>` : ''}
     ${!window.HTDiscovery && events.length ? `<section class="lp-section" aria-labelledby="communityEvents"><div class="topline"><h2 class="section-title" id="communityEvents">Coming up</h2><a class="btn" href="#uk-events">UK Tech Events</a></div>
       <div class="event-cards">${events.map(e => `<article class="card"><span class="tag">${esc(e.date)} · ${esc(e.city)}</span><h3>${esc(e.name)}</h3><p class="summary">${esc(e.venue||'')}</p><a class="btn" href="#uk-events">See event</a></article>`).join('')}</div></section>` : ''}
     ${window.HTPath?.exchange()||''}
@@ -1156,7 +1196,7 @@ function homePage() {
 }
 // ───────────────────────── Community Feed ─────────────────────────
 // One scrollable mix of everything members share, laid out like a photo wall.
-const FEED_KINDS = [['all','All'], ['share','Stories'], ['question','Questions'], ['swap','Swaps'], ['resource','Resources'], ['event','Events']];
+const FEED_KINDS = [['talk','Latest discussions'], ['all','All'], ['share','Stories'], ['question','Questions'], ['swap','Swaps'], ['resource','Resources'], ['event','Events']];
 const TOPIC_HUE = {'UK Tech Jobs':228, 'CVs & Portfolios':262, 'Interviews':12, 'Moving into Tech':160, 'Networking':38, 'Learning & Skills':200};
 function feedItems(kind = 'all') {
   const posts = [
@@ -1165,6 +1205,7 @@ function feedItems(kind = 'all') {
     ...db.resources.filter(r => r.status === 'approved').map(r => ({kind:'resource', at:r.created_at, item:r}))
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const events = allEvents().filter(e => e.ends >= ukDate()).map(e => ({kind:'event', item:e}));
+  if (kind === 'talk') return posts.filter(p=>p.kind==='share'||p.kind==='question');
   if (kind !== 'all') return kind === 'event' ? events : posts.filter(p => p.kind === kind);
   // "All" mixes kinds in turn so member posts aren't buried under the team's resource picks.
   const queues = {share:posts.filter(p => p.kind === 'share'), question:posts.filter(p => p.kind === 'question'), swap:posts.filter(p => p.kind === 'swap'), resource:posts.filter(p => p.kind === 'resource').slice(0, 8), event:events};
@@ -1197,19 +1238,73 @@ function feedCard({kind, item}) {
   return `<a class="feed-card" href="#uk-events?event=${esc(encodeURIComponent(e.id))}"><div class="feed-cover"><div class="feed-date"><strong>${esc(e.date)}</strong><span>${esc(e.city)}</span></div><span class="feed-kind">Event</span></div>
     <div class="feed-cap"><h3>${esc(e.name)}</h3><div class="feed-meta"><span>${e.venue ? esc(e.venue) : 'Venue to be confirmed'}</span></div></div></a>`;
 }
-function feedPage() {
-  const kind = FEED_KINDS.some(([k]) => k === ui.feedKind) ? ui.feedKind : 'all';
-  const items = feedItems(kind);
-  return `<section class="feed-page"><div class="page-head"><h1>Community Feed</h1>
-    <p class="section-note">Share a first interview, a project lesson or the story of your first customer. Add a photo, ask for advice or offer a swap.</p>
-    <div class="actions">
-      <button class="primary" data-action="share-post">Share an experience</button>
-      <button data-action="ask">Ask a question</button>
-      <button data-action="new-swap" data-from-feed>Post a swap</button>
-    </div></div>
-    <div class="tabs" aria-label="Filter the feed">${FEED_KINDS.map(([k, label]) => `<button data-action="feed-kind" data-topic="${k}" aria-pressed="${k === kind}">${label}</button>`).join('')}</div>
-    ${items.length ? `<div class="feed">${items.map(feedCard).join('')}</div>` : '<p class="empty">Nothing here yet. Be the first to post!</p>'}</section>`;
+function discussionCard({item:q,kind}) {
+  const story=kind==='share', count=answersOf(q.id).length+commentsOn('question',q.id).length;
+  const title=postTitle(q);
+  return `<a class="feed-card hn-story" href="#q-${esc(q.id)}">
+    <span class="hn-by">${avatar(q.author_id,'sm')}<b data-no-translate>${esc(nameOf(q.author_id))}</b>
+      <span>${ago(q.created_at)}</span><span class="feed-kind${story?'':' hn-question'}">${story?'Member story':'Question'}</span></span>
+    <div class="hn-post-body">
+      <div data-no-translate dir="auto"><h2>${esc(title)}</h2><p>${esc(q.body)}</p></div>
+      ${postImageOk(q.image_url)?`<img src="${esc(q.image_url)}" alt="" loading="lazy">`:''}
+    </div>
+    <span class="hn-post-meta"><span>${esc(q.topic)}</span><b>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2z"/></svg>
+      ${count?postCount(count,story):story?'Share your take':'Write an answer'}</b></span>
+  </a>`;
 }
+function feedPage() {
+  const t=(en,zh)=>lang==='zh'?zh:en;
+  const kind=FEED_KINDS.some(([k])=>k===ui.feedKind)?ui.feedKind:'talk';
+  const mixed=['all','swap','resource','event'].includes(kind);
+  const items=feedItems(kind);
+  const filter=(id,label,selected=kind===id)=>`<button type="button" data-action="feed-kind" data-topic="${id}" aria-pressed="${selected}">${label}</button>`;
+  const events=allEvents().filter(e=>e.ends>=ukDate()).slice(0,3);
+  const eventLink=e=>{
+    const group=db.groups.some(g=>g.event_id===e.id);
+    return `<a class="hn-event" href="#uk-events?event=${esc(encodeURIComponent(e.id))}">
+      <small data-no-translate>${esc(e.city)} · ${esc(e.date)}</small>
+      <b data-no-translate>${esc(e.name)}</b>
+      <span>${group?t('See groups','查看组队'):t('Start a group','发起组队')} →</span></a>`;
+  };
+  const message=me?`<a href="#messages">${t('Messages','私信')}${unreadCount()?' · '+unreadCount():''}</a><i></i>`:'';
+  const pen=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4m-14 6L17 3a2.8 2.8 0 0 1 4 4L9 19l-6 2z"/></svg>`;
+  const empty=kind==='talk'?t('Start the first conversation','发起第一条讨论'):kind==='share'?t('Share the first story','分享第一段经历'):kind==='question'?t('Ask the first question','提出第一个问题'):t('Nothing to show here yet','这里暂时没有动态');
+  return `<section class="feed-page hn-feed">
+    <div class="hn-feed-head"><div><h1>${t('Community','社区交流')}</h1>
+      <p>${t('What are you working on? Share a project or ask for advice.','最近在做什么？分享项目进展，或问问大家的经验。')}</p></div>
+      <div class="hn-compose">
+        <button type="button" class="primary" data-action="share-post">${pen}${t('New post','发帖')}<span class="hn-reader">Share an experience</span></button>
+        <button type="button" data-action="ask">Ask a question</button>
+      </div>
+    </div>
+    <div class="hn-layout">
+      <div class="hn-stream">
+        <div class="hn-filters" role="group" aria-label="${t('Filter posts','筛选帖子')}">
+          ${filter('talk',t('Latest','最新讨论'))}${filter('share',t('Stories','经验分享'))}${filter('question',t('Questions','求助帖'))}${filter('all',t('All activity','全部动态'),mixed)}
+        </div>
+        ${mixed?`<div class="hn-extra" role="group" aria-label="${t('More filters','更多筛选')}">
+          ${filter('swap',t('Swaps','互换'))}${filter('resource',t('Resources','资源'))}${filter('event',t('Events','活动'))}
+        </div>`:''}
+        ${items.length?`<div class="${mixed?'feed':'hn-conversations'}">${items.map(mixed?feedCard:discussionCard).join('')}</div>`:
+         `<div class="hn-empty"><h2>${empty}</h2>
+         ${mixed?'':`<p>${t('You could introduce yourself, share an interview experience or ask for feedback on a project.','可以先介绍自己，聊聊一次面试经历，或邀请大家看看你的作品。')}</p>`}</div>`}
+      </div>
+      <aside class="hn-aside">
+        <section class="hn-panel hn-join">
+          <h2>${t('Community swaps','社区互助')}</h2>
+          <p>${t('Trade a portfolio review for interview practice, or offer a skill of your own.','帮她看作品集，换一次模拟面试。也可以交换时间、物品或住宿。')}</p>
+          <button type="button" data-action="new-swap" data-from-feed><span>Post a swap</span><span aria-hidden="true">→</span></button>
+          <div class="hn-connections">${message}<a href="#members">${t('Browse members','浏览成员')}</a>
+           ${me&&matchesFor(me.id).length?`<i></i><a href="#matches">${t('Suggested connections','推荐认识')}</a>`:''}</div>
+        </section>
+        ${events.length?`<section class="hn-panel"><div class="hn-panel-title"><h2>${t('Go together','相约参加活动')}</h2>
+          <a href="#uk-events">${t('Event map','活动地图')} →</a></div>${events.map(eventLink).join('')}</section>`:''}
+      </aside>
+    </div>
+  </section>`;
+}
+
 function questionsPage() {
   let list = db.questions.filter(q => !isStory(q) && (ui.qTopic === 'All' || q.topic === ui.qTopic));
   if (ui.qSort === 'unanswered') list = list.filter(q => !answersOf(q.id).length);
@@ -4230,7 +4325,7 @@ async function setLang(next) {
   lang = next;
   try { localStorage.setItem(LANG_KEY, next); } catch {}
   setDocLang();
-  if (['home','community','studio','founder','proof','proof-result','agent','agent-profile','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
+  if (['home','community','feed','studio','founder','proof','proof-result','agent','agent-profile','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
   else renderHeader();
   translateNode(document.body);
 }
@@ -4274,6 +4369,7 @@ document.querySelector('#foot-install')?.toggleAttribute('hidden', isStandalone(
 
 window.addEventListener('hashchange', () => {
   ui.answerSort = 'popular';
+  if(route().path==='feed')ui.feedKind='talk';
   render();
   const target = route().params.get('to') === 'comments' && document.querySelector('#comments');
   if (target) target.scrollIntoView(); else window.scrollTo(0, 0);

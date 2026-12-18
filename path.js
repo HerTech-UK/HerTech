@@ -21,7 +21,7 @@
  const goals=()=>[
   ['career','bag',t('Find a job','找工作')],
   ['founder','idea',t('Start a venture','去创业')],
-  ['connect','people',t('Meet people','找伙伴')]
+  ['connect','map',t('Join events','参加活动')]
  ];
  const keyFor=()=> 'ht-plan-1:'+ (me?.id||'guest');
  const roles=()=>[
@@ -88,8 +88,7 @@
     <h1 id="hc-title">${t('Your future in<br>tech <span>starts here.</span>','在科技的世界里，<br><span>找到你的下一步。</span>')}</h1>
     <p>${t('Meet women across the UK, swap skills and join events together. Prepare your next application or find your first product testers.','认识英国各地的科技女性，交换技能，相约参加活动。准备下一份申请，或在社区找到第一批产品体验者。')}</p>
     <div class="hc-actions"><a class="btn primary" data-hp-start href="${saved?'#today':'#start'}">${saved?t('Resume my plan','继续我的成长计划'):t('Start my plan for free','免费开始成长计划')}${ico('right',17)}</a>
-    <a class="btn hc-ai" href="#feed">${ico('people',18)}${t('Explore community','探索社区')}</a></div>
-    <div class="hc-shortcuts"><a href="#agent">${t('Careers','求职')}</a><i></i><a href="#founder">${t('Startup workshop','创业孵化')}</a><i></i><a href="#exchange">${t('Browse swaps','逛互换')}</a></div>
+    <a class="btn hc-ai" href="#feed">${ico('people',18)}${t('Join the conversation','进社区交流')}</a></div>
     </div>${goalPanel()}</section>`;
  }
  function exchange(){
@@ -116,7 +115,7 @@
     <label>${t('Area of interest','兴趣方向')}<select name="track">${roles().map(([v,l])=>option(v,edit.track,l)).join('')}</select></label>
     <label>${t('Preferred city','活动城市')}<select name="city">${option('',edit.city,t('Anywhere in the UK','英国各城市'))}${cities.map(c=>option(c,edit.city,c)).join('')}</select></label>
    </div>
-   <label>${t('What would you like to accomplish?','这段时间想达成什么？')}<input name="focus" autocomplete="off" placeholder="${t('e.g. Land a graduate analyst interview','例如，拿到第一场数据分析岗面试')}" maxlength="90" value="${esc(edit.focus)}"></label>
+   <label>${t('What would you like to accomplish?','这段时间想达成什么？')}<input name="focus" autocomplete="off" placeholder="${t('Describe one goal for this week','写下本周想完成的一件事')}" maxlength="90" value="${esc(edit.focus)}"></label>
    <label>${t('Skills you already have','你已经掌握的技能')}<input name="skills" autocomplete="off" maxlength="130" placeholder="${t('e.g. Python, Figma, user research','例如，Python、Figma、用户访谈')}" value="${esc(edit.skills)}"></label>
    <label class="hp-consent"><input type="checkbox" name="saved" ${edit.saved?'checked':''}><span>${t('Remember my plan, projects and saved links on this device.','在本机记住我的计划、项目记录和收藏。')}<small>${t('Unencrypted. Use a personal device. Turning this off removes the saved plan from this browser. Studio drafts have their own setting.','本机保存未加密，仅建议在私人设备上开启。取消并提交会清除本机保存的计划。求职草稿单独设置。')}</small></span></label>
    <div class="hp-ctas"><button class="primary" type="submit">${t('Open my plan','查看我的成长计划')} ${ico('right',18)}</button><a href="${s.ready?'#today':'#home'}">${t('Go back','返回')}</a></div>
@@ -144,7 +143,7 @@
    const cards=[
     resource?tile('#r-'+code(resource.id),'book',esc(resource.title),matchedResources.length?t('Related learning','相关学习资源'):t('From the library','来自资源库')):tile('#resources','book',t('Resource library','资源库'),t('Browse learning resources','查看学习资源')),
     ev?tile('#uk-events?event='+code(ev.id),'map',esc(ev.name),esc(ev.city+' · '+ev.date)):tile('#uk-events','map',t('Explore event groups','浏览活动小组'),t('See all UK events','查看英国各地的活动')),
-    sw?tile('#swap-'+code(sw.id),'swap',esc(sw.title),matchedSwaps.length?t('Related swap','相关互换'):t('Community swap','社区互换')):friend?tile('#member-'+code(friend.id),'person',esc(friend.name),t('Complementary skills','技能互补的伙伴')):tile('#members','people',t('Find a partner','寻找伙伴'),t('Practise together','一起练习'))
+    sw?tile('#swap-'+code(sw.id),'swap',esc(sw.title),matchedSwaps.length?t('Related swap','相关互换'):t('Community swap','社区互换')):friend?tile('#member-'+code(friend.id),'person',esc(friend.name),t('Complementary skills','技能互补的伙伴')):tile('#exchange','swap',t('Skill swaps','技能互换'),t('Offer time for practice or feedback','交换练习时间或作品反馈'))
    ];
    return `<section data-no-translate class="hp-related"><div class="hp-heading"><h2>${t('From your community','社区可以怎样帮你？')}</h2><a href="#explore">${t('Explore all','全部探索')} ${ico('right',15)}</a></div>
    <div class="hp-three">${cards.join('')}</div></section>`;
@@ -170,7 +169,7 @@
  function tasks(s,r){
    const matched=(r?.missing||[]).slice(0,2).join(' / ');
    const profileTask=[t('Add a project you worked on','记录一个亲自做过的项目'),t('Save what you did in your own words.','写下你做了哪一步，交付了什么。'),'#journal',s.projects.length>0];
-   const people=[t('Meet someone with a shared goal','认识一位志同道合的伙伴'),t('Read their profile and send a personal introduction.','先看看她的介绍，再发一条有针对性的私信。'),me?'#matches':'#members',false];
+   const people=[t('Introduce yourself in the community','在社区介绍自己'),t('Share which event you plan to attend and invite others to join you.','发帖说说你想去的活动，邀请大家一起参加。'),'#feed',false];
    if(s.goal==='founder')return [
     [t('Plan a customer interview','准备一次用户访谈'),t('Pick one specific difficulty to investigate.','选一个需要验证的具体困难，生成访谈提纲。'),'#founder',false],
     [t('Find a prototype tester','邀请一位伙伴互测原型'),t('Agree what feedback you will exchange.','约定各自需要什么反馈，以及互测的时间。'),'#exchange',false],
@@ -200,7 +199,7 @@
    return `<button type="button" data-no-translate class="hp-book" data-hp-book="${esc(v)}" aria-pressed="${marked}">${ico('star',15)}${marked?t('Saved','已收藏'):t('Save','收藏')}</button>`;
  }
  function today(){
-   const s=read(),r=summary(),name=me&&profile(me.id)?.name;
+   const s=read(),r=s.goal==='career'?summary():null,name=me&&profile(me.id)?.name;
    const steps=tasks(s,r);
    const status=steps.map((row,i)=>row[3]||s.done.includes(String(i)));
    const count=status.filter(Boolean).length;
@@ -226,15 +225,28 @@
       ${steps.map(([title,detail,dest,auto],i)=>`<div class="hp-task"><input type="checkbox" data-hp-task="${i}" aria-label="${title}" ${auto?'disabled':''} ${status[i]?'checked':''}><a href="${dest}"><span><b>${title}</b><small>${esc(detail)}</small></span>${ico('right',16)}</a></div>`).join('')}
       <div class="hp-footer-note">${s.saved?t('Checklist saved on this device.','清单保存在本机。'):`<a href="#start">${t('Keep my plan on this device','让本机记住计划')}</a>`} <button type="button" data-hp-round>${t('Reset ticks','重置手动勾选')}</button></div></section>
     </div>
-    <div class="hp-short">${tile('#journal','file',t('Project journal','我的项目记录'),t('Capture your contribution','整理可以复用的经历'))}
-      ${tile('#jobs','bag',t('Applications','我的投递'),t('Track saved roles','管理岗位和进度'))}
-      ${tile('#founder','idea',t('Startup workshop','创业孵化'),t('Plan a customer interview','访谈、互测与组队'))}
-      ${tile('#messages','people',t('Messages','我的私信'),unreadCount()?t('Unread · ','未读 · ')+unreadCount():t('Catch up with members','联系社区伙伴'))}</div>
+    <div class="hp-short">${planLinks(s.goal)}</div>
     ${r?.roles?.length>1?`<section class="hp-related"><div class="hp-heading"><h2>${t('Open applications','工作台里的岗位')}</h2></div><div class="hp-three">${r.roles.map(v=>tile('#studio','file',esc(v.role||v.company||t('Untitled','未命名岗位')),v.applied?t('Submitted','已投'):v.frozen?t('Practise','面试练习'):t('Preparing','准备中'),'data-hp-resume="'+Number(v.index)+'"')).join('')}</div></section>`:''}
     ${savedLinks(s)}${related(interests(s,r),r?.role)}
     <div class="hp-heading"><h2>${t('Community feed','社区动态')}</h2><a href="#feed">${t('See all','打开动态')} ${ico('right',16)}</a></div>
-    <div class="feed feed-preview">${feedItems().slice(0,4).map(feedCard).join('')}</div>
-    <div class="hp-return"><a href="#community">${t('Visit the community homepage','打开社区品牌首页')}</a> · <a href="#account">${t('Settings and privacy','设置与隐私')}</a></div>`);
+    <div class="feed feed-preview">${feedItems('talk').slice(0,4).map(feedCard).join('')}</div>
+    <div class="hp-return"><a href="#community">${t('HerTech home','HerTech 首页')}</a> · <a href="#account">${t('Settings and privacy','设置与隐私')}</a></div>`);
+ }
+ function planLinks(goal){
+   const journal=tile('#journal','file',t('Project journal','我的项目记录'),t('Capture your contribution','记录自己的工作与成果'));
+   const messages=tile('#messages','people',t('Messages','我的私信'),unreadCount()?t('Unread · ','未读 · ')+unreadCount():t('Catch up with members','联系社区伙伴'));
+   if(goal==='founder')return [
+     tile('#founder','idea',t('Customer interviews','用户访谈'),t('Prepare an interview guide','准备访谈提纲')),
+     tile('#exchange','swap',t('Prototype feedback','原型互测'),t('Exchange product feedback','邀请社区成员体验产品')),journal,messages
+   ].join('');
+   if(goal==='connect')return [
+     tile('#feed','people',t('Discussions','社区交流'),t('Introduce yourself','发帖介绍自己')),
+     tile('#uk-events','map',t('Event groups','活动组队'),t('Plan a visit together','找一场活动结伴参加')),
+     tile('#exchange','swap',t('Swaps','互换'),t('Swap skills and time','交换技能和时间')),messages
+   ].join('');
+   return [tile('#agent','compass',t('My opportunities','求职机会'),t('Find roles that fit','根据经历寻找岗位')),journal,
+     tile('#studio','file',t('Prepare','准备申请'),t('Review a role','核对岗位要求')),
+     tile('#jobs','bag',t('Applications','我的投递'),t('Track saved roles','管理岗位和进度'))].join('');
  }
  function journal(){
    const s=read();
@@ -253,11 +265,8 @@
     ${tile('#resources','book',t('Resource library','资源库'),t('Courses, tools and guides','课程、工具与指南'))}
     ${tile('#uk-events','map',t('Events and groups','活动地图与组队'),t('Make plans before you go','认识一起去活动的人'))}
     ${tile('#exchange','swap',t('Swaps','互换'),t('Skills, time, items and stays','技能、时间、物品与换宿'))}
-    ${tile('#members','people',t('Meet members','认识伙伴'),t('Explore member profiles','查看成员主页'))}
+    ${tile('#feed','people',t('Community discussions','社区交流'),t('Post, reply and share experiences','发帖、回帖、分享经验'))}
     ${tile('#questions','idea',t('Questions','社区问答'),t('Get advice and share yours','提问与分享经验'))}
-    ${tile('#points','coffee',t('Coffee Beans','咖啡豆'),t('Earn beans and find workshops','答疑、积攒与兑换'))}
-    ${tile('#visa-sponsors','bag',t('Sponsor checker','担保雇主查询'),t('Look up a UK employer','查看英国雇主名录'))}
-    ${tile('#founder','spark',t('Startup workshop','创业孵化'),t('Test your idea','验证想法，寻找伙伴'))}
     </div>${savedLinks(read())}${HTDiscovery.home(allEvents().filter(e=>e.ends>=ukDate()).slice(0,3))}${exchange()}${HTConnect.beanBar()}`);
  }
 
@@ -270,6 +279,7 @@
      ${tile('#start','edit',t('Goals and preferences','目标与偏好'),t('Interest, skills and city','方向、技能与活动城市'))}
      ${me?tile('#member-'+code(me.id),'person',t('Public profile','公开主页'),t('Profile, visibility and talent pool','个人资料与人才库设置')):''}
      ${tile('#messages','people',t('Messages','私信'),t('Chats with members','与伙伴的对话'))}
+     ${tile('#points','coffee',t('Coffee Beans','咖啡豆'),t('Balance, rewards and activity','查看余额、获得与兑换记录'))}
      ${tile('#membership','bag',t('Plans & usage','方案与用量'),t('Review your current allowances','查看现有额度和拟议方案'))}
      ${tile('#pilot','star',t('Pilot feedback','参与试点'),t('Voluntary statistics and controls','自愿选择统计范围与撤回'))}
      ${tile('#privacy','lock',t('Privacy','隐私政策'),t('Data, controls and support','数据使用与支持'))}
@@ -314,20 +324,36 @@
      if(output.isConnected)output.innerHTML=t('Could not confirm a saved request. Please contact ','尚未确认请求已记录，请联系 ')+contact();
    }finally{button.disabled=false;}
  }
- function bar(){
+ function bar(key,section){
    const el=document.getElementById('hp-bottom');if(!el)return;
-   const path=route().path,job=['studio','founder','cv','jobs'].includes(path);
-   const current=path==='agent'||path==='agent-profile'||(path==='home'&&window.HTAgent?.home())?2:['home','today','journal','start','community'].includes(path)?0:(/^(q-|feed|questions|messages|member-)/.test(path)?1:(job||path==='proof'||path==='proof-result')?2:['account','pilot','membership','admin','privacy','delete-account','terms','guidelines'].includes(path)?4:3);
-   const nav=[
-    [me||read().ready?'today':'home','home',t('Home','首页')],
-    ['feed','people',t('Community','社区')],['agent','bag',t('Careers','求职')],
-    ['explore','compass',t('Explore','探索')],['account','person',t('Me','我的')]
-   ];
-   el.innerHTML=nav.map(([hash,k,label],i)=>`<a href="#${hash}" ${current===i?'aria-current="page"':''}><i>${ico(k,i===2?23:21)}</i>${label}</a>`).join('');
+   const icons={home:'home',qa:'people',agent:'bag',founder:'idea',account:'person'};
+   el.innerHTML=NAV.map(([id,hash,label])=>`<a href="#${hash}"${section===id?' aria-current="page"':''}><i>${ico(icons[id],21)}</i>${id==='account'?t('Me','我的'):htNav(label)}</a>`).join('');
    const back=document.getElementById('hp-work-nav');
-   back.hidden=!job;
-   if(job)back.innerHTML=[['agent',t('Career home','求职首页')],['today',t('My plan','成长计划')],['proof',t('Match','匹配经历')],['studio',t('Career studio','求职工作台')],['founder',t('Startup workshop','创业孵化')],['jobs',t('Applications','我的投递')]].map(([id,l])=>`<a href="#${id}" ${path===id?'aria-current="page"':''}>${l}</a>`).join('');
+   const row=NAV.find(item=>item[0]===section);
+   back.hidden=!['qa','agent'].includes(section);
+   if(back.hidden){back.replaceChildren();return;}
+   const links=navChildren(row);
+   const compact={qa:t('Posts','动态'),questions:t('Q&A','问答'),events:t('Events','活动'),resources:t('Library','资源'),
+     agent:t('Overview','求职首页'),studio:t('Prepare','准备申请'),career:t('Applications','投递')};
+   const link=([id,hash,label],short=false)=>{
+     const full=htNav(label);
+     return `<a href="#${hash}"${key===id?' aria-current="page"':''}>${short&&compact[id]?`<span class="hn-full">${full}</span><span class="hn-mini">${compact[id]}</span>`:full}</a>`;
+   };
+   const career=section==='agent';
+   back.setAttribute('aria-label',htNav(row[2]));
+   back.innerHTML=links.slice(0,career?3:5).map(item=>link(item,true)).join('')+
+    (career?`<details class="hn-tools"${links.slice(3).some(([id])=>key===id)?' data-active':''}>
+     <summary>${t('Tools','工具')}<svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary>
+     <div>${links.slice(3).map(item=>link(item)).join('')}</div></details>`:'');
  }
+ document.addEventListener('click',event=>{
+   const tools=document.querySelector('.hn-tools[open]');
+   if(tools&&(!tools.contains(event.target)||event.target.closest('a')))tools.open=false;
+ });
+ document.addEventListener('keydown',event=>{
+   const tools=document.querySelector('.hn-tools[open]');
+   if(tools&&event.key==='Escape'){tools.open=false;tools.querySelector('summary').focus();}
+ });
  function pages(path){
    const rules={today,start,explore,journal,account:accountPage,'delete-account':deletion,pilot:()=>HTPilot.page()};
    return Object.hasOwn(rules,path)?rules[path]():null;
