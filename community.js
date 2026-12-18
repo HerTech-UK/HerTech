@@ -47,7 +47,7 @@
         <div class="hc-divider"></div>
         <label><span>${q?tr('A little context','补充背景'):tr('I’d love in return','我想获得')}</span>
           <input data-hc-field="1" maxlength="260" placeholder="${esc(ex[index][3])}" autocomplete="off" value="${esc(v[1])}"></label>
-        <div class="hc-form-cta"><button type="button" data-hc-fill="${index}">${icon('pencil',15)}${tr('Use example','填入示例')}</button>
+        <div class="hc-form-cta"><button type="button" data-hc-fill="${index}">${icon('pencil',15)}${tr('Use this idea','用这条起草')}</button>
         <button type="submit" class="primary">${q?tr('Preview question','预览问题'):tr('Preview swap','预览互换')}${icon('arrow',17)}</button></div>
       </form>
       <div class="hc-note">${index===2?tr('Share a city or area only. Keep exact addresses private.','只写城市或街区，切勿公开详细住址。'):tr('You decide what to share before posting.','下一步可以修改内容，确认后才会公开。')}</div>
@@ -94,9 +94,9 @@
     ]:examples().slice(0,3);
     return `<section class="hc-ideas" data-no-translate>
       <h2>${partners?tr('Ways to meet someone','可以这样认识伙伴'):tr('Swap ideas','互换灵感')}</h2>
-      <p>${tr('These are examples. Choose one to make it your own.','点选示例，改成你自己的互换需求。')}</p>
+      <p>${tr('Choose an idea and adapt it to your needs.','选一个想法，改成你自己的互换需求。')}</p>
       <div>${samples.map(([label,g,a,b],i)=>`<button type="button" data-hc-example="${partners?0:i}" data-offer="${esc(a)}" data-want="${esc(b)}">
-      <strong>${icon(g==='mic'?'ask':g,18)}${label}</strong><span>${esc(a)}</span>${icon('swap',20)}<span>${esc(b)}</span><small>${tr('Try this swap','使用这个示例')} ${icon('arrow',15)}</small></button>`).join('')}</div></section>`;
+      <strong>${icon(g==='mic'?'ask':g,18)}${label}</strong><span>${esc(a)}</span>${icon('swap',20)}<span>${esc(b)}</span><small>${tr('Try this swap','用这条起草')} ${icon('arrow',15)}</small></button>`).join('')}</div></section>`;
   }
   function contextLink(topic, title) {
     const venture = /初创|创业|合伙人|联合创始|用户调研|原型测试|\b(co[- ]?founders?|start[- ]?ups?|entrepreneur\w*|founders?|user testing|product validation)\b/i.test(title);

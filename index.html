@@ -630,17 +630,17 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 .job-queue h2{margin:4px 0 0;font-size:24px;overflow-wrap:anywhere}.job-queue .meta{margin:0}
 @media(max-width:640px){.job-url-row{flex-direction:column;align-items:stretch}.job-saved li{flex-direction:column;align-items:flex-start}}
 </style>
-<link rel="stylesheet" href="./studio.css">
-<link rel="stylesheet" href="./community.css">
-<link rel="stylesheet" href="./discover.css">
-<link rel="stylesheet" href="./resources.css">
-<link rel="stylesheet" href="./events.css">
-<link rel="stylesheet" href="./vault.css">
-<link rel="stylesheet" href="./coach.css">
-<link rel="stylesheet" href="./pilot.css">
-<link rel="stylesheet" href="./path.css">
-<link rel="stylesheet" href="./proof.css">
-<link rel="stylesheet" href="./agent.css">
+<link rel="stylesheet" href="./studio.css?v=community-11">
+<link rel="stylesheet" href="./community.css?v=community-11">
+<link rel="stylesheet" href="./discover.css?v=community-11">
+<link rel="stylesheet" href="./resources.css?v=community-11">
+<link rel="stylesheet" href="./events.css?v=community-11">
+<link rel="stylesheet" href="./vault.css?v=community-11">
+<link rel="stylesheet" href="./coach.css?v=community-11">
+<link rel="stylesheet" href="./pilot.css?v=community-11">
+<link rel="stylesheet" href="./path.css?v=community-11">
+<link rel="stylesheet" href="./proof.css?v=community-11">
+<link rel="stylesheet" href="./agent.css?v=community-11">
 </head>
 <body>
 <div class="bg-orb" aria-hidden="true"><div></div></div><div class="bg-orb two" aria-hidden="true"><div></div></div>
@@ -654,20 +654,20 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <div class="wrap"><nav id="hp-work-nav" hidden></nav><main id="app"></main><nav id="hp-bottom" data-no-translate aria-label="HerTech"></nav><footer>HerTech · A UK community for women in tech · Be kind, share generously, and keep personal details private.<div class="foot-links"><a href="#account">My account</a><a href="#delete-account">Delete account</a><a href="#guidelines">Community guidelines</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="mailto:hello@hertech.uk">Contact us</a><button type="button" class="link-btn" id="foot-install" data-action="install">Install the app</button></div></footer></div>
 <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
-<script src="./career-engine.js"></script>
-<script src="./vault.js"></script>
-<script src="./coach.js"></script>
-<script src="./pilot.js"></script>
-<script src="./studio.js"></script>
-<script src="./community.js"></script>
-<script src="./discover.js"></script>
-<script src="./founder.js"></script>
-<script src="./path.js"></script>
-<script src="./proof-engine.js"></script>
-<script src="./proof.js"></script>
-<script src="./agent-engine.js"></script>
-<script src="./agent-boards.js"></script>
-<script src="./agent.js"></script>
+<script src="./career-engine.js?v=community-11"></script>
+<script src="./vault.js?v=community-11"></script>
+<script src="./coach.js?v=community-11"></script>
+<script src="./pilot.js?v=community-11"></script>
+<script src="./studio.js?v=community-11"></script>
+<script src="./community.js?v=community-11"></script>
+<script src="./discover.js?v=community-11"></script>
+<script src="./founder.js?v=community-11"></script>
+<script src="./path.js?v=community-11"></script>
+<script src="./proof-engine.js?v=community-11"></script>
+<script src="./proof.js?v=community-11"></script>
+<script src="./agent-engine.js?v=community-11"></script>
+<script src="./agent-boards.js?v=community-11"></script>
+<script src="./agent.js?v=community-11"></script>
 <script>
 // ───────────────────────── Setup ─────────────────────────
 const TOPICS = ['UK Tech Jobs', 'CVs & Portfolios', 'Interviews', 'Moving into Tech', 'Networking', 'Learning & Skills'];
@@ -1238,6 +1238,53 @@ function feedCard({kind, item}) {
   return `<a class="feed-card" href="#uk-events?event=${esc(encodeURIComponent(e.id))}"><div class="feed-cover"><div class="feed-date"><strong>${esc(e.date)}</strong><span>${esc(e.city)}</span></div><span class="feed-kind">Event</span></div>
     <div class="feed-cap"><h3>${esc(e.name)}</h3><div class="feed-meta"><span>${e.venue ? esc(e.venue) : 'Venue to be confirmed'}</span></div></div></a>`;
 }
+// HerTech writing prompts are separate from member posts, replies and activity counts.
+function discussionPrompts() {
+  const t=(en,zh)=>lang==='zh'?zh:en;
+  return [
+    {id:'interview',kind:'share',topic:'Interviews',
+      title:t('The interview that changed how I talk about my work','一次面试让我重新学会介绍项目'),
+      text:t('“We built a prototype.” Then the interviewer asks, “Which part was yours?” Pick one decision you made. What did you try, and what changed as a result?','“我们一起做了个原型。”面试官接着问：“哪一步是你做的？”试着选一个自己做过的决定，讲讲当时为什么这么选，后来有什么变化。'),
+      hint:t('What did the interviewer ask? How would you answer today?','面试官当时怎么问？换作今天，你会怎么回答？')},
+    {id:'prototype',kind:'question',topic:'Networking',
+      title:t('How did you find a co-founder for your first prototype?','做第一个产品原型时，大家是怎么找到创业伙伴的？'),
+      text:t('Before committing to a partnership, try one small project together. What would you build in a weekend, and which skill would complement yours?','找长期搭档前，可以先一起做一件小事，比如用一个周末完成第一轮用户访谈。你正在做什么？希望对方擅长什么？'),
+      hint:t('Describe the prototype, what you can offer and what you’d like to try together.','介绍一下你的原型、你擅长的事和希望一起完成的第一步。')},
+    {id:'graduate',kind:'share',topic:'UK Tech Jobs',
+      title:t('Three things I check before applying for UK graduate roles','申请英国毕业生岗位前，我会先核对这三件事'),
+      text:t('Look up the location, closing date and sponsorship wording for that specific role. If the listing is unclear, ask the recruiter before tailoring your application.','先看工作地点和截止日期，再看这个岗位对签证担保的具体说明。招聘页没写清楚时，可以先问招聘方，再花时间准备申请。'),
+      hint:t('What do you look for in a job description? What saved you time?','你读招聘信息时会先看什么？哪一步最节省时间？')},
+    {id:'python',kind:'question',topic:'Learning & Skills',
+      title:t('Anyone up for learning Python together from scratch?','想和零基础的朋友一起学 Python'),
+      text:t('Try a small shared goal, like turning a list of tech events into a calendar. How often could you meet to compare notes and work through bugs?','从一个小项目开始，比如把科技活动清单整理成一份日历。你每周什么时候有空？想一起写代码，还是定期交流遇到的问题？'),
+      hint:t('Where are you starting from? Suggest a project and a time to meet.','说说你的学习进度、想做的小项目和方便的时间。')}
+  ];
+}
+const discussionIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2z"/></svg>';
+function promptCard(prompt) {
+  const t=(en,zh)=>lang==='zh'?zh:en;
+  const story=prompt.kind==='share';
+  return `<article class="hn-story hn-prompt">
+    <div class="hn-by"><span class="avatar sm" aria-hidden="true">✦</span><b data-no-translate>HerTech</b>
+      <span>${t('Discussion topic','社区话题')}</span>
+      <span class="hn-badge${story?'':' hn-question'}">${story?t('Story','经验分享'):t('Question','问题')}</span></div>
+    <div class="hn-post-body"><div><h2 id="hn-title-${prompt.id}">${esc(prompt.title)}</h2><p>${esc(prompt.text)}</p></div></div>
+    <div class="hn-post-meta"><span>${esc(prompt.topic)}</span>
+      <button type="button" data-action="discussion-prompt" data-id="${prompt.id}" aria-describedby="hn-title-${prompt.id}">
+        ${discussionIcon}${story?t('Share your experience','分享你的经历'):t('Ask the community','向社区提问')}
+      </button></div>
+  </article>`;
+}
+function discussionCards(items,kind) {
+  const prompts=discussionPrompts().filter(p=>kind==='talk'||p.kind===kind);
+  // Keep recent posts first. On quieter days lead into older discussions with two topics.
+  const cutoff=Date.now()-14*DAY;
+  const recent=items.filter(p=>Date.parse(p.at)>=cutoff).length;
+  const show=prompts.slice(0,Math.max(0,prompts.length-recent));
+  const cards=items.map(discussionCard);
+  cards.splice(recent,0,...show.slice(0,2).map(promptCard));
+  return cards.concat(show.slice(2).map(promptCard)).join('');
+}
 function discussionCard({item:q,kind}) {
   const story=kind==='share', count=answersOf(q.id).length+commentsOn('question',q.id).length;
   const title=postTitle(q);
@@ -1249,7 +1296,7 @@ function discussionCard({item:q,kind}) {
       ${postImageOk(q.image_url)?`<img src="${esc(q.image_url)}" alt="" loading="lazy">`:''}
     </div>
     <span class="hn-post-meta"><span>${esc(q.topic)}</span><b>
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2z"/></svg>
+      ${discussionIcon}
       ${count?postCount(count,story):story?'Share your take':'Write an answer'}</b></span>
   </a>`;
 }
@@ -1269,7 +1316,7 @@ function feedPage() {
   };
   const message=me?`<a href="#messages">${t('Messages','私信')}${unreadCount()?' · '+unreadCount():''}</a><i></i>`:'';
   const pen=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4m-14 6L17 3a2.8 2.8 0 0 1 4 4L9 19l-6 2z"/></svg>`;
-  const empty=kind==='talk'?t('Start the first conversation','发起第一条讨论'):kind==='share'?t('Share the first story','分享第一段经历'):kind==='question'?t('Ask the first question','提出第一个问题'):t('Nothing to show here yet','这里暂时没有动态');
+  const cards=mixed?items.map(feedCard).join(''):discussionCards(items,kind);
   return `<section class="feed-page hn-feed">
     <div class="hn-feed-head"><div><h1>${t('Community','社区交流')}</h1>
       <p>${t('What are you working on? Share a project or ask for advice.','最近在做什么？分享项目进展，或问问大家的经验。')}</p></div>
@@ -1286,9 +1333,8 @@ function feedPage() {
         ${mixed?`<div class="hn-extra" role="group" aria-label="${t('More filters','更多筛选')}">
           ${filter('swap',t('Swaps','互换'))}${filter('resource',t('Resources','资源'))}${filter('event',t('Events','活动'))}
         </div>`:''}
-        ${items.length?`<div class="${mixed?'feed':'hn-conversations'}">${items.map(mixed?feedCard:discussionCard).join('')}</div>`:
-         `<div class="hn-empty"><h2>${empty}</h2>
-         ${mixed?'':`<p>${t('You could introduce yourself, share an interview experience or ask for feedback on a project.','可以先介绍自己，聊聊一次面试经历，或邀请大家看看你的作品。')}</p>`}</div>`}
+        ${cards?`<div class="${mixed?'feed':'hn-conversations'}">${cards}</div>`:
+         `<div class="hn-empty"><h2>${t('Nothing to show here yet','这里暂时没有动态')}</h2></div>`}
       </div>
       <aside class="hn-aside">
         <section class="hn-panel hn-join">
@@ -3495,6 +3541,11 @@ function showForm(kind, extra = {}) {
   const [title, fields, submit] = forms[kind];
   dialog.innerHTML = `<form><h2 id="dialogTitle">${title}</h2>${fields}<p class="form-note" aria-live="polite" data-form-message hidden></p><div class="actions"><button type="button" data-action="cancel">${kind === 'welcome' ? 'Skip for now' : 'Cancel'}</button><button class="primary" type="submit">${submit}</button></div></form>`;
   ui.avatarFile = null;
+  if ((kind==='ask'||kind==='share-post') && extra.prompt) {
+    dialog.querySelector('#ask-title').value=extra.prompt.title;
+    dialog.querySelector('#ask-topic').value=extra.prompt.topic;
+    dialog.querySelector('#ask-body').placeholder=extra.prompt.hint;
+  }
   if (kind === 'swap-post') syncSwapDates();
   if (kind === 'ask') updateSimilar();
   if (!dialog.open) dialog.showModal();
@@ -3770,6 +3821,14 @@ document.addEventListener('click', async event => {
     case 'topic': ui.qTopic = topic; go('#questions'); return;
     case 'q-topic': ui.qTopic = topic; render(); return;
     case 'feed-kind': ui.feedKind = topic; render(); return;
+    case 'discussion-prompt': {
+      const prompt=discussionPrompts().find(p=>p.id===id);
+      if(!prompt)return;
+      const kind=prompt.kind==='share'?'share-post':'ask';
+      if(needLogin())resumeAsk={kind,extra:{prompt}};
+      else showForm(kind,{prompt});
+      return;
+    }
     case 'admin-csv': adminCsv(); return;
     case 'install': installApp(); return;
     case 'cv-open': { const h = (cv.history || []).find(x => x.id === id); if (h) { cv.result = h; render(); document.querySelector('#cvResult')?.scrollIntoView({behavior:'smooth', block:'start'}); } return; }
@@ -4123,9 +4182,9 @@ async function submitAuth(kind, form, data) {
       tell('You’re logged in to HerTech.');
       if (window.HTConnect?.resume()) resumeAsk=false;
       else if (resumeAsk) {
-        const composer = resumeAsk === true ? 'ask' : resumeAsk;
+        const composer = typeof resumeAsk==='object'?resumeAsk:{kind:resumeAsk===true?'ask':resumeAsk};
         resumeAsk = false;
-        showForm(composer);
+        showForm(composer.kind,composer.extra);
       }
     } else if (kind === 'forgot') {
       const {error} = await auth.resetPasswordForEmail(email, {redirectTo:authRedirect});

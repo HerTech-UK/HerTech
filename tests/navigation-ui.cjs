@@ -123,25 +123,43 @@ async function exercise(browser, width, language) {
     await navigate(bar,'#feed','#app [data-action=share-post]');
     await active('#feed','#feed');
     for(const hash of discussions)assert(await href('#hp-work-nav',hash).isVisible(),hash);
+    if(language==='zh') assert.deepEqual(await p.locator('#hp-work-nav a:visible').allInnerTexts(),
+      ['讨论区','社区问答','互换','活动地图','资源库']);
+    const layout=await p.evaluate(()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect();
+      const line=getComputedStyle(document.querySelector('#hp-work-nav a[aria-current]'),'::after');
+      return {line:line.height,display:getComputedStyle(document.querySelector('.hn-layout')).display,
+        side:rect('.hn-aside').left>=rect('.hn-stream').right};
+    });
+    assert.deepEqual(layout,{line:'3px',display:'grid',side:!mobile});
+    assert.equal(await p.locator('.hn-prompt').count(),4);
+    assert.doesNotMatch(await p.locator('.hn-feed').innerText(),/示例|\bDemo\b/);
     assert.deepEqual((await links('#app .feed-card')).sort(),['#q-ask','#q-story']);
     assert(await href('#app','#members').first().isVisible());
     assert(await p.locator('#app [data-action=ask]').first().isVisible());
-    for(const kind of ['share','question'])
+    for(const kind of ['share','question']){
       assert.equal(await filter(kind),1,kind);
+      assert.equal(await p.locator('.hn-prompt').count(),2);
+    }
     for(const kind of ['swap','resource','event'])
       assert.equal(await p.locator('#app [data-action=feed-kind][data-topic="'+kind+'"]:visible').count(),0,kind);
     assert.equal(await filter('all'),5);
+    assert.equal(await p.locator('.hn-prompt').count(),0);
     for(const kind of ['swap','resource','event']) {
       assert.equal(await filter(kind),1,kind);
       assert.equal(await filter('all'),5);
     }
     await href(bar,'#feed').click();
     assert.deepEqual((await links('#app .feed-card')).sort(),['#q-ask','#q-story']);
-    // Start a post before login. The same form should resume after signing in.
-    await p.locator('#app [data-action=share-post]').first().click();
+    // Test both blank and topic-based drafts through sign-in.
+    const promptTitle=await p.locator('#hn-title-interview').innerText();
+    await p.locator(mobile?'[data-action=discussion-prompt][data-id=interview]':'#app [data-action=share-post]').first().click();
     await p.fill('#dialog #email','user@example.test');
     await p.fill('#dialog #password','mock-login');
     await p.click('#dialog [type=submit]');
+    assert.equal(await p.inputValue('#ask-title'),mobile?promptTitle:'');
+    assert.equal(await p.inputValue('#ask-body'),'');
+    if(mobile)assert.equal(await p.inputValue('#ask-topic'),'Interviews');
     await p.fill('#dialog #ask-title','My first post');
     await p.fill('#dialog #ask-body','I shared a project with my team.');
     await p.click('#dialog [type=submit]');
@@ -149,6 +167,15 @@ async function exercise(browser, width, language) {
     await p.locator('#app .detail h1').waitFor();
     await active('#feed');
     await navigate(bar,'#feed','#app .feed-card[href="#q-published"]');
+    assert.equal(await p.locator('.hn-conversations > :first-child').getAttribute('href'),'#q-published');
+    await p.click('[data-action=discussion-prompt][data-id=prototype]');
+    assert.equal(await p.inputValue('#ask-title'),await p.locator('#hn-title-prototype').innerText());
+    assert.equal(await p.inputValue('#ask-topic'),'Networking');
+    assert.equal(await p.inputValue('#ask-body'),'');
+    await p.click('#dialog [data-action=cancel]');
+    await p.click('#app [data-action=ask]');
+    assert.equal(await p.inputValue('#ask-title'),'');
+    await p.click('#dialog [data-action=cancel]');
     await navigate('#hp-work-nav','#questions','#pageSearch');
     await active('#feed','#questions');
     await navigate(bar,'#agent','#ha-setup');

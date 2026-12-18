@@ -336,7 +336,7 @@
      agent:t('Overview','求职首页'),studio:t('Prepare','准备申请'),career:t('Applications','投递')};
    const link=([id,hash,label],short=false)=>{
      const full=htNav(label);
-     return `<a href="#${hash}"${key===id?' aria-current="page"':''}>${short&&compact[id]?`<span class="hn-full">${full}</span><span class="hn-mini">${compact[id]}</span>`:full}</a>`;
+     return `<a href="#${hash}"${key===id?' aria-current="page"':''}>${short&&compact[id]&&(section!=='qa'||lang!=='zh')?`<span class="hn-full">${full}</span><span class="hn-mini">${compact[id]}</span>`:full}</a>`;
    };
    const career=section==='agent';
    back.setAttribute('aria-label',htNav(row[2]));

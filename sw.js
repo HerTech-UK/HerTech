@@ -1,11 +1,16 @@
 // HerTech service worker: lets the site be installed as an app and open without a connection.
 // Pages always come from the network first, so a new version of the site shows up straight away.
-// Bump CACHE when the cached files below change.
-const CACHE = 'hertech-navigation-v10';
+// Bump RELEASE in this file and the HTML when the cached files below change.
+// Keep the URLs in index.html versioned too. A returning visitor can still be
+// controlled by a previous cache-first worker on their first visit after release.
+const RELEASE = 'community-11';
+const CACHE = 'hertech-' + RELEASE;
 const SHELL = ['/', '/career-engine.js', '/studio.js', '/studio.css', '/community.js', '/community.css', '/discover.js', '/discover.css', '/resources.css', '/events.css', '/founder.js', '/vault.js', '/vault.css', '/coach.js', '/coach.css', '/pilot.js', '/pilot.css', '/path.js', '/path.css', '/proof-engine.js', '/proof.js', '/proof.css', '/agent-engine.js', '/agent-boards.js', '/agent.js', '/agent.css',  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/coffee-bean.png'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url => new Request(
+    /\.(css|js)$/.test(url) ? url + '?v=' + RELEASE : url, {cache:'reload'}
+  )))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -28,12 +33,12 @@ self.addEventListener('fetch', event => {
           if (response.ok && url.pathname === '/') { const copy = response.clone(); caches.open(CACHE).then(cache => cache.put('/', copy)); }
           return response;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match('/', {cacheName:CACHE}))
     );
     return;
   }
   event.respondWith(
-    caches.match(request).then(hit => hit || fetch(request).then(response => {
+    caches.match(request, {cacheName:CACHE}).then(hit => hit || fetch(request).then(response => {
       if (response.ok && /\.(png|jpe?g|webp|svg|webmanifest)$/.test(url.pathname)) {
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put(request, copy));
