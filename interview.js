@@ -8,9 +8,114 @@
   const cap=(text,n)=>typeof text==='string'?text.slice(0,n):'';
   const contact=/@|(?:\+?\d[\s().-]*){10,}|https?:\/\/|www\./i;
   const room=window.HTRoom;
-  const blank=()=>({owner:null,video:!!room,role:'',advert:'',consent:false,language:'',question:'',answer:'',history:[],report:null,error:'',busy:false});
+  const blank=()=>({owner:null,video:!!room,role:'',advert:'',consent:false,language:'',question:'',answer:'',history:[],report:null,error:'',busy:false,seconds:120,left:0,stage:'',spoke:0});
   const language=()=>session.language||(lang==='zh'?'zh':'en');
   let session=blank(),request=null,utterance=null;
+  const clock=seconds=>[Math.floor(seconds/60),seconds%60].map(i=>String(i).padStart(2,'0')).join(':');
+  const ACKS=['Thank you.','Okay, thank you.','Great, thanks for that.','Thanks, that’s helpful.'];
+  const FILLERS=/\b(um+|uh+|erm+|er|like|you know|basically|actually|sort of|kind of)\b/gi;
+  // The most natural English voice this browser offers (neural or premium voices first).
+  function pickVoice(){
+    const synth=window.speechSynthesis;
+    if(!synth)return null;
+    const all=synth.getVoices().filter(v=>/^en/i.test(v.lang));
+    const score=v=>(/natural|neural/i.test(v.name)?60:0)+(/premium|enhanced/i.test(v.name)?40:0)+(/online/i.test(v.name)?20:0)+
+      (/google/i.test(v.name)?15:0)+(/^en[-_]GB/i.test(v.lang)?12:0)+(/sonia|libby|maisie|serena|kate|martha|stephanie|female/i.test(v.name)?4:0);
+    return all.sort((a,b)=>score(b)-score(a))[0]||null;
+  }
+  // Speaks as the interviewer. onend also runs if speech is unavailable, so the interview carries on.
+  function say(text,onend){
+    const synth=window.speechSynthesis,voice=pickVoice();
+    if(!synth||!window.SpeechSynthesisUtterance||!voice||!text){onend?.();return;}
+    try{
+      synth.cancel();
+      const current=new SpeechSynthesisUtterance(text);
+      current.voice=voice;current.lang=voice.lang;current.rate=0.97;current.pitch=1;
+      let finished=false;
+      const guard=setTimeout(()=>finish(),Math.min(90000,5000+text.length*95));
+      function finish(){if(finished)return;finished=true;clearTimeout(guard);if(utterance===current)utterance=null;onend?.();}
+      current.onend=current.onerror=finish;
+      utterance=current;synth.speak(current);
+    }catch{onend?.();}
+  }
+  function delivered(text,seconds){
+    const words=(text.match(/[A-Za-z0-9’']+/g)||[]).length;
+    if(!words)return t('No spoken answer was heard','没有听到回答');
+    const pace=seconds>=10?Math.round(words*60/seconds):0;
+    const fillers=(text.match(FILLERS)||[]).length;
+    return t('Spoke for ','作答 ')+clock(seconds)+(pace?' · '+t('about ','约 ')+pace+t(' words/min',' 词/分钟'):'')+' · '+t('filler words: ','口头禅：')+fillers;
+  }
+  const scrub=text=>text.replace(/\S+@\S+|https?:\/\/\S+|www\.\S+/gi,'[removed]').replace(/(?:\+?\d[\s().-]*){10,}/g,'[number] ');
+  function liveStatus(){
+    return ({asking:t('Sarah is asking a question…','Sarah 正在提问…'),answering:t('Your turn. Answer out loud.','轮到你了，请开口回答。'),
+      thinking:t('Sarah is noting your answer…','Sarah 正在记录你的回答…'),paused:t('Interview paused.','面试已暂停。'),
+      blocked:t('Allow microphone access in your browser, then resume.','请在浏览器中允许使用麦克风，然后继续。')})[session.stage]||t('Getting ready…','准备中…');
+  }
+  function paintClock(){
+    const c=$('countdown');if(!c)return;
+    const answering=session.stage==='answering',left=answering?session.left:session.seconds;
+    c.textContent=clock(left);c.classList.toggle('hi-low',answering&&left<=15);
+  }
+  function paintLevel(level){
+    document.querySelectorAll('#hi-page .hi-live-meter i').forEach((bar,i)=>bar.classList.toggle('on',i<Math.round(level*1.3)));
+  }
+  function paintLive(){
+    const s=session;if(!$('live-status'))return;
+    $('live-status').textContent=liveStatus();
+    $('avatar')?.classList.toggle('talking',s.stage==='asking');
+    const rec=$('rec');if(rec){rec.hidden=s.stage!=='answering';}
+    const finish=$('finish');if(finish)finish.hidden=s.stage!=='answering';
+    const resume=$('resume');if(resume)resume.hidden=!['paused','blocked'].includes(s.stage);
+    if(s.stage!=='answering')paintLevel(0);
+    paintClock();
+  }
+  // One turn of the spoken interview: Sarah asks, then the microphone opens with a countdown.
+  function liveTurn(){
+    const s=session;
+    if(!s.video||!s.question||s.report||s.busy||!here()||document.hidden)return;
+    const first=!s.history.length;
+    s.stage='asking';s.left=s.seconds;paintLive();
+    const intro=first?'Hi, I’m Sarah, and I’ll be interviewing you today for the '+s.role+' role. Let’s get started. ':'';
+    say(intro+s.question,()=>{
+      if(s!==session||!here()||document.hidden||s.stage!=='asking')return;
+      s.stage='answering';paintLive();
+      room.autoListen({
+        seconds:s.seconds,
+        onTick:left=>{if(s===session){s.left=left;paintClock();}},
+        onLevel:paintLevel,
+        onBlocked:()=>{if(s===session){s.stage='blocked';paintLive();}},
+        done:({text,seconds})=>{
+          if(s!==session||s.stage!=='answering')return;
+          s.answer=scrub(text).slice(0,2500)||'(No spoken answer was captured.)';
+          s.spoke=seconds;s.stage='thinking';
+          submit();
+          say(s.history.length>=2?'Thank you. That’s the end of the interview.':ACKS[Math.floor(Math.random()*ACKS.length)]);
+        }
+      });
+    });
+  }
+  function livePage(){
+    const s=session,n=s.history.length+1,talking=s.stage==='asking';
+    return `<div class="hi-grid hi-visual hi-in-call hi-live">
+      ${room.panel(true)}
+      <section class="hi-card hi-live-card" aria-busy="${s.busy}">
+        <div class="hi-row"><strong>${t(`Question ${n} of 3`,`第 ${n} 题，共 3 题`)}</strong><span id="hi-rec" class="hi-rec"${s.stage==='answering'?'':' hidden'}><i></i>REC</span></div>
+        ${progress(n)}
+        <div class="hi-interviewer"><div id="hi-avatar" class="hi-avatar${talking?' talking':''}" aria-hidden="true">S</div>
+          <div><strong>Sarah</strong><small>${t('Hiring manager · AI interviewer','招聘经理 · AI 面试官')}</small></div></div>
+        <p id="hi-live-status" class="hi-live-status" role="status">${liveStatus()}</p>
+        <div class="hi-clock-wrap"><span>${t('Time to answer','作答时间')}</span><b id="hi-countdown" class="hi-countdown">${clock(s.stage==='answering'?s.left:s.seconds)}</b></div>
+        <span class="hi-meter hi-live-meter" aria-hidden="true">${'<i></i>'.repeat(18)}</span>
+        <details class="hi-caption"${pickVoice()?'':' open'}><summary>${t('Show the question as text','显示题目文字')}</summary><p id="hi-question" tabindex="-1">${esc(s.question)}</p></details>
+        <button type="button" class="hi-link" id="hi-finish" data-hi="finish"${s.stage==='answering'?'':' hidden'}>${t('I’ve finished my answer','我答完了')}</button>
+        <button type="button" class="primary" id="hi-resume" data-hi="resume"${['paused','blocked'].includes(s.stage)?'':' hidden'}>${t('Resume the interview','继续面试')}</button>
+        ${alert()}
+        ${s.error?`<button type="button" class="primary" data-hi="retry">${t('Try again','重试')}</button>`:''}
+        <small class="hi-quota">${t('Speak naturally. When you pause for a few seconds or the time runs out, Sarah moves on. Feedback comes at the end, like a real interview.','自然地说就好。停顿几秒或时间到了，Sarah 会进入下一题。和真实面试一样，点评在结束后统一给出。')}</small>
+        ${clear()}
+      </section>
+    </div>`;
+  }
   const icons={
     next:'M4 12h16m-6-6 6 6-6 6',
     speaker:'M4 9h4l5-4v14l-5-4H4zM16 8q4 4 0 8M19 5q7 7 0 14',
@@ -61,8 +166,11 @@
     return `<div class="hi-grid${s.video?' hi-visual':''}">
       ${s.video?room.panel(false):''}
       <form id="hi-setup" class="hi-card" autocomplete="off" aria-busy="${s.busy}">
-        <div class="hi-setup-row"><label for="hi-locale">${t('Interview language','面试语言')}</label>
-        <select id="hi-locale" ${s.busy?'disabled':''}><option value="en" ${language()==='en'?'selected':''}>${t('English (UK)','英语（英国）')}</option><option value="zh" ${language()==='zh'?'selected':''}>${t('Mandarin','普通话')}</option></select></div>
+        ${s.video?`<div class="hi-setup-row"><label for="hi-seconds">${t('Time to answer each question','每题作答时间')}</label>
+        <select id="hi-seconds" ${s.busy?'disabled':''}>${[60,90,120,180].map(v=>`<option value="${v}" ${s.seconds===v?'selected':''}>${clock(v)}</option>`).join('')}</select></div>
+        <p class="hi-notice hi-live-how">${t('The interview is in English. After you press Start, just talk: Sarah asks each question out loud, a countdown shows your time, and she moves on when you pause or the time runs out. Your browser’s speech service turns your voice into text (Chrome uses Google); HerTech never records audio or video.','面试全程英文。点「开始面试」后直接开口：Sarah 会用语音提问，屏幕显示倒计时，你停顿几秒或时间到了，她会自动进入下一题。浏览器的语音服务会把你的声音转成文字（Chrome 使用 Google 的服务），HerTech 不录音、不录像。')}</p>
+        ${room.canListen()?'':`<p class="hi-notice">${t('This browser can’t listen to spoken answers. Open HerTech in Chrome, Edge or Safari, or use Text practice.','此浏览器无法识别语音。请用 Chrome、Edge 或 Safari 打开，或使用文字练习。')}</p>`}`:`<div class="hi-setup-row"><label for="hi-locale">${t('Interview language','面试语言')}</label>
+        <select id="hi-locale" ${s.busy?'disabled':''}><option value="en" ${language()==='en'?'selected':''}>${t('English (UK)','英语（英国）')}</option><option value="zh" ${language()==='zh'?'selected':''}>${t('Mandarin','普通话')}</option></select></div>`}
         <label for="hi-role">${t('Target role','目标岗位')}</label>
         <input id="hi-role" name="role" required maxlength="160" placeholder="${t('e.g. Robotics engineer or UX researcher','例如机器人工程师、用户研究员')}" value="${esc(s.role)}" ${s.busy?'readonly':''}>
         <label for="hi-advert" class="hi-row"><span>${t('Job description','岗位描述')} <small>${t('Optional','选填')}</small></span><small id="hi-count">${s.advert.length} / 3500</small></label>
@@ -94,6 +202,7 @@
     </details>`).join('')}</div>`;
   }
   function practice(){
+    if(session.video)return livePage();
     const s=session,n=s.history.length+1,last=s.history[n-2];
     return `<div class="hi-grid${s.video?' hi-visual hi-in-call':''}">
       ${s.video?room.panel(true):''}
@@ -151,7 +260,7 @@
     return `<section id="hi-page" data-no-translate>
       <div class="hi-heading"><div><h1>${title}</h1>
         ${session.question?'':`<p>${session.video?t('Hear the question, answer out loud and get feedback across three rounds.','听面试官提问，开口作答。三轮问答后，查看你的面试复盘。'):t('Practise for your next role with an AI interviewer. Get feedback after each answer.','和 AI 面试官练习目标岗位的面试，每次作答后获得具体反馈。')}</p>`}</div>
-        ${!session.report&&room?room.tabs(session.video):''}
+        ${!session.report&&!session.question&&!session.busy&&room?room.tabs(session.video):''}
       </div>
       ${session.report?report():session.question?practice():setup()}
       <div class="hi-links"><a href="#studio">${t('Application workspace','申请工作台')}</a><a href="#agent">${t('My career dashboard','我的求职首页')}</a></div>
@@ -218,10 +327,17 @@
     const s=session;
     if(s.busy||s.report||s.owner!==me?.id||!online()||!me||room?.isListening())return;
     const first=!s.question;
+    if(first&&s.video){
+      if(!room.canListen()){tell(t('Open HerTech in Chrome, Edge or Safari for a spoken interview.','请用 Chrome、Edge 或 Safari 打开以进行语音面试。'));return;}
+      if(!room.hasCamera())room.toggleCamera();
+      window.speechSynthesis?.getVoices?.();
+      room.prime();
+    }
     if(first){
       s.role=$('role').value.trim();s.advert=$('advert').value.trim();s.consent=$('consent').checked;
-      s.language=$('locale').value;
-    }else s.answer=$('answer').value;
+      s.language=s.video?'en':$('locale').value;
+      if(s.video)s.seconds=Number($('seconds')?.value)||120;
+    }else if(!s.video)s.answer=$('answer').value;
     if(!s.consent)return;
     if(!validText(s.role,160)||s.advert.length>3500||(!first&&!validText(s.answer,2500))){
       const field=first?$('role'):$('answer');
@@ -234,7 +350,8 @@
     const turns=s.history.map(({question,answer})=>({question,answer}));
     if(!first)turns.push({question:s.question,answer:s.answer.trim()});
     const body={task:'mock',lang:s.language,role:s.role,advert:s.advert,turns,consent:true};
-    stopVoice();room?.stopTest();
+    if(!s.video)stopVoice();room?.stopTest();
+    if(s.video&&!first)s.stage='thinking';
     const controller=new AbortController();
     request=controller;
     const current=()=>s===session&&s.owner===me?.id&&request===controller;
@@ -250,7 +367,7 @@
           :data.report!=null||!validText(data.question,500))){
         s.error='retry';return;
       }
-      if(!first)s.history.push({...turns[turns.length-1],feedback:data.feedback,delivery:room?.delivery(s.language)});
+      if(!first)s.history.push({...turns[turns.length-1],feedback:data.feedback,delivery:s.video?delivered(s.answer,s.spoke):room?.delivery(s.language)});
       room?.next();
       s.answer='';
       if(final){s.report=data.report;room?.release();}
@@ -261,9 +378,7 @@
       if(current()){
         request=null;s.busy=false;
         redraw(s.error?'':s.report?'report':'question');
-        if(!s.report&&!s.error&&s.video&&room.hasCamera()&&here()&&!document.hidden){
-          readAloud($('page')?.querySelector('[data-hi=speak]'));
-        }
+        if(!s.report&&!s.error&&s.video&&here()&&!document.hidden)liveTurn();
       }
     }
   }
@@ -315,9 +430,15 @@
         break;
       case 'speak':readAloud(button);break;
       case 'download':if(session.report)download();break;
+      case 'finish':room.stopLive('done');break;
+      case 'resume':if(!session.busy)liveTurn();break;
+      case 'retry':if(!session.busy)submit();break;
     }
   });
-  function leave(){stopVoice();room?.release();}
+  function leave(){
+    stopVoice();room?.release();
+    if(session.video&&session.question&&!session.report&&['asking','answering'].includes(session.stage)){session.stage='paused';paintLive();}
+  }
   window.addEventListener('hashchange',()=>{if(!here())leave();});
   window.addEventListener('pagehide',leave);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
