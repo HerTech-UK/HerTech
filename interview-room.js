@@ -18,6 +18,89 @@
   let dict=null,ticker=0,stopTimer=0,elapsed=0,spoken='',listeningSince=0;
   const active=()=>!!el('room')&&route().path==='interview'&&!document.hidden;
   const stopTracks=s=>s?.getTracks().forEach(track=>track.stop());
+  // Hands-free answers: the microphone stays open until time runs out or the candidate
+  // stops talking for a few seconds. Only the browser's speech service hears the audio;
+  // the level meter is measured on this device.
+  let live=null;
+  function stopLive(reason='done'){
+    if(!live)return;
+    const s=live;live=null;
+    clearInterval(s.timer);cancelAnimationFrame(s.frame);
+    if(s.rec){s.rec.onend=s.rec.onresult=s.rec.onerror=null;try{s.rec.stop();}catch{}}
+    stopTracks(s.stream);s.ctx?.close().catch(()=>{});
+    const text=[...s.finals,s.interim].join(' ').replace(/\s+/g,' ').trim();
+    const seconds=Math.max(0,Math.round((performance.now()-(s.firstWord||s.started))/1000));
+    if(reason!=='cancel')s.done?.({text,seconds,reason});
+  }
+  async function autoListen({seconds=120,silence=5,onTick,onLevel,onBlocked,done}={}){
+    stopLive('cancel');
+    const SR=recognition();
+    const s=live={finals:[],interim:'',started:performance.now(),firstWord:0,lastHeard:0,heard:false,done,timer:0,frame:0,rec:null,stream:null,ctx:null,blocked:false};
+    const begin=()=>{
+      if(live!==s||!SR)return;
+      try{
+        const r=s.rec=new SR();
+        r.lang='en-GB';r.interimResults=true;r.continuous=true;
+        r.onresult=e=>{
+          if(live!==s)return;
+          let interim='';
+          for(let i=e.resultIndex;i<e.results.length;i++){
+            const words=(e.results[i][0]?.transcript||'').trim();
+            if(!words)continue;
+            if(e.results[i].isFinal)s.finals.push(words);else interim+=(interim?' ':'')+words;
+          }
+          s.interim=interim;
+          if(!s.heard){s.heard=true;s.firstWord=performance.now();}
+          s.lastHeard=performance.now();
+        };
+        r.onerror=e=>{
+          if(live!==s)return;
+          if(e.error==='not-allowed'||e.error==='service-not-allowed'){s.blocked=true;onBlocked?.();stopLive('blocked');}
+        };
+        // Browsers end recognition after long pauses; keep it open until the answer is over.
+        r.onend=()=>{
+          if(live!==s)return;
+          if(s.interim){s.finals.push(s.interim);s.interim='';}
+          if(!s.blocked)setTimeout(begin,120);
+        };
+        r.start();
+      }catch{}
+    };
+    begin();
+    try{
+      const ctx=s.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+      if(live!==s){stopTracks(stream);ctx.close().catch(()=>{});return;}
+      s.stream=stream;await ctx.resume().catch(()=>{});
+      const analyser=ctx.createAnalyser();analyser.fftSize=512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const data=new Uint8Array(analyser.fftSize);
+      const loop=()=>{
+        if(live!==s)return;
+        analyser.getByteTimeDomainData(data);
+        const level=Math.sqrt(data.reduce((sum,v)=>sum+(v-128)**2,0)/data.length);
+        if(level>6&&s.heard)s.lastHeard=performance.now();
+        onLevel?.(level);
+        s.frame=requestAnimationFrame(loop);
+      };
+      loop();
+    }catch{}
+    const end=s.started+seconds*1000;
+    onTick?.(seconds);
+    s.timer=setInterval(()=>{
+      if(live!==s)return;
+      const now=performance.now(),left=Math.max(0,Math.ceil((end-now)/1000));
+      onTick?.(left);
+      if(left<=0)return stopLive('time');
+      if(s.heard&&now-s.lastHeard>silence*1000)stopLive('silence');
+    },250);
+  }
+  // Ask for the microphone once, on the click that starts the interview, so the
+  // permission prompt doesn't interrupt the first answer.
+  async function prime(){
+    try{const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});stopTracks(stream);return true;}
+    catch{return false;}
+  }
   const fmt=seconds=>[Math.floor(seconds/60),seconds%60].map(i=>String(i).padStart(2,'0')).join(':');
   function tabs(video){
     return `<div class="hi-tabs" role="group" aria-label="${t('Practice mode','练习方式')}">
@@ -235,8 +318,9 @@
     return t('Voice input ','口述用时 ')+fmt(Math.floor(elapsed/1000))+(pace?' · '+t('about ','约 ')+pace+(locale==='zh'?t(' characters/min',' 字/分钟'):t(' words/min',' 词/分钟')):'');
   }
   function next(){finishDict('',true);elapsed=0;spoken='';}
-  function release(){closeCamera();stopTest();finishDict('',true);}
+  function release(){closeCamera();stopTest();finishDict('',true);stopLive('cancel');}
   function reset(){release();next();}
   window.HTRoom=Object.freeze({tabs,panel,voiceControls,mount,toggleCamera,testMic,stopTest,listen,release,reset,next,delivery,
+    autoListen,stopLive,prime,isLive:()=>!!live,canListen:()=>!!recognition(),
     isListening:()=>!!dict,hasCamera:()=>!!camera});
 })();
