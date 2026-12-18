@@ -1,7 +1,7 @@
 // HerTech service worker: lets the site be installed as an app and open without a connection.
 // Pages always come from the network first, so a new version of the site shows up straight away.
 // Bump CACHE when the cached files below change.
-const CACHE = 'hertech-navigation-v9';
+const CACHE = 'hertech-navigation-v10';
 const SHELL = ['/', '/career-engine.js', '/studio.js', '/studio.css', '/community.js', '/community.css', '/discover.js', '/discover.css', '/resources.css', '/events.css', '/founder.js', '/vault.js', '/vault.css', '/coach.js', '/coach.css', '/pilot.js', '/pilot.css', '/path.js', '/path.css', '/proof-engine.js', '/proof.js', '/proof.css', '/agent-engine.js', '/agent-boards.js', '/agent.js', '/agent.css',  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/coffee-bean.png'];
 
 self.addEventListener('install', event => {

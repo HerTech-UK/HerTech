@@ -63,7 +63,6 @@
  }
  function reset(){owner='';edit=null;state=blank();demo=0;}
  function goalPanel(){
-   const label=t('See an example','体验示例');
    const [name,preview,rows,cta,to]=[
     [t('Your role in tech','你的科技求职方向'),t('From your first project to your next role','从做过的项目，找到下一份工作'),
      [['file',t('Explore','找方向'),t('See roles that fit your experience','看看你的经历适合哪些岗位')],['spark',t('Compare','看机会'),t('Check skills and sponsorship','核对招聘要求和签证担保原文')],['people',t('Practise','去互练'),t('Find a mock interview partner','邀请社区伙伴模拟面试')]],t('Open my career dashboard','进入我的求职首页'),'#agent'],
@@ -73,7 +72,7 @@
      [['map',t('Explore','找活动'),t('Choose a city and an upcoming event','选择一座城市，看看近期活动')],['people',t('Connect','找同行'),t('Meet the people in an event group','先在同行小组里聊一聊')],['swap',t('Share','换技能'),t('Offer your time or ask for help','用你擅长的技能换一次帮助')]],t('Find an event group','查看活动组队'),'#uk-events']
    ][demo];
    return `<div class="hp-demo" id="hp-demo">
-    <div class="hp-preview-label">${ico('spark',19)} HerTech Mentor <span>${label}</span></div>
+    <div class="hp-preview-label">${ico('spark',19)} HerTech Mentor</div>
     <div class="hp-tabs" role="group" aria-label="${t('Your goal','你的目标')}">${goals().map(([id,k,l],i)=>`<button type="button" data-hp-tab="${i}" aria-pressed="${demo===i}">${l}</button>`).join('')}</div>
     <div class="hp-sheet"><div class="hp-planet" aria-hidden="true"><i></i><i></i><i></i><b></b>${ico(goals()[demo][1],29)}</div>
       <div class="hp-showcase"><h2>${name}</h2><p>${preview}</p></div>

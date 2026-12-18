@@ -12,10 +12,9 @@ body{--hp-ink:#0d153c;--hp-grey:#485579;--hp-line:#1e37731b;--hp-blue:#324bdd}
 .hp-hero .hc-shortcuts{margin-left:3px}
 .hp-demo,.hp-feature{color:#fff;background:radial-gradient(ellipse at 107% 9%,#546aff 0,transparent 53%),radial-gradient(ellipse at 55% 125%,#474eac 1%,transparent 60%),linear-gradient(124deg,#111737 0%,#1c2866 87%);border-radius:31px;box-shadow:0 24px 60px -23px #19297266,inset 0 1px #ffffff3b}
 .hp-demo{padding:22px;position:relative;overflow:hidden;min-width:0}
-.hp-preview-label,.hp-preview-label>span,.hp-ctas,.hp-demo li,.hp-demo .hp-sheet>a,.hp-heading,.hp-head,.hp-link,.hp-heading>span,.hp-heading a,.hp-head .btn,.hp-ctas :is(.btn,button),.hp-task a,.hp-tile,.hp-last,.hp-book,.hp-fav,.hp-footer-note{display:flex;align-items:center;gap:10px}
+.hp-preview-label,.hp-ctas,.hp-demo li,.hp-demo .hp-sheet>a,.hp-heading,.hp-head,.hp-link,.hp-heading>span,.hp-heading a,.hp-head .btn,.hp-ctas :is(.btn,button),.hp-task a,.hp-tile,.hp-last,.hp-book,.hp-fav,.hp-footer-note{display:flex;align-items:center;gap:10px}
 .hp-preview-label{font-size:18px;line-height:1.3;font-weight:630;letter-spacing:-.02em;color:white;padding:0 3px;gap:9px}
 .hp-preview-label svg{color:#fcd47a;fill:#ffdb80}
-.hp-preview-label>span{border-radius:20px;padding:4px 10px;font-weight:520;letter-spacing:0;color:#fff;font-size:12px;margin-left:auto;background:#ffffff19;border:1px solid #ffffff4f}
 .hp-tabs{display:grid;grid-template-columns:1fr 1.15fr 1fr;margin:20px 0 12px;padding:4px;border-radius:14px;background:#080f3978;gap:3px}
 .hp-tabs button{border:0;background:none;color:#e6ebff;padding:9px 4px;font-weight:560;font-size:14px;line-height:1.4;border-radius:11px;box-shadow:none;white-space:nowrap}
 .hp-tabs button:hover{background:#ffffff14}
@@ -222,7 +221,6 @@ button.hp-book[aria-pressed=true] svg{fill:#ffc64b}
  .hp-showcase h2{font-size:20px}
  .hp-showcase p{font-size:12px}
  .hp-demo .hp-planet{right:1px;top:3px;transform:scale(.55)}
- .hp-preview-label>span{font-size:11px}
  .hp-hero .hc-shortcuts{gap:11px;font-size:13px}
  .hp-feature .hp-heading small{font-size:12px}
  .hp-three .hp-tile,.hp-two .hp-tile{padding:13px}

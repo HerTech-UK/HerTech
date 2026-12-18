@@ -97,6 +97,7 @@ async function exercise(browser, width, language) {
     };
     await p.goto(origin+'/#community');
     await p.waitForFunction(code=>db.loaded&&!db.failed&&lang===code,language);
+    assert.equal((await p.locator('.hp-preview-label').innerText()).trim(),'HerTech Mentor');
     assert.deepEqual(await links(bar+' a:visible'),primary);
     await active('#community');
     if(mobile) {
