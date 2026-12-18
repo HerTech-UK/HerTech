@@ -630,17 +630,19 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 .job-queue h2{margin:4px 0 0;font-size:24px;overflow-wrap:anywhere}.job-queue .meta{margin:0}
 @media(max-width:640px){.job-url-row{flex-direction:column;align-items:stretch}.job-saved li{flex-direction:column;align-items:flex-start}}
 </style>
-<link rel="stylesheet" href="./studio.css?v=community-11">
-<link rel="stylesheet" href="./community.css?v=community-11">
-<link rel="stylesheet" href="./discover.css?v=community-11">
-<link rel="stylesheet" href="./resources.css?v=community-11">
-<link rel="stylesheet" href="./events.css?v=community-11">
-<link rel="stylesheet" href="./vault.css?v=community-11">
-<link rel="stylesheet" href="./coach.css?v=community-11">
-<link rel="stylesheet" href="./pilot.css?v=community-11">
-<link rel="stylesheet" href="./path.css?v=community-11">
-<link rel="stylesheet" href="./proof.css?v=community-11">
-<link rel="stylesheet" href="./agent.css?v=community-11">
+<link rel="stylesheet" href="./studio.css?v=careers-12">
+<link rel="stylesheet" href="./community.css?v=careers-12">
+<link rel="stylesheet" href="./discover.css?v=careers-12">
+<link rel="stylesheet" href="./resources.css?v=careers-12">
+<link rel="stylesheet" href="./events.css?v=careers-12">
+<link rel="stylesheet" href="./vault.css?v=careers-12">
+<link rel="stylesheet" href="./coach.css?v=careers-12">
+<link rel="stylesheet" href="./pilot.css?v=careers-12">
+<link rel="stylesheet" href="./path.css?v=careers-12">
+<link rel="stylesheet" href="./proof.css?v=careers-12">
+<link rel="stylesheet" href="./agent.css?v=careers-12">
+<link rel="stylesheet" href="./writing.css?v=careers-12">
+<link rel="stylesheet" href="./interview.css?v=careers-12">
 </head>
 <body>
 <div class="bg-orb" aria-hidden="true"><div></div></div><div class="bg-orb two" aria-hidden="true"><div></div></div>
@@ -649,25 +651,26 @@ html[lang=ko] body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans 
 <nav id="nav" aria-label="Main navigation"></nav>
 <div id="navMenu" class="nav-menu" hidden></div>
 <div id="account" class="account"></div>
-<button type="button" id="ht-motion" data-no-translate aria-label="Pause gradient"></button>
 </div></header>
 <div class="wrap"><nav id="hp-work-nav" hidden></nav><main id="app"></main><nav id="hp-bottom" data-no-translate aria-label="HerTech"></nav><footer>HerTech · A UK community for women in tech · Be kind, share generously, and keep personal details private.<div class="foot-links"><a href="#account">My account</a><a href="#delete-account">Delete account</a><a href="#guidelines">Community guidelines</a><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="mailto:hello@hertech.uk">Contact us</a><button type="button" class="link-btn" id="foot-install" data-action="install">Install the app</button></div></footer></div>
 <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
-<script src="./career-engine.js?v=community-11"></script>
-<script src="./vault.js?v=community-11"></script>
-<script src="./coach.js?v=community-11"></script>
-<script src="./pilot.js?v=community-11"></script>
-<script src="./studio.js?v=community-11"></script>
-<script src="./community.js?v=community-11"></script>
-<script src="./discover.js?v=community-11"></script>
-<script src="./founder.js?v=community-11"></script>
-<script src="./path.js?v=community-11"></script>
-<script src="./proof-engine.js?v=community-11"></script>
-<script src="./proof.js?v=community-11"></script>
-<script src="./agent-engine.js?v=community-11"></script>
-<script src="./agent-boards.js?v=community-11"></script>
-<script src="./agent.js?v=community-11"></script>
+<script src="./career-engine.js?v=careers-12"></script>
+<script src="./vault.js?v=careers-12"></script>
+<script src="./coach.js?v=careers-12"></script>
+<script src="./pilot.js?v=careers-12"></script>
+<script src="./studio.js?v=careers-12"></script>
+<script src="./community.js?v=careers-12"></script>
+<script src="./discover.js?v=careers-12"></script>
+<script src="./founder.js?v=careers-12"></script>
+<script src="./path.js?v=careers-12"></script>
+<script src="./proof-engine.js?v=careers-12"></script>
+<script src="./proof.js?v=careers-12"></script>
+<script src="./agent-engine.js?v=careers-12"></script>
+<script src="./agent-boards.js?v=careers-12"></script>
+<script src="./agent.js?v=careers-12"></script>
+<script src="./writing.js?v=careers-12"></script>
+<script src="./interview.js?v=careers-12"></script>
 <script>
 // ───────────────────────── Setup ─────────────────────────
 const TOPICS = ['UK Tech Jobs', 'CVs & Portfolios', 'Interviews', 'Moving into Tech', 'Networking', 'Learning & Skills'];
@@ -963,7 +966,8 @@ const NAV = [
   ['agent','agent','Careers',[
     ['studio','studio','Application workspace'], ['career','jobs','My applications'],
     ['proof','proof','Match my experience'], ['cv','cv','CV check'],
-    ['journal','journal','Project journal'], ['visa','visa-sponsors','Visa-sponsor checker']
+    ['journal','journal','Project journal'], ['visa','visa-sponsors','Visa-sponsor checker'],
+    ['writing','writing','Application writing'], ['interview','interview','Mock interview']
   ]],
   ['founder','founder','Startups'],
   ['account','account','My space',[
@@ -979,6 +983,7 @@ function htNav(text) {
     'My plan':'我的计划','My account':'我的空间','Messages':'私信','Coffee Beans':'咖啡豆',
     'Application workspace':'求职工作台','Match my experience':'匹配项目经历','Project journal':'项目记录',
     'My applications':'我的投递','CV check':'简历诊断','Visa-sponsor checker':'担保雇主查询',
+    'Application writing':'申请写作','Mock interview':'模拟面试',
     'Plans':'方案与用量','Search':'站内搜索','About HerTech':'关于 HerTech',
     'Discussions':'讨论区','Career home':'求职首页','My profile':'个人主页','Explore':'探索','Account settings':'账号设置'})[text]||text;
 }
@@ -1052,7 +1057,7 @@ document.addEventListener('click', event => {
   if (!event.target.closest('#navMenu')) closeNavMenu();
   else if (event.target.closest('a')) closeNavMenu();
   if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&event.target.closest('a[href="#feed"]')&&location.hash==='#feed'){
-    ui.feedKind='talk';render();window.scrollTo(0,0);
+    ui.moreTopics=null;ui.feedKind='talk';render();window.scrollTo(0,0);
   }
 });
 document.addEventListener('focusin',event=>{
@@ -1067,7 +1072,6 @@ document.querySelector('#nav')?.addEventListener('scroll', closeNavMenu, {passiv
 addEventListener('resize', closeNavMenu);
 function renderHeader() {
   const key = navKey(route().path), section=navSection(key);
-  window.HTConnect?.syncMotion();
   window.HTPath?.bar(key,section);
   document.querySelector('#nav').innerHTML = NAV.map(([id, hash, label, subs]) => {
     const inside=section===id;
@@ -1102,6 +1106,8 @@ function render() {
   else if(path==='home' && me && db.loaded && window.HTPath) html=HTPath.today();
   else if (path === 'home' || path === 'community') html = homePage();
   else if (['proof','proof-result'].includes(path) && window.HTProofUI) html = HTProofUI.page(path);
+  else if (path === 'interview' && window.HTInterview) html = HTInterview.page();
+  else if (path === 'writing' && window.HTWriting) html = HTWriting.page();
   else if (path === 'founder' && window.HTFounder) html = HTFounder.page();
   else if (path === 'who-are-we') html = aboutPage();
   else if (['guidelines','terms','privacy'].includes(path) && db.failed) html = legalPage(path);
@@ -1257,7 +1263,39 @@ function discussionPrompts() {
     {id:'python',kind:'question',topic:'Learning & Skills',
       title:t('Anyone up for learning Python together from scratch?','想和零基础的朋友一起学 Python'),
       text:t('Try a small shared goal, like turning a list of tech events into a calendar. How often could you meet to compare notes and work through bugs?','从一个小项目开始，比如把科技活动清单整理成一份日历。你每周什么时候有空？想一起写代码，还是定期交流遇到的问题？'),
-      hint:t('Where are you starting from? Suggest a project and a time to meet.','说说你的学习进度、想做的小项目和方便的时间。')}
+      hint:t('Where are you starting from? Suggest a project and a time to meet.','说说你的学习进度、想做的小项目和方便的时间。')},
+    {id:'portfolio',kind:'share',topic:'CVs & Portfolios',
+      title:t('The screen I nearly left out of my portfolio','作品集里，我差点删掉的那张图'),
+      text:t('An early sketch can explain a design decision better than the final screen. Put the two side by side. Where did someone get stuck, and what did you change?','把初稿和成品放在一起，圈出一处用户曾经卡住的地方。那次观察让你改掉了什么？'),
+      hint:t('Describe the original design, what you observed and the change you made.','原来的设计是什么样？你观察到了什么？后来怎么改的？')},
+    {id:'meetup',kind:'question',topic:'Networking',
+      title:t('How do you follow up after a tech meetup?','科技活动散场后，怎么自然地继续聊下去？'),
+      text:t('You spoke to someone about a project and found an article they might like. What would you write in a short message the next day?','活动上聊到了一个项目，回家后正好读到一篇相关的文章。第二天想把文章发给对方，你会怎么开头？'),
+      hint:t('Share a draft without names or contact details. What would you like feedback on?','隐去姓名和联系方式，贴出你想发的几句话，说说哪里拿不准。')},
+    {id:'career-change',kind:'share',topic:'Moving into Tech',
+      title:t('A skill from my last job that I still use in tech','转行做科技后，我还在用的一个老本领'),
+      text:t('Planning shifts for a busy café involves constraints, trade-offs and exceptions. Which task from your previous field prepared you for a technical problem?','给咖啡店排班，要考虑高峰时段、人员限制和临时请假。以前工作里的哪件小事，帮你解决了后来的技术问题？'),
+      hint:t('Describe one task in each job and how you approached them.','各举一个转行前后的任务，聊聊你用了什么相似的方法。')},
+    {id:'robotics',kind:'question',topic:'Learning & Skills',
+      title:t('My robot works on the bench. Why does it drift on the floor?','小车在桌上测试正常，落地就跑偏，先查哪一步？'),
+      text:t('Try the same route twice and change just one thing, such as the floor surface. What did you observe, and which measurement would help narrow it down?','沿同一条路线跑两次，每次只改一个条件，比如地面材质。你观察到了什么变化？还可以记录哪些数据来排查原因？'),
+      hint:t('Describe your setup, expected behaviour, test results and what you have ruled out.','说说设备配置、预期表现、实测结果和已经排除的原因。')},
+    {id:'accessibility',kind:'share',topic:'Learning & Skills',
+      title:t('What I found when I put the mouse away','不用鼠标试了一次，我发现了页面里的盲点'),
+      text:t('Try signing up for your project using only the keyboard. Could you see which field had focus? Could you close a pop-up and pick up where you left off?','试着只用键盘走完自己项目的注册流程。能看清光标在哪一栏吗？关掉弹窗后，能接着刚才的步骤走吗？'),
+      hint:t('Which step caused trouble? Share a fix and how you tested it.','哪一步最难操作？分享一下你的改法和验证过程。')},
+    {id:'take-home',kind:'question',topic:'Interviews',
+      title:t('How would you spend two hours on a take-home task?','面试作业只有两小时，怎么分配时间？'),
+      text:t('You have a working solution and 30 minutes left. Would you add a test, explain the trade-offs or improve the interface? What would guide that choice?','核心功能已经跑通，还剩半小时。你会补测试、写设计取舍，还是改进界面？你会根据什么做选择？'),
+      hint:t('Describe the role and time limit without sharing confidential task details.','说说岗位和时间限制，请勿贴出保密题目。')},
+    {id:'metrics',kind:'share',topic:'Learning & Skills',
+      title:t('The extra question that changed how I read a chart','多问了一个问题，才看懂这张图'),
+      text:t('A chart shows fewer sign-ups this week. Did fewer people visit, or did a smaller share of visitors sign up? Which comparison helped you tell the difference?','图上显示本周注册人数减少了。是来访的人少了，还是访客中愿意注册的人变少了？你会补看哪组数据？'),
+      hint:t('What did the chart suggest at first? What changed after you checked the numbers?','你第一眼得出了什么结论？核对数据后，理解有了什么变化？')},
+    {id:'first-pr',kind:'question',topic:'Learning & Skills',
+      title:t('How do I choose my first open source contribution?','第一次参与开源项目，怎么选一个做得完的任务？'),
+      text:t('Try following the setup instructions from a clean start. If a step is missing, how would you check whether someone is already working on it?','从头照着安装文档走一遍。如果发现漏了一步，怎么确认有没有人在修？你会怎样向维护者说明这个问题？'),
+      hint:t('Link to a public project and explain what you tried and where you got stuck.','可以附上公开项目链接，说说试过哪些步骤，卡在了哪里。')}
   ];
 }
 const discussionIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2z"/></svg>';
@@ -1280,10 +1318,19 @@ function discussionCards(items,kind) {
   // Keep recent posts first. On quieter days lead into older discussions with two topics.
   const cutoff=Date.now()-14*DAY;
   const recent=items.filter(p=>Date.parse(p.at)>=cutoff).length;
-  const show=prompts.slice(0,Math.max(0,prompts.length-recent));
+  const limit=kind==='talk'?6:3;
+  const visible=Math.max(0,limit-recent);
+  const show=ui.moreTopics===kind?prompts:prompts.slice(0,visible);
+  const lead=Math.min(2,visible);
   const cards=items.map(discussionCard);
-  cards.splice(recent,0,...show.slice(0,2).map(promptCard));
-  return cards.concat(show.slice(2).map(promptCard)).join('');
+  cards.splice(recent,0,...show.slice(0,lead).map(promptCard));
+  cards.push(...show.slice(lead).map(promptCard));
+  const left=prompts.length-show.length;
+  if(left) cards.push(`<button type="button" class="hn-more-topics" data-action="more-topics" data-id="${prompts[show.length].id}">
+    ${lang==='zh'?`再看 ${left} 个社区话题`:`Show ${left} more topics`}
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+  </button>`);
+  return cards.join('');
 }
 function discussionCard({item:q,kind}) {
   const story=kind==='share', count=answersOf(q.id).length+commentsOn('question',q.id).length;
@@ -3820,7 +3867,15 @@ document.addEventListener('click', async event => {
     case 'reload': db.loaded = false; render(); loadAll(); return;
     case 'topic': ui.qTopic = topic; go('#questions'); return;
     case 'q-topic': ui.qTopic = topic; render(); return;
-    case 'feed-kind': ui.feedKind = topic; render(); return;
+    case 'feed-kind': ui.moreTopics = null; ui.feedKind = topic; render(); return;
+    case 'more-topics': {
+      ui.moreTopics=ui.feedKind||'talk';
+      render();
+      const first=app.querySelector(`[data-action="discussion-prompt"][data-id="${id}"]`);
+      first?.focus({preventScroll:true});
+      first?.closest('.hn-prompt')?.scrollIntoView({block:'nearest'});
+      return;
+    }
     case 'discussion-prompt': {
       const prompt=discussionPrompts().find(p=>p.id===id);
       if(!prompt)return;
@@ -4132,6 +4187,8 @@ async function setUser(user) {
     if (dialog.open) dialog.close();
     clearPrivateData();
     window.HTStudio?.reset();
+    window.HTInterview?.reset();
+    window.HTWriting?.reset();
     window.HTConnect?.reset();
     window.HTFounder?.reset();
     Object.assign(cv, {allow:null, allowFor:'', text:'', target:'', ad:'', fileNote:'', result:null, history:null, historyFor:'', team:null, teamNote:'', busy:false});
@@ -4384,7 +4441,7 @@ async function setLang(next) {
   lang = next;
   try { localStorage.setItem(LANG_KEY, next); } catch {}
   setDocLang();
-  if (['home','community','feed','studio','founder','proof','proof-result','agent','agent-profile','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
+  if (['home','community','feed','studio','founder','proof','proof-result','agent','agent-profile','interview','writing','membership','terms','privacy','resources','uk-events','start','today','account','pilot','explore','journal','delete-account'].includes(route().path)||db.failed) render();
   else renderHeader();
   translateNode(document.body);
 }
@@ -4428,7 +4485,7 @@ document.querySelector('#foot-install')?.toggleAttribute('hidden', isStandalone(
 
 window.addEventListener('hashchange', () => {
   ui.answerSort = 'popular';
-  if(route().path==='feed')ui.feedKind='talk';
+  if(route().path==='feed'){ui.moreTopics=null;ui.feedKind='talk';}
   render();
   const target = route().params.get('to') === 'comments' && document.querySelector('#comments');
   if (target) target.scrollIntoView(); else window.scrollTo(0, 0);

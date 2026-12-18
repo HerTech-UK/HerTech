@@ -1,0 +1,83 @@
+/* Use the ambient Careers background and keep the answer area in focus. */
+#hi-page{max-width:1020px;margin:0 auto 55px;color:#101738;overflow-wrap:anywhere;--hi-link:#283fc7;--hi-note:#4b5878;--hi-line:#dfe4f3}
+#hi-page :is(h1,h2,h3,p,label,ol){margin:0}
+#hi-page h1{font-size:clamp(32px,3.35vw,46px);line-height:1.18;letter-spacing:-.044em;font-weight:720;text-wrap:balance}
+#hi-page h2{font-size:21px;line-height:1.4;font-weight:650}
+#hi-page h3{font-size:16px;line-height:1.45;font-weight:650;letter-spacing:-.015em}
+#hi-page p{font-size:15px;line-height:1.65;color:#435174}
+#hi-page .hi-heading{margin:4px 0 24px}
+#hi-page .hi-heading p{margin-top:10px;font-size:16px}
+#hi-page small{font-size:13px;font-weight:450;line-height:1.6;color:var(--hi-note)}
+#hi-page :is(button,a){font-size:14px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.45}
+#hi-page :is(a,.hi-link){color:var(--hi-link)}
+#hi-page :is(a,.hi-link):hover{text-decoration:underline;text-underline-offset:3px}
+#hi-page .hi-link{border:0;background:none;padding:4px 0;min-height:32px;border-radius:5px}
+#hi-page .primary{padding:12px 22px;min-height:46px}
+#hi-page svg{flex:none;vertical-align:middle}
+.hi-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:21px;align-items:start;scroll-margin-top:112px}
+.hi-card{min-width:0;background:rgba(255,255,255,.95);border:1px solid #fff;border-radius:25px;box-shadow:0 9px 35px #1e32770d,0 0 0 1px #3b4a8310;padding:27px 29px}
+.hi-row,.hi-actions,.hi-links,.hi-private{display:flex;align-items:center;gap:10px}
+.hi-row{justify-content:space-between;flex-wrap:wrap}
+#hi-page .hi-row>strong{font-size:14px;color:var(--hi-link)}
+#hi-page label{display:block;font-size:14px;font-weight:600;line-height:1.6}
+#hi-page label.hi-row{display:flex;margin-top:18px}
+#hi-page .hi-row small{margin-left:4px}
+#hi-page :is(input[type=text],input:not([type]),textarea){font:inherit;font-size:15px;line-height:1.55;width:100%;min-width:0;display:block;background:white;padding:11px 14px;border:1px solid #d4daec;box-shadow:none;color:#121b3e;border-radius:12px;min-height:46px;margin-top:6px}
+#hi-page textarea{margin-bottom:17px;min-height:124px;resize:vertical}
+#hi-page :is(input,textarea):focus{outline:3px solid #4d62c51a;outline-offset:0;border-color:#677aed}
+#hi-page :is(input,textarea)::placeholder{color:#657395}
+#hi-page .hi-check{display:flex;align-items:flex-start;gap:10px;font-weight:450;color:#354462;font-size:13.5px;margin:0 0 18px;cursor:pointer}
+#hi-consent{width:17px;height:17px;min-height:0;margin:2px 0 0;padding:0;flex:none;accent-color:#344fdd}
+#hi-page .hi-quota{display:block;margin-top:14px;font-size:12.5px}
+#hi-page .hi-guide ol{list-style:none;padding:0;margin:20px 0 22px;display:grid;gap:19px}
+.hi-guide li{display:flex;align-items:flex-start;gap:13px}
+.hi-guide li>span{display:grid;place-items:center;height:30px;width:30px;flex:none;border-radius:50%;background:#e8edff;color:#3047c6;font-weight:650;font-size:14px}
+.hi-guide li:nth-child(2)>span{background:#f1ecff;color:#6745bb}
+.hi-guide li:nth-child(3)>span{background:#fff2d5;color:#81510d}
+#hi-page .hi-guide p{font-size:14px;margin-top:5px}
+.hi-private{align-items:flex-start;padding-top:17px;border-top:1px solid var(--hi-line)}
+.hi-private svg{margin-top:2px;color:var(--hi-link)}
+#hi-page .hi-notice,.hi-feedback,.hi-practice{padding:14px 17px;background:#f0f3ff;border-radius:15px}
+#hi-page .hi-guide .hi-notice{margin-top:19px}
+#hi-page #hi-error:not([hidden]){color:#853215;font-size:14px;line-height:1.6;background:#fff1e8;padding:12px 15px;border-radius:13px;margin-bottom:16px}
+.hi-progress{display:flex;gap:6px;margin:12px 0 22px}
+.hi-progress i{height:5px;border-radius:10px;background:#e6ebf6;flex:1}
+.hi-progress .hi-filled{background:#455de3}
+#hi-page .hi-feedback{margin:18px 0;font-size:14px;color:#263d99}
+#hi-page .hi-feedback p{font-size:14px;margin-top:5px}
+#hi-page #hi-question{font-size:clamp(19px,2vw,23px);line-height:1.45;letter-spacing:-.018em}
+#hi-page :is(#hi-question,#hi-report):focus{outline:none}
+#hi-page .hi-guide .hi-link{margin-top:16px}
+.hi-log{margin-top:18px;border-bottom:1px solid var(--hi-line)}
+.hi-log details{border-top:1px solid var(--hi-line);padding:12px 0}
+.hi-log summary{cursor:pointer;color:#2d43ae;font-weight:550;font-size:14px}
+.hi-log summary svg{margin:0 4px 2px 0}
+#hi-page .hi-log h3,#hi-page .hi-log strong{display:block;font-size:14px;margin-top:12px}
+.hi-log p,.hi-section p,.hi-feedback p{white-space:pre-line}
+.hi-section{margin-top:20px}
+#hi-page .hi-section p{margin-top:6px}
+.hi-actions{flex-wrap:wrap;margin-top:23px;gap:12px 19px}
+.hi-links{justify-content:center;margin-top:22px;flex-wrap:wrap;gap:8px 24px}
+#hi-page .hi-links a{color:#35476e}
+@media(max-width:940px){
+  .hi-grid{gap:15px}
+  .hi-card{padding:21px}
+}
+@media(max-width:815px){
+  .hi-grid{grid-template-columns:minmax(0,1fr);scroll-margin-top:92px}
+  #hi-page .hi-heading{margin:0 0 18px}
+  #hi-page .hi-heading p{font-size:15px}
+  #hi-page :is(input:not([type]),textarea){font-size:16px}
+}
+@media(max-width:520px){
+  .hi-card{padding:19px 17px;border-radius:21px}
+  #hi-page h1{font-size:30px}
+  #hi-page h2{font-size:19px}
+  #hi-page .primary{width:100%;padding:12px}
+  .hi-actions{justify-content:center}
+  .hi-row{gap:5px}
+  #hi-page .hi-row small{font-size:12px}
+  #hi-page .hi-guide ol{gap:14px;margin:14px 0}
+  #hi-page .hi-check{font-size:13px}
+  #hi-page .hi-links a{font-size:13px}
+}

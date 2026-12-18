@@ -335,6 +335,8 @@ BSc Computer Science`;
     return `<div class="ht-desk">
       <div class="ht-row ht-spread"><h1>${tr('Careers','求职')}</h1>
       <div class="ht-row">
+      ${window.HTWriting?button('writing',tr('Application writing','申请写作')):''}
+      ${window.HTInterview?button('interview',tr('Mock interview','模拟面试')):''}
       <a href="#jobs">${tr('My applications','我的投递')} ${icon('diagonal',15)}</a>
       ${savedDrafts.length?`<select id="ht-roles" aria-label="${tr('Previous roles','之前的岗位')}"><option value="">${tr('Other roles','其他岗位')} (${savedDrafts.length})</option>${savedDrafts.map((old,i)=>`<option value="${i}">${esc([old.role||old.ad.slice(0,32)||tr('Untitled','未命名'),old.company,old.appliedAt?tr('Submitted','已投原稿'):titles[stageOf(old)]].filter(Boolean).join(' · '))}</option>`).join('')}</select>`:''}
       ${step||d.ad?button('new',icon('plus',16)+tr('New role','新岗位')):''}</div></div>
@@ -561,6 +563,13 @@ BSc Computer Science`;
   function run(action,btn){
     if(busy)return;
     switch(action) {
+      case 'writing':
+      case 'interview': {
+        if(analyse().policy.restricted)return tell(tr('This employer restricts AI use. Continue with the local exercises here.','这个岗位限制使用 AI，可继续在工作台进行本地练习。'));
+        const context={role:d.role,advert:d.ad};
+        if(action==='interview')return HTInterview.start(context);
+        return HTWriting.start({...context,company:d.company});
+      }
       case 'device-on':
         syncOwner();
         if(!vault||storage.uid===null)return tell(tr('Please wait for your account to load.','请等待账号信息加载完成。'));

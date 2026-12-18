@@ -132,14 +132,27 @@ async function exercise(browser, width, language) {
         side:rect('.hn-aside').left>=rect('.hn-stream').right};
     });
     assert.deepEqual(layout,{line:'3px',display:'grid',side:!mobile});
-    assert.equal(await p.locator('.hn-prompt').count(),4);
+    const expand=async initial=>{
+      assert.equal(await p.locator('.hn-prompt').count(),initial);
+      const more=p.locator('[data-action=more-topics]');
+      const next=await more.getAttribute('data-id');
+      await more.click();
+      assert.equal(await more.count(),0);
+      assert.equal(await p.locator('.hn-prompt').count(),initial*2);
+      assert.equal(await p.evaluate(()=>document.activeElement.dataset.id),next);
+    };
+    await expand(6);
+    const titles=await p.locator('.hn-prompt h2').allInnerTexts();
+    assert.equal(new Set(titles).size,12);
+    assert(titles.every(title=>title.length<=112&&(/[一-鿿]/.test(title)===(language==='zh'))));
     assert.doesNotMatch(await p.locator('.hn-feed').innerText(),/示例|\bDemo\b/);
     assert.deepEqual((await links('#app .feed-card')).sort(),['#q-ask','#q-story']);
     assert(await href('#app','#members').first().isVisible());
     assert(await p.locator('#app [data-action=ask]').first().isVisible());
     for(const kind of ['share','question']){
       assert.equal(await filter(kind),1,kind);
-      assert.equal(await p.locator('.hn-prompt').count(),2);
+      await expand(3);
+      assert.equal(await p.locator('.hn-prompt .hn-question').count(),kind==='question'?6:0);
     }
     for(const kind of ['swap','resource','event'])
       assert.equal(await p.locator('#app [data-action=feed-kind][data-topic="'+kind+'"]:visible').count(),0,kind);
@@ -150,6 +163,7 @@ async function exercise(browser, width, language) {
       assert.equal(await filter('all'),5);
     }
     await href(bar,'#feed').click();
+    assert.equal(await p.locator('.hn-prompt').count(),6);
     assert.deepEqual((await links('#app .feed-card')).sort(),['#q-ask','#q-story']);
     // Test both blank and topic-based drafts through sign-in.
     const promptTitle=await p.locator('#hn-title-interview').innerText();
@@ -168,6 +182,14 @@ async function exercise(browser, width, language) {
     await active('#feed');
     await navigate(bar,'#feed','#app .feed-card[href="#q-published"]');
     assert.equal(await p.locator('.hn-conversations > :first-child').getAttribute('href'),'#q-published');
+    assert.equal(await p.locator('.hn-prompt').count(),5);
+    await p.click('[data-action=more-topics]');
+    assert.equal(await p.locator('.hn-prompt').count(),12);
+    assert.equal(await p.locator('.hn-conversations > :first-child').getAttribute('href'),'#q-published');
+    await p.click('[data-action=discussion-prompt][data-id=robotics]');
+    assert.equal(await p.inputValue('#ask-title'),await p.locator('#hn-title-robotics').innerText());
+    assert.equal(await p.inputValue('#ask-topic'),'Learning & Skills');
+    await p.click('#dialog [data-action=cancel]');
     await p.click('[data-action=discussion-prompt][data-id=prototype]');
     assert.equal(await p.inputValue('#ask-title'),await p.locator('#hn-title-prototype').innerText());
     assert.equal(await p.inputValue('#ask-topic'),'Networking');

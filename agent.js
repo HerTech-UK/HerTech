@@ -112,17 +112,23 @@
   function actions(){
     return `<nav class="ha-tools"><a href="#feed">${t('Ask the community','去社区交流')}</a><a href="#resources">${t('Resource library','资源库')}</a></nav>`;
   }
+  function directTools(){
+    return `<nav class="ha-direct" aria-label="${t('Prepare for a role','准备目标岗位')}">
+      <a href="#writing">${ico('file')}${t('Application writing','申请写作')}</a>
+      <a href="#interview"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-4 0h8"/></svg>${t('Mock interview','模拟面试')}</a>
+    </nav>`;
+  }
   function setup(){
     if(!pending)pending={...(state.profile||fresh())};
     const p=pending;
     const later=!!state.profile;
-    return `<section class="ha-intro"><div class="hc-kicker"><i></i>HerTech Career Agent</div>
+    return `<section class="ha-intro"><div class="ha-heading"><div class="hc-kicker"><i></i>HerTech Career Agent</div>${later?'':directTools()}</div>
       <h1>${later?t('Your career profile','你的求职档案'):t('Find your next role in tech','找到适合你的<wbr><span>科技岗位</span>')}</h1>
       <p>${t('Tell us about your work or a project. Explore roles that fit your experience, check UK openings and plan your next application.','上传简历或写几句项目经历，探索适合你的方向，查看英国在招岗位，安排今天的求职计划。')}</p></section>
       <form id="ha-setup" class="ha-form" autocomplete="off">
         <section class="ha-box">
           <div class="ha-heading"><h2>${ico('file',21)}${t('Your experience','你的经历')}</h2>
-          ${!later?button('example',t('Try a sample CV','选择示例简历'),'ha-plain','aria-controls="ha-examples" aria-expanded="false"'):''}</div>
+          ${!later?button('example',t('Try a practice CV','体验不同岗位'),'ha-plain','aria-controls="ha-examples" aria-expanded="false"'):''}</div>
           ${!later?`<div id="ha-examples" hidden>
            <small>${t('Pick a fictional background to try. You can search any role with your own CV.','选一份虚构的经历试试。使用自己的简历时，可以搜索任意岗位。')}</small>
            <div class="ha-pills">${samples.map(([id,en,zh])=>button('sample',t(en,zh),'ha-pill',`data-sample="${id}"`)).join('')}</div></div>`:''}
@@ -304,7 +310,7 @@
     return `<div class="ha-title"><div>
       <div class="hc-kicker"><i></i>HerTech Career Agent</div><h1>${esc(label)}</h1>
       <p>${esc(p.city||t('Across the UK','全英'))} · ${levels().find(x=>x[0]===p.level)[1]} · ${esc(date)}</p>
-    </div></div>
+    </div>${directTools()}</div>
     <div class="ha-board">${plan(result,rows)}${direction(result,rows)}</div>${listings(rows)}${actions()}`;
   }
   function page(path){

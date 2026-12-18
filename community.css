@@ -12,13 +12,10 @@ body .bg-orb.two>div{animation-delay:-7s;background:radial-gradient(ellipse at 5
 }
 @keyframes hc-ink{from{background-position:0 50%}to{background-position:100% 50%}}
 @keyframes hc-lift{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-3px) rotate(7deg)}}
-.ht-still :is(.bg-orb,.bg-orb div,.hc-copy h1 span,.hc-compose h2 span,.hc-coin img){animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){
   :root .bg-orb,:root .bg-orb div,:root .hc-copy h1 span,:root .hc-compose h2 span,:root .hc-coin img{animation:none!important}
-  #ht-motion{display:none!important}
 }
 header .bar{gap:14px;padding-right:14px}
-#ht-motion{display:inline-grid;place-items:center;flex:none;border-radius:50%;width:32px;height:32px;min-width:0;padding:0;background:rgba(255,255,255,.84);color:#4c5887;margin:0}
 .bar nav a,.bar .nav-group>a{font-size:14px;padding:8px 10px}
 .bar nav .nav-group>a{padding-right:4px}
 .bar .brand{flex:none}
@@ -122,7 +119,6 @@ header .bar{gap:14px;padding-right:14px}
   .bar .account{gap:5px;min-width:0;margin-left:auto}
   .bar .account button{font-size:13px;padding:6px 10px}
   .bar .account .lang-btn{min-width:32px;height:32px;font-size:13px}
-  #ht-motion{width:28px;height:28px}
   .hc-front .wrap{padding-inline:18px}
   .hc-hero{grid-template-columns:1fr;gap:25px;padding:34px 0 20px}
   .hc-copy h1,:lang(zh) .hc-copy h1{font-size:clamp(35px,8.7vw,52px);margin:14px 0 15px}
@@ -203,6 +199,8 @@ header .bar{gap:14px;padding-right:14px}
 .hn-extra{margin-top:10px}
 .hn-extra button{font-size:13px;min-height:34px;padding:6px 12px}
 .hn-conversations{margin-top:15px;display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}
+.hn-more-topics{display:inline-flex;align-items:center;justify-self:center;gap:8px;padding:10px 20px;min-height:44px;border:1px solid #dce1fa;background:#fffffff0;color:#293fb3;font-size:14px;font-weight:580}
+.hn-more-topics:hover{background:#edf0ff;border-color:#afbbff}
 .hn-story,.hn-panel,.hn-empty{background:rgba(255,255,255,.94);padding:22px 24px;margin:0;border:1px solid #ffffffeb;border-radius:21px;box-shadow:0 8px 24px #13264a08,0 0 0 1px #2b41850b}
 .hn-story .hn-by{color:#53618a;font-size:13px;line-height:1.35}
 .hn-by b{font-size:14px;color:#192243;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

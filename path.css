@@ -30,7 +30,6 @@ body{--hp-ink:#0d153c;--hp-grey:#485579;--hp-line:#1e37731b;--hp-blue:#324bdd}
 .hp-planet>i+i:before{width:7px;height:7px;background:#465cff;left:auto;right:3%}
 .hp-planet>i+i+i{width:340%;height:230%;animation-duration:26s;opacity:.22}
 @keyframes hp-orbit{from{transform:rotate(-32deg)}to{transform:rotate(328deg)}}
-.ht-still .hp-planet i{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.hp-planet i{animation:none}}
 .hp-demo ol{margin:0 0 13px;padding:0;display:grid;gap:11px;list-style:none}
 .hp-demo li{position:relative;line-height:1.35;color:#425078;font-size:13px;gap:10px;letter-spacing:-.01em}
@@ -204,9 +203,8 @@ button.hp-book[aria-pressed=true] svg{fill:#ffc64b}
  .bar nav#nav{grid-column:auto;grid-row:auto;order:2;width:auto;margin:0;flex-shrink:0}
  .bar nav#nav>a,.bar nav#nav .nav-group:not(.hd-more){display:none}
  .bar nav#nav .hd-more .nav-caret{margin:0}
- header .bar{grid-template-columns:auto 1fr auto auto;gap:6px;padding:10px 9px 10px 11px;align-items:center}
+ header .bar{grid-template-columns:auto 1fr auto;gap:6px;padding:10px 9px 10px 11px;align-items:center}
  header .bar #account{order:0}
- header .bar #ht-motion{order:1}
  .bar .account button[data-action=logout]{display:none}
  .bar .account button{white-space:nowrap}
  .bar .account :is(button[data-action=join],button[data-action=login]){padding:7px 9px;font-size:13px}
@@ -239,7 +237,6 @@ button.hp-book[aria-pressed=true] svg{fill:#ffc64b}
  .bar .account{gap:3px}
  .bar .account .lang-btn{padding:3px 5px;min-width:34px}
  .bar .account button{padding:6px;font-size:11px}
- #ht-motion{width:26px;height:26px}
  #hp-bottom a{font-size:10px}
 }
 #hp-work-nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:clamp(16px,3vw,43px);margin:0 auto 28px;max-width:1080px;border-bottom:1px solid #5b70bc30}

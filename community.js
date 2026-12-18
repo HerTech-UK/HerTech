@@ -10,7 +10,6 @@
     bulb:'M9 17q0-1-2-3a7 7 0 1 1 10 0q-2 2-2 3zm0 3h6m-4 2h2M9 10l3 3 3-3m-3 3v4',
     next:'M4 12h16m-6-6 6 6-6 6',
     arrow:'M6 18 18 6H7m11 0v11',
-    pause:'M9 5v14m6-14v14',play:'M7 4v16l12-8z',
     pencil:'M5 15 17 3l4 4L9 19l-6 2zm10-10 4 4M12 21h9',
     home:'M3 11 12 3l9 8v10H3zm7 10v-7h4v7',
     box:'M3 7l9-4 9 4v10l-9 4-9-4zm0 0 9 4 9-4m-9 4v10M7 5l9 4',
@@ -24,18 +23,6 @@
     [tr('Ask a question','社区提问'), 'ask',tr('How did you meet your first co-founder?','你是怎么认识第一位创业伙伴的？'),tr('I have a prototype and want to meet someone to test it with.','我有了产品原型，想认识一起验证需求的伙伴。')]
   ];
   let index=0, drafts=[], pending=null, loginPending=false;
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let paused=reduced.matches;
-  try {paused=paused||localStorage.getItem('ht-motion')==='paused';}catch{}
-  function syncMotion(){
-    document.documentElement.classList.toggle('ht-still',paused);
-    const b=document.getElementById('ht-motion');
-    if(!b)return;
-    b.innerHTML=icon(paused?'play':'pause',16);
-    b.title=paused?tr('Play gradient','播放背景渐变'):tr('Pause gradient','暂停背景渐变');
-    b.setAttribute('aria-label',b.title);
-  }
-  reduced.addEventListener?.('change',ev=>{paused=ev.matches;syncMotion();});
   function composer(){
     const ex=examples(),q=index===3,v=drafts[index]||['',''];
     return `<div class="hc-compose" id="hc-compose">
@@ -202,10 +189,7 @@
     const target=e.target.closest('button');
     if(!target)return;
     const t=target.dataset;
-    if(target.id==='ht-motion'){
-      paused=!paused;syncMotion();
-      try{localStorage.setItem('ht-motion',paused?'paused':'play');}catch{}
-    }else if('hcMode' in t)fill(Number(t.hcMode));
+    if('hcMode' in t)fill(Number(t.hcMode));
     else if('hcFill' in t)fill(index,examples()[index].slice(2),true);
     else if('hcExample' in t || 'hcOpen' in t) {
       const idx=Number(t.hcExample??t.hcOpen);
@@ -232,7 +216,7 @@
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-action="cancel"], [data-close-dialog]'))cancelResume();
   });
-  window.HTConnect=Object.freeze({hero,composer,beanBar,support,ideas,offline,offer,ask,reset,syncMotion,contextLink,
+  window.HTConnect=Object.freeze({hero,composer,beanBar,support,ideas,offline,offer,ask,reset,contextLink,
     resume(){if(!loginPending||!pending||!me)return false;editPost();return true;},
     posted(kind){if((kind==='swap-post'&&index!==3)||(kind==='ask'&&index===3))drafts[index]=['',''];}
   });
