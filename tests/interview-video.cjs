@@ -348,14 +348,19 @@ async function exercise(browser,width,language){
       // An explicit reconnect reuses the same transcript and advances one round.
       await open();
       await p.fill('#hi-role',role);await p.fill('#hi-company',company);await p.fill('#hi-advert',advert);
+      // Silence is opt-in. The virtual mic otherwise emits a tone.
+      await p.evaluate(()=>{AnalyserNode.prototype.getByteTimeDomainData=buffer=>buffer.fill(128);});
+      await p.check('#hi-silence');
       await p.check('#hi-consent');
       await reply({question:turns[0].question,feedback:'',report:null});
       await p.click('#hi-start');await countIn();
+      await jump(6400);
+      assert.deepEqual(await calls(),[expected(0)],'Waiting before speaking must not send an empty answer');
       await p.evaluate(answer=>{
         qa.active.result(answer,true);
         qa.reply={ok:false,error:'unavailable'};
       },turns[0].answer);
-      await jump(94000);
+      await jump(5400);
       const reconnect=p.locator('[data-hi=retry-connection]');
       await reconnect.waitFor();
       await transcript.filter({hasText:turns[0].answer}).waitFor();

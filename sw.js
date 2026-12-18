@@ -3,7 +3,7 @@
 // Bump RELEASE in this file and the HTML when the cached files below change.
 // Keep the URLs in index.html versioned too. A returning visitor can still be
 // controlled by a previous cache-first worker on their first visit after release.
-const RELEASE = 'careers-14';
+const RELEASE = 'careers-15';
 const CACHE = 'hertech-' + RELEASE;
 const SHELL = ['/', '/career-engine.js', '/studio.js', '/studio.css', '/community.js', '/community.css', '/discover.js', '/discover.css', '/resources.css', '/events.css', '/founder.js', '/vault.js', '/vault.css', '/coach.js', '/coach.css', '/pilot.js', '/pilot.css', '/path.js', '/path.css', '/proof-engine.js', '/proof.js', '/proof.css', '/agent-engine.js', '/agent-boards.js', '/agent.js', '/agent.css', '/interview-framing.js', '/interview-voice.js', '/interview-room.js', '/interview-live.js', '/interview.js', '/interview.css', '/writing.js', '/writing.css',  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/coffee-bean.png'];
 
