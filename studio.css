@@ -76,6 +76,13 @@
 #ht .ht-score-link:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
 #ht #ht-cv-score[open] .ht-score-link:after{transform:rotate(225deg) translateY(-2px)}
 #ht [data-ht="score-copy"]:disabled{cursor:not-allowed;opacity:.55}
+#ht #ht-cv-candidate{display:grid;gap:11px;min-width:0;padding:16px;border:1px solid #d7def7;border-inline-start:4px solid #566dcc;border-radius:14px;background:#f9faff;scroll-margin-block:120px}
+#ht #ht-cv-candidate h3{margin:0}
+#ht #ht-cv-candidate li{font-size:14px}
+#ht #ht-cv-candidate .ht-score-line{gap:4px 15px}
+#ht #ht-cv-candidate .ht-score-line strong{font-size:17px}
+#ht #ht-cv-candidate .ht-pre{padding:12px;border-radius:10px;border:1px solid var(--border);background:white;white-space:pre-wrap;overflow-wrap:anywhere}
+#ht #ht-cv-candidate .ht-row .ht-btn{flex:1 1 auto}
 #ht .ht-assist{background:#f2f5ff;padding:15px;border-radius:14px}
 #ht .ht-assist p{margin-top:8px}
 #ht .ht-storage{margin-top:20px}

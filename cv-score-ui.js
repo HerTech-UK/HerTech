@@ -11,6 +11,19 @@
     const total = points(report.total);
     const title = after ? t('Revised CV score', '修改后评分') : t('Original CV score', '原简历评分');
     const previous = new Map(before.dimensions.map(d => [d.id, d]));
+    function explainChange() {
+      if (!after) return '';
+      const changes = after.dimensions.flatMap(d => {
+        const old = previous.get(d.id);
+        if (old?.score == null || d.score == null || !d.weight || d.weight !== old.weight || d.score === old.score) return [];
+        return [{d, old, effect: (d.score - old.score) * d.weight / 100}];
+      }).sort((a,b) => Math.abs(b.effect) - Math.abs(a.effect));
+      if (!changes.length) return '';
+      const {d, old, effect} = changes[0];
+      const amount = (effect > 0 ? '+' : '') + effect;
+      const label = changes.length > 1 ? t('Largest change', '影响最大') : t('What changed', '分数变化');
+      return `<p class="cv-report-change"><b>${label}</b> · ${escape(d.label)} ${points(old.score)} → ${points(d.score)} · ${points(d.weight)}% ${t('weight','权重')} · ${t('weighted change ','加权 ')}${escape(amount)}${t('',' 分')}</p>`;
+    }
     const gap = d => d.weight * (100 - d.score);
     const focus = report.dimensions.filter(d => d.weight && d.tip && d.score < 100)
       .sort((a,b) => gap(b) - gap(a))[0];
@@ -63,6 +76,7 @@
         </div>
       </div>
       <div class="cv-report-body">
+        ${explainChange()}
         ${!report.hasFit ? `<p class="cv-report-general">${t('General score only. Add the role requirements from the job advert to include role fit.', '当前为通用评分，暂未计入岗位匹配度。补充招聘信息中的具体要求即可评估。')}</p>` : ''}
         ${report.dimensions.map(row).join('')}
         ${terms(report.applied, t('Shown in examples','有经历支撑'), 'found')}

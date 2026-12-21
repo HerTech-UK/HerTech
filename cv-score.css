@@ -57,6 +57,8 @@
 }
 .cv-report-focus b{color:var(--cr-blue);font-weight:650}
 .cv-report-focus p{margin-top:5px}
+.cv-report .cv-report-change{padding-block:12px;font-size:14px;line-height:1.6;color:var(--cr-sub);border-bottom:1px solid #e8ebfa}
+.cv-report .cv-report-change b{color:var(--cr-blue)}
 .cv-report-body{padding:8px var(--cr-pad) 17px}
 .cv-report .cv-report-general{margin:8px 0;font-size:14px;color:var(--cr-blue)}
 .cv-report details{border-bottom:1px solid #e7ebf6}

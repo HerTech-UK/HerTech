@@ -11,7 +11,7 @@ const advert = 'Use Python, C++ and ROS to build and test robotic systems. Exper
 const original = [
   'SYNTHETIC_CV_32',role,'Experience',
   'Developed a sensor calibration tool in Python and reduced calibration time by 25%.',
-  'Built a ROS controller in C++ and tested it on a robot to reduce drift by 10%.',
+  'Built a ROS controller in C++ and tested it on a robot to reduce drift by 10%. The team adopted the controller.',
   'Skills','Python, ROS, C++','Education','BSc in Engineering'
 ].join('\n');
 const weaker = 'Responsible for project work. Attended meetings with colleagues and assisted the team. '.repeat(3).trim();
@@ -41,9 +41,11 @@ function fakeClient() {
       qa.reviews.push(body);
       if(qa.hold)await new Promise(resolve=>{qa.release=resolve;});
       if(qa.fail)return {error:{message:'Synthetic failure'}};
+      if(qa.preview)return {data:{ok:true,quality_hold:true,result:{rewritten_cv:qa.preview,summary:'Preview only'}}};
       qa.used[body.mode]++;
+      const improved=body.cv.replace('C++ and tested it','C++.\nTested the controller');
       return {data:{ok:true,id:id+'-'+qa.reviews.length,target:body.target,created_at:'2026-12-01',
-        result:{score:1,summary:'Feedback only',rewritten_cv:'## '+id+' '+body.mode+'\n'+body.cv}}};
+        result:{score:1,summary:'Feedback only',rewritten_cv:qa.replacement||'## '+id+' '+body.mode+'\n'+improved}}};
     }}
   };
   window.supabase={createClient:()=>client};
@@ -132,10 +134,41 @@ function fakeClient() {
     await $('#cvSubmit').waitFor({state:'attached'});
     await page.evaluate(()=>setLang('zh'));
     assert.equal(await total(),baseline);
+    assert.deepEqual(await page.evaluate(()=>[
+      cvReviewScore({score:41,quality:{original:41,revised:45,accepted:true}}),
+      cvReviewScore({score:41})]),['原稿 → 改稿 · 41 → 45','AI 初评 · 41']);
+    const panel=$('#cvCandidate');
+    const use=$('[data-cv-flow=use-candidate]');
+    await page.evaluate(s=>qa.preview=s,original);
+    await ai('fast');
+    assert.equal(await $('#cvDraft').inputValue(),original);
+    assert.equal(await use.count(),0,'An unchanged suggestion cannot reset the working CV');
+    assert.match(await panel.innerText(),/可补充的事实/);
+    assert.match(await panel.innerText(),/未扣/);
+    assert.equal(await total(),baseline);
+    await click('discard-candidate');
+    await page.evaluate(s=>qa.preview=s+'\n<img src=x onerror=alert(1)>',weaker);
+    await ai('fast');
+    assert.equal(await panel.locator('img').count(),0);
+    assert.equal(await $('#cvDraft').inputValue(),original);
+    assert.equal(await trend.count(),0);
+    assert.equal(await page.evaluate(()=>cv.history.length),0);
+    assert.deepEqual(await page.evaluate(()=>qa.used),{fast:0,deep:0});
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.setViewportSize({width:1366,height:844});
+    await click('use-candidate');
+    assert.match(await $('#cvDraft').inputValue(),/^Responsible/);
+    assert.equal(await trend.getAttribute('data-trend'),'down');
+    await $('#cvDraft').fill(original);
+    await page.evaluate(()=>qa.preview=null);
+    assert.equal((await calls()).length,2);
+    console.log('PASS no-credit previews, explicit adoption, unchanged original and mobile layout');
     await ai('deep');
-    assert.deepEqual(await calls(),[{cv:original,target:role,ad:advert,lang:'zh',mode:'deep'}]);
+    assert.deepEqual((await calls()).slice(2),[{cv:original,target:role,ad:advert,lang:'zh',mode:'deep',qualityVersion:1}]);
     assert.match(await $('#cvDraft').inputValue(),/^## alpha deep/);
     assert.match(await $('#cvReport h2').innerText(),/修改后/);
+    assert.ok(await total()>baseline);
     assert.equal(await total(),await page.evaluate(()=>HTCvScore.evaluate({text:document.querySelector('#cvDraft').value,role:HTCvFlow.original().role,advert:HTCvFlow.original().advert,lang}).total));
     assert.ok(await $('#cvSubmit').isDisabled());
     await page.evaluate(()=>setLang('en'));
@@ -148,12 +181,33 @@ function fakeClient() {
     assert.deepEqual(await page.evaluate(()=>qa.used),{fast:0,deep:1});
     await page.evaluate(()=>qa.fail=false);
     await ai('fast');
-    assert.equal((await calls()).length,3);
-    assert.deepEqual((await calls()).at(-1),{cv:original,target:role,ad:advert,lang:'en',mode:'fast'});
+    assert.equal((await calls()).length,5);
+    assert.deepEqual((await calls()).at(-1),{cv:original,target:role,ad:advert,lang:'en',mode:'fast',qualityVersion:1});
+    // This current draft lacks several facts present in the confirmed CV.
+    // Reintroducing them may require manual review before adoption.
+    if(await use.count())await click('use-candidate');
     assert.match(await $('#cvDraft').inputValue(),/^## alpha fast/);
     assert.deepEqual(await page.evaluate(()=>qa.used),{fast:1,deep:1});
     console.log('PASS deep and quick rewrites, language switch, quotas and retained edits on failure');
 
+    const strongest=(await $('#cvDraft').inputValue()).replace('C++.','C++, adopted by the team.').replace(' The team adopted the controller.','');
+    await $('#cvDraft').fill(strongest);
+    await click('rescore');
+    const best=await total();
+    await ai('fast');
+    assert.equal(await $('#cvDraft').inputValue(),strongest);
+    assert.equal(await total(),best);
+    assert.ok(await panel.isVisible());
+    assert.doesNotMatch(await panel.innerText(),/No rewrite credit/);
+    await $('#cvDraft').fill(original);
+    assert.equal(await panel.count(),0);
+    await page.evaluate(s=>qa.preview=s,weaker);
+    await ai('fast');
+    assert.equal(await $('#cvDraft').inputValue(),original);
+    await click('discard-candidate');
+    assert.equal(await panel.count(),0);
+    await page.evaluate(()=>qa.preview=null);
+    console.log('PASS stronger manual draft protected, stale preview invalidation and discard');
     await page.evaluate(()=>qa.hold=true);
     const pending=ai('fast');
     await page.waitForFunction(()=>!!qa.release);
@@ -162,7 +216,7 @@ function fakeClient() {
     await page.waitForFunction(()=>me?.id==='beta'&&!!document.querySelector('#cvText'));
     await page.evaluate(()=>qa.release());
     await pending;
-    assert.equal((await calls()).length,4);
+    assert.equal((await calls()).length,8);
     assert.equal(await $('#cvText').inputValue(),'');
     assert.equal(await $('#cvReport').count(),0);
     assert.deepEqual(await page.evaluate(()=>cv.history),[]);
@@ -181,7 +235,7 @@ function fakeClient() {
     assert.equal(await card.getAttribute('data-state'),'compared');
     await $('[data-tab="letter"]').click();
     assert.equal(await card.count(),0);
-    assert.equal((await calls()).length,4);
+    assert.equal((await calls()).length,8);
     assert.deepEqual(errors,[]);
     console.log('PASS studio CV-only comparison without a rewrite');
   }finally{await browser.close();}

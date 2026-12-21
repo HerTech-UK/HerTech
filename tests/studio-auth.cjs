@@ -47,8 +47,9 @@ function fakeClient() {
       if (key==='job-from-url')return {data:{ok:true,job:{role:'Data Analyst',company:'Example '+id,url:body.url,ad:'Build weekly SQL dashboards. Explain your results to stakeholders.'}}};
       if(key==='cv-review'){
         if(m.fail)return {error:{message:'mock failure'}};
+        if(m.preview)return {data:{ok:true,quality_hold:true,result:{rewritten_cv:m.preview}}};
         m.allow-=1;
-        return {data:{ok:true,id:'review-'+id,target:body.target,result:{rewritten_cv:'## Tailored for '+id+'\n'+body.cv}}};
+        return {data:{ok:true,id:'review-'+id,target:body.target,result:{rewritten_cv:m.replacement||'## Tailored for '+id+'\n'+body.cv}}};
       }
       throw Error('Unexpected function '+key);
     }},
@@ -124,7 +125,11 @@ function fakeClient() {
       assert.equal(await hv('copy').inputValue(),cv);
     }
     async function tailor(){
+      const before=await hv('copy').inputValue();
       await click('tailor');await idle();
+      assert.equal(await hv('copy').inputValue(),before);
+      assert.ok(await p.locator('#ht-cv-candidate').isVisible());
+      await click('use-candidate');
       assert.match(await hv('copy').inputValue(),/^Tailored for alpha/);
     }
     async function freeze(){
@@ -143,9 +148,40 @@ function fakeClient() {
       const original=await hv('copy').inputValue();
       await p.evaluate(()=>{qa.allow=3;qa.fail=true});await click('tailor');await idle();
       assert.equal(await hv('copy').inputValue(),original);
-      await p.evaluate(()=>qa.fail=false);await tailor();
+      const panel=p.locator('#ht-cv-candidate');
+      const weaker='Responsible for dashboards. '.repeat(11)+'<img src=x onerror=alert(1)>';
+      await hv('approved').check();
+      await p.evaluate(t=>{qa.fail=false;qa.preview=t},original);
+      await click('tailor');await idle();
+      assert.equal(await p.locator('[data-ht="use-candidate"]').count(),0);
+      assert.ok(await hv('approved').isChecked());
+      assert.match(await panel.innerText(),/No tailoring credit/);
+      await click('discard-candidate');
+      await p.evaluate(t=>qa.preview=t,weaker);
+      await click('tailor');await idle();
+      assert.equal(await hv('copy').inputValue(),original);
+      assert.ok(await hv('approved').isChecked());
+      assert.equal(await panel.locator('img').count(),0);
+      assert.equal(await p.evaluate(()=>qa.allow),3);
+      await click('discard-candidate');
+      const improved='Graduate Data Analyst\nExperience\n'+original+'\nSkills\nPython and SQL';
+      await p.evaluate(t=>{qa.preview=null;qa.replacement=t},improved);
+      await click('tailor');await idle();
+      assert.equal(await hv('copy').inputValue(),improved);
+      assert.equal(await panel.count(),0);
+      assert.ok(!await hv('approved').isChecked());
+      const best=improved+'\nProjects\nBuilt a SQL dashboard adopted by the student project team.';
+      await hv('copy').fill(best);
+      await click('tailor');await idle();
+      assert.equal(await hv('copy').inputValue(),best);
+      assert.ok(await panel.isVisible());
+      await hv('copy').fill(original);
+      assert.equal(await panel.count(),0);
+      await p.evaluate(()=>qa.replacement=null);
+      await tailor();
+      console.log('PASS studio candidate quality checks, free preview, protected manual edits and explicit adoption');
       const submitted=(await collect('cv-review')).at(-1);
-      assert.deepEqual(submitted.payload,{cv:original,target:'Data Analyst',ad:'Build weekly SQL dashboards. Explain your results to stakeholders.',mode:'fast',lang:'en'});
+      assert.deepEqual(submitted.payload,{cv:original,target:'Data Analyst',ad:'Build weekly SQL dashboards. Explain your results to stakeholders.',mode:'fast',lang:'en',qualityVersion:1});
       await freeze();await click('save');await idle();
       assert.equal((await collect('insert:applications')).length,1);
       const row=(await collect('insert:applications'))[0].payload;

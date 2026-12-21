@@ -49,6 +49,17 @@
 .cv-flow-suggestion p{margin:4px 0 0}
 .cv-flow-suggestion p:first-of-type{color:var(--ink);font-weight:550}
 .cv-flow-verify{color:#754410;background:#fff6db}
+#cvCandidate{display:grid;gap:10px;min-width:0;background:#f8faff;border:1px solid #dbe3fa;border-inline-start:4px solid #5368cc;border-radius:14px;padding:16px;margin:0 0 18px;scroll-margin-block:120px;color:#46567a;font-size:14px;overflow-wrap:anywhere}
+#cvCandidate:focus{outline:none}
+#cvCandidate :is(h3,p,ul,details){margin:0}
+#cvCandidate :is(h3,b){color:#17204a}
+#cvCandidate h3{font-size:17px}
+#cvCandidate ul{padding-inline-start:18px}
+#cvCandidate .cv-candidate-free{font-weight:600;color:#196056}
+#cvCandidate .cv-rewrite{max-height:340px;overflow:auto}
+.cv-candidate-scores,.cv-candidate-actions{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.cv-candidate-scores strong{font-weight:700;font-size:17px;color:#263eba;font-variant-numeric:tabular-nums}
+.cv-candidate-actions{margin-top:4px}
 .cv-flow-editor .form-note{font-size:14px;margin:9px 0 15px}
 .cv-flow-ai{background:#f4f6ff;border:1px solid #dfe4fb;padding:14px 18px;border-radius:16px;margin:16px 0 22px}
 .cv-flow-ai summary,.cv-flow-notes summary{font-weight:650;color:#273dbb;cursor:pointer;line-height:1.5}

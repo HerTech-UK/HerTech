@@ -18,12 +18,19 @@
     /^(?:(?:technical|key|core|relevant|professional) )?(?:skills|competencies|technologies|toolkit)|^(?:专业|技术|核心)?技能/i
   ];
 
+  // Plain CVs and Markdown exports should produce the same text signals.
+  function plain(text) {
+    return text.normalize('NFKC')
+      .replace(/\[([^\]\r\n]{1,120})\]\((?:https?:\/\/|mailto:)[^\s)]*\)/gi, '$1')
+      .replace(/^[ \t]*(?:#{1,6}|[-*–+]|\d{1,2}[.)])[ \t]+/gm, '')
+      .replace(/\*\*|__|`/g, '');
+  }
   function linesOf(text) {
     const seen = new Set();
-    return text.normalize('NFKC')
+    return plain(text)
       .replace(/(?:https?:\/\/|www\.)\S+|(?<!\S)\S+@\S+|(?:\+?\d[\d ()-]{7,}\d)/gi, ' ')
       .split(/[\r\n•]+|(?<=[。！？!?])|(?<=\.)\s+/u)
-      .map(line => line.replace(/^\s*(?:#{1,6}|[-*–])\s+|\*\*/g, '').replace(/\s+/g, ' ').trim())
+      .map(line => line.replace(/\s+/g, ' ').trim())
       .filter(line => {
         const key = line.toLowerCase().replace(/[.,;。；]+$/, '');
         if (!key || seen.has(key)) return false;
@@ -51,7 +58,7 @@
     return focus.length > 0 && visible.length >= Math.ceil(focus.length * 2 / 3);
   }
 
-  function evaluate({text = '', role = '', advert = '', lang = 'en'} = {}) {
+  function assess({text = '', role = '', advert = '', lang = 'en'} = {}) {
     const zh = lang === 'zh';
     const t = (en, cn) => zh ? cn : en;
     const lines = linesOf(String(text).slice(0, 20000));
@@ -102,7 +109,8 @@
       ? t('Add a verified result. If you have no figures, say who used the work and what changed.', '补一项可核实的成果。没有数字时，说明谁使用了成果、发生了什么变化。')
       : t('Check the source and timeframe of each result and make your own part clear.', '核对每项成果的来源、时间范围和你个人的贡献。');
 
-    const headings = sections.filter(pattern => lines.some(line => line.length < 100 && pattern.test(line))).length;
+    const detected = sections.map(pattern => lines.some(line => line.length < 100 && pattern.test(line)));
+    const headings = detected.filter(Boolean).length;
     const unfinished = lines.filter(line => placeholder.test(line)).length;
     const long = lines.filter(line => units(line) > (/[\u3400-\u9fff]/.test(line) ? 70 : 35)).length;
     const structureScore = Math.max(0, Math.min(3, headings) * 20 +
@@ -135,7 +143,182 @@
       ['opening', t('First impression', '开头吸引力'), openingScore, openingDetail, openingTip]
     ].map(([id, label, score, detail, tip], i) => ({id, label, score, detail, tip, weight: weights[i]}));
     const total = Math.round(dimensions.reduce((sum, d) => sum + d.weight * d.score, 0) / 100);
-    return {total, dimensions, matched, applied, missing, hasFit};
+    return {
+      report:{total, dimensions, matched, applied, missing, hasFit},
+      signals:{detected, headings, long, unfinished, lines:lines.length, examples:n, effects:effects.length,
+        specific, title, early, startsStrong, earlyResult:effects.some(line => opening.includes(line))}
+    };
+  }
+  function evaluate(input) {
+    return assess(input).report;
+  }
+  // Omit contact lines when comparing evidence. Removing a home address or
+  // phone number is legitimate, but inserting one must still prompt a check.
+  function evidenceOnly(text) {
+    return plain(text.slice(0,20000))
+      .replace(/(?:https?:\/\/|www\.)\S+|(?<!\S)\S+@\S+/gi,'')
+      .replace(/^(?:[ \t]*(?:address|home address|住址|地址)\s*[:：]|[ \t]*\d{1,5}[a-z]?\s+(?:[\w.'-]+ ){1,4}(?:street|st|road|rd|lane|avenue|ave|drive|close|way|place|park|terrace)\b).*$/gim,'')
+      .replace(/\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/gi,'')
+      .replace(/(?:\+?[\d(][\d ()-]{7,}\d)/g, n=>/^(?:\+|0[ (0-9]|1[ (])/.test(n)&&n.replace(/\D/g,'').length>=10?'':n);
+  }
+  // The advert is not a complete inventory. Reuse the site's aliases for
+  // common technologies so a rewrite cannot freely add a tool outside the JD.
+  const technologies='Python SQL NoSQL Excel Power BI Tableau Looker pandas Spark Snowflake JavaScript TypeScript Java C++ C# .NET React Vue Angular Node.js HTML CSS Git PostgreSQL MySQL AWS Azure Google Cloud Docker Kubernetes CI/CD Figma Terraform Linux PyTorch TensorFlow NLP LLMs Kafka Rust ROS';
+  function toolsIn(cv) {
+    return directions.review(technologies,cv,'en').skills.filter(s=>s.matched).map(s=>s.name);
+  }
+  // A subject under Education is not a degree. A target title, advert or
+  // teammate's seniority is not evidence of a position the applicant held.
+  const credentials=[
+    /\b(?:bachelor(?:['’]s)?|b\.?\s?(?:sc|eng|tech|a))\b|学士|本科/i,
+    /\b(?:master(?:['’]s| of (?:science|arts|engineering)| degree)|m\.?\s?(?:sc|eng|tech|ba|phil|a))\b|硕士/i,
+    /\b(?:ph\.?\s?d|dphil|doctorate|doctoral degree)\b|博士/i,
+    /\b(?:certified|chartered|licensed)\b|获得认证|持证/i,
+    /\b(?:first[- ]class honours|with distinction|summa cum laude)\b|一等荣誉/i
+  ];
+  const completion=/\b(?:graduated|graduate(?! (?:scheme|programme|program|role|position|student|opportunit|trainee|engineer|analyst|developer|designer|consultant))|(?:earned|awarded|completed|holds?) (?:an? |the )?(?:degree|bachelor|master|phd|bsc|msc))\b|已毕业|毕业于|获得.{0,10}学位/i;
+  const pending=/\b(?:expected|candidate|studying|student|pursuing|in progress|ongoing|due to graduate|undergraduate|current(?:ly)?)\b|在读|预计|攻读/i;
+  function newQualification(oldCV,newCV) {
+    if(credentials.some(pattern=>pattern.test(newCV)&&!pattern.test(oldCV)))return true;
+    const finished=cv=>cv.split(/\r?\n/).some(line=>completion.test(line)&&!pending.test(line));
+    if(!finished(newCV)||finished(oldCV))return false;
+    // Allow an existing degree, but not one still listed as pending.
+    return !credentials.slice(0,3).some(pattern=>pattern.test(oldCV))||pending.test(oldCV);
+  }
+  const responsibilities=[
+    /^(?:i (?:am|was) (?:an? )?|as (?:an? )?)?(?:staff|principal|senior|sr\.?|lead) (?:[\w-]+ ){0,4}(?:engineer|scientist|developer|analyst|designer|consultant|manager|architect|researcher)\b|^(?:高级|首席|资深).{0,10}(?:工程师|经理|设计师)/im,
+    /^(?:head of|director of|chief \w+ officer|co-?founder|founder|team lead|tech(?:nical)? lead)\b|^(?:创始人|技术负责人|总监)/im,
+    /\b(?:led|managed|supervised|headed|directed|mentored) (?:an? |the )?(?:[\w-]+ ){0,3}(?:teams?|engineers|developers|employees|staff|reports)\b|(?:带领|管理).{0,8}团队/i,
+    /\b(?:deployed|released|shipped|rolled out) (?:[\w-]+ ){0,5}(?:to|in|into) production\b|部署到生产环境/i
+  ];
+  // Look for distinctive employer names in a dated job heading or a legal
+  // company name. Never echo employer names or dates in returned messages.
+  function lostEmployer(source,revision) {
+    const normal=v=>v.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]/g,'');
+    const revised=normal(revision);
+    const role=/\b(?:engineer|developer|designer|manager|scientist|analyst|intern|associate|assistant|specialist|consultant|lead|director|officer|researcher)\b/i;
+    for(const line of source.split(/\r?\n/)) {
+      if(line.length>180)continue;
+      const dated=/\b(?:19|20)\d{2}\b/.test(line);
+      for(const entry of line.split(/\s+(?:at|[-–—])\s+|[|,]/)){
+        const name=entry.replace(/\b(?:Ltd|Limited|Inc|LLC|PLC|Corp|GmbH|LLP)\.?$/i,'').trim();
+        const company=/\b(?:Ltd|Limited|Inc|LLC|PLC|Corp|GmbH|LLP)\.?\s*$/i.test(entry);
+        if(!company&&!(dated&&role.test(line)&&!role.test(name)))continue;
+        if(!/^[A-Z][a-zA-Z&'.-]{2,}(?: [A-Z][a-zA-Z&'.-]*){0,4}$/.test(name))continue;
+        if(/^(?:remote|hybrid|present|london|united kingdom|full-time|part-time|current|contract)$/i.test(name))continue;
+        if(!revised.includes(normal(name)))return true;
+      }
+    }
+    return false;
+  }
+  // Compare quantities including common units. A date, technology version or
+  // count from the source must not be repurposed as a percentage in the draft.
+  function quantities(cv) {
+    const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+    const source = cv.toLowerCase()
+      .replace(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember|t)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+((?:19|20)\d{2})\b/g,
+        (_,month,year) => (months.indexOf(month.slice(0,3))+1)+'/'+year)
+      .replace(/((?:19|20)\d{2})[年./-](0?[1-9]|1[012])月?(?!\d)/g,'$2/$1')
+      .replace(/\b(?:gbp|usd|eur)\s*(?=\d)/g, match=>({gbp:'£',usd:'$',eur:'€'})[match.trim()])
+      .replace(/([£€$])[ \t]+(?=\d)/g,'$1')
+      .replace(/\bper\s*cent\b/g, '%')
+      .replace(/(\d)[, ](?=\d{3}(?!\d))/g,'$1');
+    const keys = new Set();
+    for (const [,currency,num,unit] of source.matchAll(/([£€$])?(\d+(?:\.\d+)?)(?:[ \t]*(%|×|倍|人|次|个|万|小时|天|分钟|毫?秒|(?:x|[kmb]|ms|secs?|seconds?|mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?|users?|records?|entries|rows?|tickets?|teams?|clients?|customers?|participants?|students?|interviews?|requests?|projects?|reports?|sites?|tests?|devices?|people|transactions?)\b))?/g)) {
+      const label=(unit||'').replace(/^(?:seconds?|secs?)$/,'sec').replace(/^(?:minutes?|mins?)$/,'min')
+        .replace(/^(?:hours?|hrs?)$/,'hr').replace(/^(?:×|倍)$/,'x').replace(/([a-z]{2,})s$/,'$1');
+      keys.add((currency||'')+Number(num)+label);
+    }
+    return keys;
+  }
+
+  // A rewrite may be useful as a suggestion even if it fails the automatic
+  // replacement check. Always return its actual scores, including regressions.
+  function compare({text='', draft='', role='', advert='', lang='en'}={}) {
+    const zh=lang==='zh', t=(en,cn)=>zh?cn:en;
+    const source=String(text).trim(), revision=String(draft).trim();
+    const {report:before,signals:a}=assess({text:source,role,advert,lang});
+    const {report:after,signals:b}=assess({text:revision,role,advert,lang});
+    const reasons=[], issues=[];
+    const diff=(x,y)=>x.filter(name=>!y.includes(name));
+    const list=names=>names.join(zh?'、':', ');
+    const positive=n=>n>0?'+'+n:String(n);
+    const labels=t(['Profile','Experience','Projects','Education','Skills'],['简介','工作经历','项目','教育','技能']);
+    const sectionsOf=m=>labels.filter((_,i)=>m.detected[i]);
+    const change=(label,x,y)=>x===y?'':label+' '+x+' → '+y;
+    function why(id) {
+      if(id==='structure') {
+        const lost=diff(sectionsOf(a),sectionsOf(b)), gained=diff(sectionsOf(b),sectionsOf(a));
+        return [
+          lost.length?t('Heading no longer recognised · ','未再识别到分区 · ')+list(lost):'',
+          gained.length?t('New heading · ','新增分区 · ')+list(gained):'',
+          change(t('Long sentences','长句'),a.long,b.long),
+          change(t('Placeholder lines','占位符所在行'),a.unfinished,b.unfinished),
+          (a.lines>=4)!==(b.lines>=4) && change(t('Distinct lines','有效行'),a.lines,b.lines),
+          (!a.examples)!==(!b.examples) && change(t('Actions','个人行动'),a.examples,b.examples)
+        ];
+      }
+      if(id==='fit')return [change(t('Skills mentioned','提及技能'),before.matched.length,after.matched.length),
+        change(t('Skills in examples','经历支撑的技能'),before.applied.length,after.applied.length)];
+      if(id==='opening')return [
+        change(t('Role or key skill visible','开头有岗位或关键技能'),Number(a.title||!!a.early),Number(b.title||!!b.early)),
+        change(t('Example visible','开头有具体经历'),Number(a.startsStrong),Number(b.startsStrong)),
+        change(t('Early result or role with skill','开头有成果或岗位与技能'),Number(a.earlyResult||!!a.early&&a.title),Number(b.earlyResult||!!b.early&&b.title))
+      ];
+      return [
+        id==='evidence' && change(t('Actions','个人行动'),a.examples,b.examples),
+        id==='evidence' && change(t('Skills in examples','经历支撑的技能'),before.applied.length,after.applied.length),
+        change(t('Results','实际成果'),a.effects,b.effects),
+        change(t('Examples with results or scale (max 2)','含成果或规模的经历（最多计 2 条）'),a.specific,b.specific)
+      ];
+    }
+    for(const current of after.dimensions) {
+      const old=before.dimensions.find(d=>d.id===current.id);
+      if(current.score===old.score)continue;
+      const delta=current.score-old.score;
+      const summary=change(current.label,old.score,current.score)+' ('+positive(delta)+')';
+      const detail=why(current.id).filter(Boolean).join(zh?'，':', ');
+      if(delta<0)issues.push(summary);
+      reasons.push(summary+(detail?' · '+detail:''));
+    }
+    if(after.total<=before.total)issues.unshift(after.total===before.total
+      ?t('Overall score unchanged.','总分持平。')
+      :change(t('Overall score','总分'),before.total,after.total)+' ('+positive(after.total-before.total)+')');
+    const lost=diff(before.matched,after.matched);
+    const weakened=diff(before.applied,after.applied).filter(skill=>!lost.includes(skill));
+    const added=diff(after.matched,before.matched);
+    if(lost.length)issues.push(t('Missing skills · ','遗漏的技能 · ')+list(lost));
+    if(weakened.length)issues.push(t('Examples lost for · ','缺少原有经历支撑 · ')+list(weakened));
+    if(added.length)issues.push(t('Skills absent from the original · ','原简历未提及的技能 · ')+list(added));
+    if(!source||!revision||revision.length>20000||source.length>20000)
+      issues.push(t('Check both CV lengths.','请检查两份简历的长度。'));
+    if(b.unfinished||/\{\{[^}]+\}\}|_{3,}/.test(revision))
+      issues.push(t('Unresolved placeholders remain.','仍有未填的占位符。'));
+    const oldEvidence=evidenceOnly(source), newEvidence=evidenceOnly(revision);
+    if(newQualification(oldEvidence,newEvidence))
+      issues.push(t('Verify the new degree, graduation or qualification claim.','请核实新出现的学位、毕业状态或资质。'));
+    if(responsibilities.some(re=>re.test(newEvidence)&&!re.test(oldEvidence)))
+      issues.push(t('Verify new seniority, team leadership or production responsibility.','请核实新出现的职级、团队管理或生产环境职责。'));
+    const size=value=>value.replace(/\s/g,'').length;
+    if(size(oldEvidence)>=400 && size(newEvidence)<size(oldEvidence)*0.55)
+      issues.push(t('The rewrite omits too much of the original.','改稿大幅缩短，请核查遗漏的经历。'));
+    if(a.detected.some((present,i)=>i>0&&present&&!b.detected[i]))
+      issues.push(t('An original CV section may be missing.','可能遗漏原简历中的分区。'));
+    if(lostEmployer(oldEvidence,newEvidence))
+      issues.push(t('Check that each employer is still included.','请核实改稿是否保留了每一段雇主经历。'));
+    if(b.effects<a.effects)
+      issues.push(t('Fewer examples show an outcome.','能体现实际成果的经历减少了。'));
+    const unsupportedTools=diff(toolsIn(newEvidence),toolsIn(oldEvidence)).filter(name=>!added.includes(name));
+    if(unsupportedTools.length)
+      issues.push(t('New technology claims · ','新增且未经核实的技术 · ')+list(unsupportedTools));
+    if(plain(revision.slice(0,20000))!==newEvidence && plain(source.slice(0,20000))===oldEvidence)
+      issues.push(t('Check newly added contact details.','请检查新增的联系方式。'));
+    const originalNumbers=quantities(oldEvidence), nextNumbers=quantities(newEvidence);
+    if(Array.from(nextNumbers).some(value=>!originalNumbers.has(value)))
+      issues.push(t('Verify new numbers or units against your records.','请核实原简历中未出现的数字或单位。'));
+    if(Array.from(originalNumbers).some(value=>!nextNumbers.has(value)))
+      issues.push(t('Check missing figures, units or dates.','请核实改稿中遗漏的数据、单位或日期。'));
+    return {before,after,improved:issues.length===0,reasons,issues};
   }
   // Return a range in the unmodified textarea string, never personal text.
   // A vague duty or unresolved prompt is more urgent than a style change.
@@ -168,7 +351,7 @@
     }
     return best||null;
   }
-  const api = Object.freeze({evaluate,editFocus});
+  const api = Object.freeze({evaluate,compare,editFocus});
   if (common) module.exports = api;
   else root.HTCvScore = api;
 })(typeof window === 'object' ? window : globalThis);

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {evaluate, editFocus} = require('../cv-score.js');
+const {evaluate, compare, editFocus} = require('../cv-score.js');
 const row = (r, id) => r.dimensions.find(d => d.id === id);
 const robotics = {
   role: 'Robotics Engineer',
@@ -134,4 +134,140 @@ test('a keyword used in an example and a keyword only listed are distinguished',
   const {matched,applied}=evaluate({...robotics,text:'Skills\nC++, Python\nBuilt a tool to measure drift in Python.'});
   assert(matched.includes('C++'));
   assert.deepEqual(applied,['Python']);
+});
+
+// Synthetic regression fixture. None of the content comes from an applicant.
+const ml={
+  role:'Staff Machine Learning Engineer - Search',
+  advert:'Machine learning, Python, NLP and LLMs',
+  text:[
+    'Skills','Python, Machine Learning','Education','Computer Science',
+    'An individual project to help a university team examine result quality and use feedback from their own tests to decide which examples to focus on next.',
+    'Work on practical search quality in personal projects and specialist course work, with academic study of a range of text search methods.',
+    'Projects','Built a Python tool for search analysis.','Tested the report with an internal user group.',
+    'Analysed their feedback on search performance.'
+  ].join('\n')
+};
+const stronger=ml.text.split('\n').slice(-4).concat(ml.text.split('\n').slice(0,-4)).join('\n');
+
+test('41 → 39 keeps the actual lower score and identifies the lost heading',()=>{
+  const draft=ml.text.replace('Education','Study');
+  for(const lang of ['en','zh']){
+    const r=compare({...ml,draft,lang});
+    assert.deepEqual(r.before,evaluate({...ml,lang}));
+    assert.deepEqual(r.after,evaluate({...ml,text:draft,lang}));
+    assert.deepEqual([r.before.total,r.after.total,r.improved],[41,39,false]);
+    assert.deepEqual(r.before.dimensions.map(d=>d.score),[40,50,0,100,45]);
+    assert.deepEqual(r.after.dimensions.map(d=>d.score),[40,50,0,80,45]);
+    assert.equal(r.reasons.length,1);
+    assert.match(r.reasons[0],/100 → 80 \(-20\)/);
+    assert.match(r.reasons[0],lang==='zh'?/教育/:/Education/);
+    assert.match(r.issues[0],/41 → 39 \(-2\)/);
+    const html=require('../cv-score-ui.js').render({...r,lang});
+    assert.match(html,lang==='zh'?/结构与可读性 100 → 80 · 10% 权重 · 加权 -2 分/:/Structure 100 → 80 · 10% weight · weighted change -2/);
+  }
+});
+
+test('a stronger opening can pass with the same facts, but cannot conceal a regression',()=>{
+  const ok=compare({...ml,draft:stronger});
+  assert.deepEqual([ok.before.total,ok.after.total,ok.improved],[41,45,true]);
+  assert.deepEqual(ok.issues,[]);
+  assert.match(ok.reasons[0],/First impression/);
+  const no=compare({...ml,draft:stronger.replace('Education','Study')});
+  assert(no.after.total>no.before.total);
+  assert(!no.improved);
+  assert.match(no.issues.join(' '),/Structure/);
+  const long=compare({...ml,draft:stronger.replace('project to','project to '+('help the team '.repeat(10)))});
+  assert(!long.improved);
+  assert.match(long.reasons.join(' '),/Long sentences 0 → 1/);
+});
+
+test('loss of an existing skill or example and unsupported new matches block AI replacement',()=>{
+  const noSkill=compare({...ml,draft:stronger.replace(', Machine Learning','')});
+  assert(!noSkill.improved);
+  assert.match(noSkill.issues.join(' '),/Missing skills.*machine learning/i);
+  const noApplied=compare({...ml,draft:stronger.replace('Python tool','tool')});
+  assert(!noApplied.improved);
+  assert.match(noApplied.issues.join(' '),/Examples lost.*Python/);
+  const invented=compare({...ml,draft:ml.text.replace('Python, Machine Learning','Python, Machine Learning, NLP')});
+  assert(invented.after.total>invented.before.total);
+  assert(!invented.improved);
+  assert.match(invented.issues.join(' '),/absent.*NLP/);
+});
+
+test('reject fabricated metrics and unfilled prompts even if overall score would increase',()=>{
+  for(const phrase of ['Reduced runtime by 48%.','Reduced runtime by 48 per cent.','Served 30 users.']){
+    const r=compare({...ml,draft:stronger+'\n'+phrase});
+    assert(r.after.total>r.before.total);
+    assert(!r.improved);
+    assert.match(r.issues.join(' '),/numbers/);
+  }
+  for(const item of ['[insert outcome]', 'TODO', '{{metric}}','___','待补充']){
+    const r=compare({...ml,draft:stronger+'\n'+item,lang:'zh'});
+    assert(!r.improved);
+    assert.match(r.issues.join(' '),/占位符/);
+  }
+  const tricky=compare({...ml,text:ml.text+'\n15 users',draft:stronger+'\nReduced runtime by 15%.'});
+  assert.match(tricky.issues.join(' '),/numbers/);
+});
+
+test('formatting and date presentation alone do not change qualification or create new metrics',()=>{
+  const plain=ml.text+'\nJan 2023 – May 2025\nValues of £1,500 and 20%.';
+  const formatted=stronger.replace('Skills','## **Skills**').replace('Projects','## Projects')
+    .replace('Built a','1. Built a').replace('Tested the','2) Tested the')
+    .replace('Python tool','**Python** tool')+'\n01/2023 – 05/2025\nValues of GBP 1500 and 20 per cent.';
+  const result=compare({...ml,text:plain,draft:formatted});
+  assert.deepEqual(result.issues,[]);
+  assert(result.improved);
+  const tied=compare({...ml,draft:ml.text.replace('Education','## **Education**').replace('Skills','## Skills')});
+  assert(!tied.improved);
+  assert.deepEqual(tied.reasons,[]);
+  assert.deepEqual(tied.before,tied.after);
+  assert.match(tied.issues[0],/unchanged/);
+});
+
+test('guard against abridged CVs and loss of sections or employers even above the score cap',()=>{
+  const shortened=compare({...ml,text:ml.text+'\n'+('Quality assurance and search reliability. '.repeat(22)),draft:stronger});
+  assert.match(shortened.issues.join(' '),/too much/);
+  const section=compare({...ml,text:ml.text+'\nWork Experience\nAcademic Tutor',draft:stronger});
+  assert.match(section.issues.join(' '),/section/);
+  const employer=compare({...ml,text:ml.text+'\nSoftware Engineer | Example Robotics | 2020 – 2024',draft:stronger+'\nEngineer | 2020 – 2024'});
+  assert.match(employer.issues.join(' '),/employer/);
+  assert(!JSON.stringify(employer).includes('Example Robotics'));
+  const compact=compare({...ml,text:ml.text+'\n'+('Quality assurance and search reliability. '.repeat(4)),draft:stronger});
+  assert(compact.improved);
+});
+
+test('guard achievements, dates and technologies beyond advert keyword matches',()=>{
+  for (const claim of ['Measured response times for 500 users.','2021 – 2024','Reduced runtime by 18%.']){
+    const r=compare({...ml,text:ml.text+'\n'+claim,draft:stronger});
+    assert.match(r.issues.join(' '),/missing figures/);
+  }
+  const lost=compare({...ml,text:ml.text+'\nBuilt a prototype adopted by our partners.',draft:stronger});
+  assert.match(lost.issues.join(' '),/outcome/);
+  const invented=compare({...ml,draft:stronger+'\nKubernetes and AWS'});
+  assert.match(invented.issues.join(' '),/New technology claims.*AWS/);
+  const privacy=compare({...ml,text:ml.text+'\n+44 7700 900123\n99 Example Road, London\nme@example.com',draft:stronger});
+  assert.deepEqual(privacy.issues,[]);
+  assert(!JSON.stringify(privacy).includes('900123'));
+});
+
+test('a subject, a pending degree and the target title cannot create credentials',()=>{
+  for(const claim of ['Computer Science graduate with Python skills.', 'BSc Computer Science',
+    'MSc Computer Science', 'Ph.D. in Computer Science', 'AWS Certified Developer']){
+    const r=compare({...ml,draft:stronger+'\n'+claim});
+    assert.match(r.issues.join(' '),/qualification/);
+    assert(!r.improved);
+  }
+  const graduate='Computer Science graduate with Python skills.';
+  const actual=compare({...ml,text:ml.text+'\nBSc Computer Science',draft:stronger+'\n'+graduate+'\nB.Sc. Computer Science'});
+  assert(actual.improved);
+  const ongoing=compare({...ml,text:ml.text+'\nBSc Computer Science (in progress)',draft:stronger+'\n'+graduate});
+  assert.match(ongoing.issues.join(' '),/qualification/);
+  for(const claim of [ml.role,'Senior Software Engineer','Led a team of developers.','Deployed a model to production.']){
+    const r=compare({...ml,draft:stronger+'\n'+claim});
+    assert.match(r.issues.join(' '),/seniority/);
+  }
+  const team=compare({...ml,draft:stronger+'\nWorked with senior engineers on a graduate programme.'});
+  assert.doesNotMatch(team.issues.join(' '),/seniority|qualification/);
 });

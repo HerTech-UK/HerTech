@@ -33,6 +33,9 @@
     mode:'fast', approved:false, frozen:null, appliedAt:0, jobId:'', question:''
   });
   let d=newDraft(), step=0, busy=false, version=0, active='copy', owner='', savedDrafts=[];
+  // A rejected suggestion belongs only to this tab, account and working draft.
+  // Never include it in pack(), saveFile() or the application record.
+  let candidate=null;
   const vault=window.HTVault;
   const blankStorage=()=>({uid:null,on:false,old:null,time:0,problem:''});
   let storage=blankStorage(),dirty=false;
@@ -50,6 +53,7 @@ Presented a chart of peak travel times to a group of students.
 Education
 BSc Computer Science`;
   function reset() {
+    candidate=null;
     d=newDraft(); step=0;  active='copy'; busy=false; version++;
     savedDrafts=[]; owner=''; storage=blankStorage();dirty=false;
   }
@@ -290,15 +294,53 @@ BSc Computer Science`;
       next.scrollIntoView({block:'start'});
     }
   }
+  function inspectCandidate(text) {
+    const options={draft:text,role:d.role,advert:d.ad,lang:tr('en','zh')};
+    const fromOriginal=HTCvScore.compare({...options,text:d.confirmed});
+    const edited=d.copy.trim()!==d.confirmed.trim();
+    const canCompare=d.copy.trim().length>=200&&d.copy.trim().length<=20000;
+    const fromDraft=edited&&canCompare?HTCvScore.compare({...options,text:d.copy}):null;
+    // A rewrite that beats the source can still lose a member's own improvements.
+    const better=fromOriginal.improved&&(!edited||fromDraft?.improved);
+    const review=fromDraft&&!fromDraft.improved?fromDraft:fromOriginal;
+    const notes=review.issues.map(issue=>review.reasons.find(detail=>detail.startsWith(issue))||issue);
+    if(edited&&!canCompare)notes.unshift(tr('Your current draft is outside the scoring length.','当前草稿长度超出可评分范围。'));
+    return {better,original:fromOriginal.before.total,current:fromDraft?.before.total,proposed:fromOriginal.after.total,notes};
+  }
+  function candidatePanel() {
+    const {original,current,proposed,notes}=inspectCandidate(candidate.text);
+    const same=candidate.text===d.confirmed.trim()||candidate.text===d.copy.trim();
+    const fallback=tr('Add a result you can verify. Who used your work and what changed for them?','补充一项可核实的结果。谁使用了你的成果？给对方带来了什么变化？');
+    return `<section id="ht-cv-candidate" aria-labelledby="ht-candidate-title" tabindex="-1">
+      <h3 id="ht-candidate-title">${tr('Your draft is unchanged','已保留当前简历')}</h3>
+      <div class="ht-score-line">
+        <span>${tr('Original','原简历')} <strong>${original}</strong>/100</span>
+        ${current!=null?`<span>${tr('Current draft','当前草稿')} <strong>${current}</strong>/100</span>`:''}
+        ${same?'':`<span>${tr('AI suggestion','AI 候选稿')} <strong>${proposed}</strong>/100</span>`}
+      </div>
+      <ul>${notes.map(msg=>`<li>${esc(msg)}</li>`).join('')}</ul>
+      <p class="ht-small"><b>${tr('What to check next','下一步')}</b> ${esc(candidate.tip||fallback)}</p>
+      ${candidate.free?`<p class="ht-small">${tr('No tailoring credit used.','本次未扣定制额度。')}</p>`:''}
+      ${same?'':`<details><summary>${tr('Read the suggestion','查看候选稿')}</summary><p class="ht-pre">${esc(candidate.text)}</p></details>`}
+      <div class="ht-row">
+        ${button('discard-candidate',tr('Keep my draft','保留当前稿'),'ht-dark')}
+        ${same?'':button('use-candidate',tr('Use suggestion instead','改用候选稿'))}
+      </div>
+    </section>`;
+  }
+  function applyCandidate(text,id) {
+    d.copy=text;d.review=id;d.approved=false;candidate=null;
+  }
   function documents(r) {
     const names=docLabels();
     const scoreState=cvScoreState();
-    const contact=tr('AI tailoring shares the confirmed CV and job advert with Anthropic via HerTech and saves the review to your account. It uses one quick tailoring credit.','AI 定制会通过 HerTech 将已确认的简历和招聘信息交由 Anthropic 处理，保存到账号的简历历史，并使用一次快速定制额度。');
+    const contact=tr('HerTech sends your confirmed CV and advert to Anthropic. A saved review uses one quick tailoring credit. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将已确认的简历和岗位信息交给 Anthropic 处理。保存一次修改记录使用一次快速定制额度。改稿未通过质量检查时保留当前稿。');
     const allow=me && cv.allowFor===me.id && cv.allow && !cv.allow.error;
     return `<div class="ht-grid"><section class="ht-sheet">
       <h2>${tr('Make this application yours','核对与修改申请材料')}</h2>
       <div class="ht-tabs">${Object.entries(names).map(([key,label])=>button('tab',label,'',`data-tab="${key}" aria-pressed="${active===key}"`)).join('')}</div>
       ${scoreState?cvScorePanel(scoreState):''}
+      ${candidate&&active==='copy'&&!r.policy.restricted?candidatePanel():''}
       ${active==='copy' ? (r.policy.restricted
         ? `<p class="ht-warn">${tr('Read the employer’s rules before editing. AI tailoring is unavailable for this job.','雇主限制 AI 使用，请遵守招聘说明并自行编辑。')}</p>`
         : `<div class="ht-assist"><div class="ht-row ht-spread"><b>${icon('spark',17)} ${tr('AI tailoring','AI 定制')}</b>
@@ -375,6 +417,7 @@ BSc Computer Science`;
     </aside>`;
   }
   function studio() {
+    if(candidate&&(candidate.uid!==me?.id||candidate.source!==d||step!==2||candidate.copy!==d.copy))candidate=null;
     const titles=[tr('Role','岗位'),tr('Evidence','经历'),tr('Application','材料'),tr('Interview','面试')];
     const r=step?analyse():null;
     return `<div class="ht-desk">
@@ -545,9 +588,11 @@ BSc Computer Science`;
     if(action==='read'&&!/^https:\/\/[^\s]+$/i.test(d.url.trim()))return tell(tr('Enter a public HTTPS link.','请输入公开 HTTPS 链接。'));
     if(action==='tailor'){
       if(analyse().policy.restricted)return;
+      if(!window.HTCvScore?.compare)return tell(tr('Reload the page to check the quality of the rewrite before tailoring.','请刷新页面加载质量检查，再定制简历。'));
       if(d.confirmed.length<200)return tell(tr('Return to your sources and add at least 200 characters.','请返回原文，补充到至少 200 个字符。'));
       if(d.role.trim().length<2)return tell(tr('Add a job title in the Role step first.','请先在岗位步骤输入职位名称。'));
-      if(!confirm(tr('Replace the CV draft using one AI credit? Your confirmed text and job advert will be sent for review.','使用一次额度并替换当前简历草稿？已确认的经历和招聘原文将发送至 AI 服务。')))return;
+      if(!confirm(tr('Send your confirmed CV and advert for tailoring? This may use one credit. Only a rewrite that passes the quality check will replace your draft automatically.','发送已确认的简历和招聘原文进行定制？本次可能使用一次额度，只有通过质量检查的改稿才会自动替换当前稿。')))return;
+      candidate=null;
     }
     if(action==='save'&&(!d.company.trim()||!d.role.trim()))return tell(tr('Add the company and job title in the Role step.','请先在岗位步骤补充公司与岗位。'));
     busy=true;redraw();
@@ -575,18 +620,37 @@ BSc Computer Science`;
         if(error||!data)throw Error();
         cv.allow=data;cv.allowFor=uid;
         if(!cvCanRun('fast'))return tell(tr('No quick tailoring credits available. You can continue editing here.','暂无快速定制额度，你仍可手动编辑。'));
-        const response=await sb.functions.invoke('cv-review',{body:{cv:d.confirmed,target:d.role.trim(),ad:d.ad,mode:'fast',lang}});
+        const response=await sb.functions.invoke('cv-review',{body:{cv:d.confirmed,target:d.role.trim(),ad:d.ad,mode:'fast',lang,qualityVersion:1}});
         if(!valid())return;
         const item=response.data, text=item?.result?.rewritten_cv;
         if(response.error||!item?.ok||typeof text!=='string'||!text.trim())throw Error();
-        d.copy=text.replace(/^#{1,3}\s+/gm,'').slice(0,40000);d.review=item.id||'';
-        d.approved=false;cv.historyFor='';cv.allow=null;
+        const draft=text.replace(/^#{1,3}[ \t]+/gm,'').trim();
+        if(draft.length<200||draft.length>20000)throw Error();
+        const free=item.quality_hold===true;
+        if(!free&&inspectCandidate(draft).better)applyCandidate(draft,item.id||'');
+        else {
+          const suggestion=item.result?.fixes?.[0]?.suggestion;
+          const tip=typeof suggestion==='string'?suggestion.trim():'';
+          candidate={uid,source:d,copy:d.copy,text:draft,id:item.id||'',free,tip};
+        }
+        if(!free)cv.historyFor='';
+        cv.allow=null;
         const next=await sb.rpc('cv_allowance');
         if(valid()&&!next.error){cv.allow=next.data;cv.allowFor=uid;}
       }
     }catch{
       if(valid())tell(tr('Could not confirm the result. Check your account before trying again. Your edits are still here.','操作结果暂未确认，请先查看账号记录。编辑内容仍保留。'));
-    }finally{if(valid()){busy=false;persist();redraw();}}
+    }finally{
+      if(valid()){
+        busy=false;
+        if(action!=='tailor'||!candidate)persist();
+        redraw();
+        if(action==='tailor'&&candidate&&route().path==='studio'){
+          const panel=document.getElementById('ht-cv-candidate');
+          panel?.focus({preventScroll:true});panel?.scrollIntoView({block:'nearest'});
+        }
+      }
+    }
   }
   const unfinished=text=>!text?.trim()||/\[(?:company|role|Your name|Describe |Explain |Connect )/i.test(text);
   function downloadVersion(){
@@ -608,6 +672,11 @@ BSc Computer Science`;
   function run(action,btn){
     if(busy)return;
     switch(action) {
+      case 'use-candidate':
+        if(!candidate||candidate.uid!==me?.id||candidate.source!==d||candidate.copy!==d.copy||active!=='copy'||step!==2||analyse().policy.restricted)return;
+        if(candidate.text===d.confirmed.trim()||candidate.text===d.copy.trim())return;
+        applyCandidate(candidate.text,candidate.id);persist();redraw();return;
+      case 'discard-candidate':candidate=null;redraw();return;
       case 'score-copy':return refreshCvScore('rescore');
       case 'writing':
       case 'interview': {
@@ -703,6 +772,9 @@ BSc Computer Science`;
   document.addEventListener('input',e=>{
     const el=e.target;if(!el.closest('#ht [data-hv]'))return;
     const k=el.dataset.hv;
+    if(candidate&&['copy','role','company','url','ad','evidence'].includes(k)){
+      candidate=null;document.getElementById('ht-cv-candidate')?.remove();
+    }
     d[k]=el.type==='checkbox'?el.checked:el.value;
     if(k==='copy')refreshCvScore('edit');
     if(k==='practice'){d.frozen.answers[d.focus]=d.practice;app.querySelector(`[data-ht-answer="${d.focus}"]`).textContent=d.practice;}
