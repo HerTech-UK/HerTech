@@ -1,0 +1,114 @@
+#ht-proposed-plans.plans{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+#ht-self-checkout,#ht-payment-stage {
+  --sc-blue:#3047cf;
+  --sc-text:#435174;
+  --sc-stroke:#dce3f5;
+  --sc-glass:rgba(255,255,255,.95);
+  color:var(--ink,#101639);
+  min-width:0;
+  overflow-wrap:anywhere;
+  margin:22px 0;
+  scroll-margin-top:124px;
+}
+#ht-self-checkout:empty,#ht-proposed-plans[hidden],#ht-payment-stage+main {display:none!important}
+:is(#ht-self-checkout,#ht-payment-stage) :is(h1,h2,h3,p){margin:0}
+:is(#ht-self-checkout,#ht-payment-stage) :is(h2,h3){font-size:clamp(20px,2.3vw,25px);line-height:1.25}
+:is(#ht-self-checkout,#ht-payment-stage) button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:42px}
+:is(#ht-self-checkout,#ht-payment-stage) :is(button,a,select):focus-visible{outline:3px solid #6884ff;outline-offset:4px}
+:is(#ht-self-checkout,#ht-payment-stage) button:disabled{cursor:progress}
+:is(#ht-self-checkout,#ht-payment-stage) .sc-row,
+:is(#ht-self-checkout,#ht-payment-stage) .sc-summary,
+#ht-self-checkout :is(.sc-notice,.sc-actions,.sc-foot){
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap
+}
+:is(#ht-self-checkout,#ht-payment-stage) .sc-test{
+  padding:12px 16px;color:#83460f;background:#fff5dc;border:1px solid #f8dc98;
+  border-radius:16px;margin-bottom:14px;font-size:14px;font-weight:550
+}
+#ht-self-checkout .sc-offers,
+#ht-self-checkout .sc-notice,
+#ht-payment-stage {
+  padding:clamp(18px,2.4vw,30px);
+  border-radius:24px;
+  background:var(--sc-glass);
+  border:1px solid #fff;
+  box-shadow:0 10px 38px rgba(35,53,113,.08)
+}
+#ht-self-checkout .sc-notice div[role=status]{flex:1 1 315px;min-width:0}
+:is(#ht-self-checkout,#ht-payment-stage) .sc-test small{display:block;font-size:13px;font-weight:450;margin-top:4px}
+#ht-self-checkout [data-sc-state=setup] h2{margin-block:17px 12px}
+#ht-self-checkout [data-sc-state=setup] p{font-size:15px;line-height:1.6;color:var(--sc-text);margin-bottom:10px}
+#ht-self-checkout [data-sc-state=setup] [role=alert]{color:#8b291d}
+#ht-self-checkout [data-sc-state=setup] .sc-actions{margin-top:18px}
+#ht-self-checkout .sc-notice h2{font-size:20px}
+#ht-self-checkout .sc-notice p{font-size:15px;color:var(--sc-text);line-height:1.55;margin-top:7px}
+#ht-self-checkout .sc-notice:is([data-sc-state=pending],[data-sc-state=unverified]){border-color:#f0cf91}
+#ht-self-checkout .sc-notice[data-sc-state=active] h2{color:#146654}
+#ht-self-checkout .sc-actions{gap:9px;justify-content:start}
+#ht-self-checkout .sc-switch{display:flex;padding:4px;background:#eff2ff;border-radius:22px;gap:3px}
+#ht-self-checkout .sc-switch button{
+  color:#42507b;min-height:34px;background:none;border:0;
+  padding:7px 15px;font-size:14px;box-shadow:none;white-space:normal
+}
+#ht-self-checkout .sc-switch button[aria-pressed=true]{
+  background:white;color:var(--sc-blue);box-shadow:0 2px 6px #3445851c
+}
+#ht-self-checkout .sc-grid{margin-top:23px;display:grid;gap:20px}
+#ht-self-checkout .sc-plan{
+  display:grid;grid-template-columns:minmax(0,1.33fr) minmax(265px,1fr);gap:16px;
+  border-top:1px solid var(--sc-stroke);padding-top:23px
+}
+#ht-self-checkout .sc-details{padding:12px 12px 12px 0}
+#ht-self-checkout .sc-plan .sc-row{justify-content:start;gap:10px}
+#ht-self-checkout .sc-details h3{font-weight:650;font-size:23px}
+#ht-self-checkout .sc-details h3 span{color:var(--sc-blue)}
+#ht-self-checkout .sc-period{font-size:13px;color:var(--sc-text);background:#eff3ff;border-radius:20px;padding:4px 12px}
+#ht-self-checkout .sc-details select{font-size:14px;width:auto;max-width:100%;padding:7px 10px}
+#ht-self-checkout .sc-details ul{
+  list-style:none;display:grid;gap:12px;margin:22px 0 0;padding:0;
+  color:var(--sc-text);font-size:15px;line-height:1.55
+}
+#ht-self-checkout .sc-details li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:11px}
+#ht-self-checkout .sc-details li::before{
+  content:"";display:block;width:10px;height:5px;justify-self:center;margin-top:5px;
+  border:solid var(--sc-blue);border-width:0 0 2px 2px;transform:rotate(-45deg)
+}
+#ht-self-checkout .sc-total{
+  padding:20px 22px;border-radius:19px;
+  background:linear-gradient(119deg,#e7edff 0%,#f3f5ff 66%,#fff4da 115%);
+  display:flex;flex-direction:column;gap:12px
+}
+#ht-self-checkout .sc-price{font-size:15px;line-height:1.25;color:var(--sc-text);display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+#ht-self-checkout .sc-price strong{font-size:clamp(32px,4vw,39px);font-weight:650;letter-spacing:-.045em;color:var(--ink);font-family:var(--display)}
+#ht-self-checkout .sc-terms{color:var(--sc-text);font-size:14px;line-height:1.55;margin-bottom:5px}
+#ht-self-checkout button[data-sc=start]{
+  width:100%;padding:11px 18px;margin-top:auto;
+  display:flex;align-items:center;justify-content:center;gap:12px;font-size:16px
+}
+#ht-self-checkout button[data-sc=start] span{font-size:20px;line-height:1}
+#ht-self-checkout .sc-foot{margin-top:21px;gap:12px}
+#ht-self-checkout .sc-foot p{
+  color:var(--sc-text);font-size:13px;line-height:1.6;flex:1 1 375px
+}
+#ht-self-checkout .sc-foot svg{vertical-align:-3px;margin-right:6px}
+#ht-payment-stage{max-width:1060px;margin:0 auto}
+#ht-payment-stage h1{font-weight:650;font-size:clamp(25px,3vw,32px)}
+#ht-payment-stage h1:focus{outline:0}
+#ht-payment-stage .sc-summary{padding:18px 20px;background:#f0f4ff;border-radius:16px;margin:18px 0}
+#ht-payment-stage .sc-summary strong{font-size:17px}
+#ht-payment-stage .sc-summary p,#ht-payment-stage [role=status]{font-size:14px;color:var(--sc-text);margin-top:6px;line-height:1.55}
+#ht-payment-stage .sc-summary span{display:inline-flex;align-items:center;gap:6px;color:#38458d;font-weight:600}
+#ht-payment-stage .sc-stripe{min-width:0;min-height:260px;background:white}
+@media(max-width:720px){
+  #ht-self-checkout .sc-plan{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:18px}
+  #ht-self-checkout .sc-details{padding:0}
+  #ht-self-checkout .sc-details ul{margin-top:14px;gap:8px}
+  #ht-self-checkout .sc-total{padding:18px}
+  #ht-self-checkout .sc-grid{margin-top:19px}
+  #ht-self-checkout .sc-switch{width:100%}
+  #ht-self-checkout .sc-switch button{flex:1;padding:7px 5px}
+  #ht-self-checkout .sc-foot{margin-top:14px}
+  #ht-payment-stage{padding:16px 0}
+  #ht-payment-stage :is(.sc-row,.sc-summary,.sc-test,[role=status]){margin-inline:14px}
+  #ht-payment-stage .sc-summary{padding:14px;gap:8px}
+}
