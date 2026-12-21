@@ -1,0 +1,46 @@
+/* Existing members' agreed bank transfers, kept separate from the pricing cards. */
+#ht-bank-member:empty,#ht-bank-member :is(p,.htb-details):empty{display:none}
+#ht-bank-member{margin:20px 0;min-width:0;color:var(--ink,#0b1033);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#ht-bank-member *{box-sizing:border-box;min-width:0}
+#ht-bank-member :is(.htb-panel,.htb-retry){padding:22px 26px;background:linear-gradient(120deg,#fff 20%,#f4f6ffed);border:1px solid #fff;border-radius:24px;box-shadow:0 14px 40px #0b103312}
+#ht-bank-member :is(.htb-heading,.htb-actions,.htb-retry,dd){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#ht-bank-member :is(h2,h3,p,dl,dd){margin:0}
+#ht-bank-member h2{font-size:21px;line-height:1.35}
+#ht-bank-member h3{font-size:17px;line-height:1.4}
+#ht-bank-member article{border-top:1px solid #dce3f4;margin-top:16px;padding-top:18px}
+#ht-bank-member .htb-heading span{background:#e9eeff;color:#2c45b9;border-radius:99px;font-size:13px;font-weight:600;padding:5px 12px}
+#ht-bank-member [data-state=paid] .htb-heading span{background:#dcf5e9;color:#12603d}
+#ht-bank-member [data-state=cancelled] .htb-heading span{background:#edf0f6;color:#515c75}
+#ht-bank-member p,#ht-bank-member .htb-retry{font-size:14px;line-height:1.6;color:#435075}
+#ht-bank-member .htb-period{font-size:13px;margin-top:4px}
+#ht-bank-member .htb-summary{display:flex;gap:10px 32px;flex-wrap:wrap;margin:14px 0}
+#ht-bank-member :is(.htb-summary,dt){font-size:13px;line-height:1.5;color:#495676}
+#ht-bank-member .htb-summary strong{display:block;font-size:18px;font-weight:650;color:#19254c}
+#ht-bank-member [data-reference]{font-family:ui-monospace,monospace;letter-spacing:.035em;user-select:all}
+#ht-bank-member .htb-actions{justify-content:flex-start;margin-top:16px}
+#ht-bank-member button{min-height:40px;font-size:14px;font-weight:600;white-space:normal;line-height:1.4}
+#ht-bank-member :is([data-ht-transfer=copy],[data-ht-transfer=refresh]){color:#3048c3;padding:6px 14px;font-size:13px}
+#ht-bank-member .htb-details{margin-top:16px;padding:18px 20px;border-radius:16px;background:white;border:1px solid #dce3f4}
+#ht-bank-member dl{margin:12px 0}
+#ht-bank-member dl>div{display:grid;grid-template-columns:minmax(130px,25%) 1fr;align-items:center;gap:4px 18px;padding:7px 0}
+#ht-bank-member dl>div+div{border-top:1px solid #edf0f8}
+#ht-bank-member dd{flex-wrap:nowrap;font-size:16px;font-weight:600}
+#ht-bank-member dd bdi{user-select:all}
+#ht-bank-member dd button{flex:none}
+#ht-bank-member .htb-warning{background:#fff5de;color:#68450d;border-radius:12px;padding:12px 14px}
+#ht-bank-member [role=status]{margin-top:10px;color:#2d42ab;font-weight:550}
+@media(prefers-reduced-motion:no-preference){
+  #ht-bank-member .htb-details{animation:ht-bank-in .2s ease-out}
+  @keyframes ht-bank-in{from{opacity:0;transform:translateY(-4px)}}
+}
+@media(max-width:590px){
+  #ht-bank-member :is(.htb-panel,.htb-retry){padding:16px}
+  #ht-bank-member h2{font-size:18px}
+  #ht-bank-member .htb-actions button{width:100%}
+  #ht-bank-member .htb-details{padding:14px}
+  #ht-bank-member dl>div{grid-template-columns:minmax(0,1fr)}
+  #ht-bank-member dd{font-size:15px}
+  #ht-bank-member dd button{padding-inline:10px}
+  #ht-bank-member button{min-height:44px}
+}
+@media print{#ht-bank-member{display:none!important}}
