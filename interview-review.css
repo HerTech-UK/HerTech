@@ -1,0 +1,24 @@
+/* Single question rehearsal and side-by-side review. */
+#hi-page .vi-summary{align-items:start}
+#hi-summary:focus{outline:none}
+#hi-page .vi-summary h2{font-size:clamp(21px,2vw,26px);line-height:1.32;font-weight:680;letter-spacing:-.024em}
+#hi-page .vi-summary h3{font-size:16px;margin:20px 0 4px}
+#hi-page .vi-time,#hi-page .vi-evidence small{display:block;font-size:13px;line-height:1.55;color:#536384;margin-top:8px}
+#hi-page .vi-answer{white-space:pre-wrap;color:#222c51;margin:14px 0;line-height:1.68;max-height:320px;overflow:auto}
+#hi-page .vi-next{background:#f0f4ff;border-radius:16px;padding:18px;margin:20px 0 16px}
+#hi-page .vi-next strong{color:#263da9;font-weight:650}
+#hi-page .vi-next p{margin:6px 0 0;color:#232e56}
+#hi-page .vi-buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#hi-page .vi-buttons .primary{width:auto;margin:0;min-height:46px}
+#hi-page .vi-secondary{cursor:pointer;font:inherit;font-size:14px;color:#273fab;background:#fff;border:1px solid #ccd6ff;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:24px;padding:10px 18px;font-weight:590}
+#hi-page .vi-secondary:hover{background:#edf1ff}
+#hi-page .vi-evidence{border-top:1px solid #dce4fa;padding-top:6px;margin-top:20px}
+#hi-page .vi-evidence dl{margin:12px 0}
+#hi-page .vi-evidence dl div{padding:10px 0}
+#hi-page .vi-evidence dt{font-size:14px;color:#182551;font-weight:660}
+#hi-page .vi-evidence dd{margin:5px 0 0;line-height:1.55;font-size:14px;color:#485476}
+#hi-page .vi-evidence dd q{display:block;border-inline-start:3px solid #9eb1ff;padding:3px 12px;color:#252f58}
+#hi-page .vi-evidence dd span{color:#79501b}
+#hi-page .vi-skill,#hi-page .vi-delta{color:#245784;background:#eef7ff;border-radius:14px;padding:11px 14px;font-size:14px;margin:0 0 16px}
+#hi-page .vi-evidence,#hi-page .vi-summary{overflow-wrap:anywhere}
+@media(max-width:650px){#hi-page .vi-buttons>*{flex:1 1 auto}}

@@ -24,7 +24,7 @@ function server(options={}){
   const env={SUPABASE_URL:'https://supabase.invalid',SUPABASE_SERVICE_ROLE_KEY:'service-key',
     ANTHROPIC_API_KEY:'provider-key',ANTHROPIC_MODEL:'test-model',...options.env};
   vm.runInNewContext(code,{
-    Request,Response,AbortSignal,TextDecoder,
+    Request,Response,AbortSignal,TextDecoder,btoa,
     Deno:{env:{get:k=>env[k]},serve:handler=>{handle=handler;}},
     createClient:()=>({
       auth:{getUser:async token=>({data:{user:token==='private-jwt'?{id:'actual-owner',email_confirmed_at:!options.unverified}:null}})},
@@ -36,6 +36,12 @@ function server(options={}){
     async fetch(url,init){
       const body=JSON.parse(init.body);
       calls.push({url,body,redirect:init.redirect});
+      if(url==='https://api.openai.com/v1/audio/speech'){
+        assert.equal(init.headers.Authorization,'Bearer private-speech-test');
+        const mp3=Buffer.concat([Buffer.from('ID3'),Buffer.alloc(160)]);
+        return new Response(options.mp3||mp3,{status:options.speechStatus||200,headers:{'content-type':options.type||'audio/mpeg'}});
+      }
+      if(options.blockOpus&&body.model==='claude-opus-5-5')return new Response('{}',{status:404});
       if(options.status)return new Response('upstream private error',{status:options.status});
       const n=JSON.parse(body.messages[0].content).turns?.length||0;
       return Response.json({stop_reason:options.stop||'end_turn',content:[
@@ -241,4 +247,49 @@ check('reject malformed output, repeated questions and mixed stages without expo
   for(const options of [{text:'bad JSON'},{status:500},{stop:'max_tokens'}])
     assert.deepEqual(await server(options).send(),{status:502,body:{error:'unavailable'}});
   assert.deepEqual(await server({status:404}).send(),{status:503,body:{error:'not_configured'}});
+});
+
+check('an opted-in live interview voices only a validated question after authentication and quota',async()=>{
+  const env={OPENAI_API_KEY:'private-speech-test'};
+  const s=server({env});
+  const {body}=await s.send({voice:true,turns:turns.slice(0,1)});
+  assert.equal(Buffer.from(body.audio,'base64').subarray(0,3).toString(),'ID3');
+  assert.equal(s.reservations.length,1);
+  assert.equal(s.calls.length,2);
+  const r=s.calls[1];
+  assert.equal(r.url,'https://api.openai.com/v1/audio/speech');
+  assert.equal(r.redirect,'error');
+  assert.equal(r.body.voice,'marin');assert.equal(r.body.model,'gpt-4o-mini-tts');
+  assert.match(r.body.instructions,/British English/);
+  assert.equal(r.body.input,'Thank you. '+questions[1]);
+  assert(!JSON.stringify(r.body).includes(turns[0].answer));
+  assert(!JSON.parse(s.calls[0].body.messages[0].content).voice);
+  const blocked=server({env,limit:0});
+  assert.equal((await blocked.send({voice:true})).status,429);
+  assert.equal(blocked.calls.length,0);
+  const standard=server({env});
+  for(const voice of [false,'yes',1,undefined])assert(!(await standard.send({voice})).body.audio);
+  assert(standard.calls.every(c=>c.url.includes('anthropic.com')));
+});
+check('speech service errors, malformed audio and absent credentials keep the interview usable',async()=>{
+  for(const config of [{speechStatus:401},{speechStatus:429},{mp3:Buffer.alloc(500)},{mp3:Buffer.alloc(800000)},{type:'application/json'},{env:{}}]){
+    const s=server({env:{OPENAI_API_KEY:'private-speech-test'},...config});
+    const result=await s.send({voice:true});
+    assert.deepEqual(result.body,{ok:true,...output(0)});
+    assert.equal(s.reservations.length,1);
+  }
+});
+check('only a live final review defaults to Opus, and lack of access keeps the original interviewer available',async()=>{
+  const env={ANTHROPIC_MODEL:undefined,OPENAI_API_KEY:'private-speech-test'};
+  for(const blockOpus of [true,false]){
+    const s=server({env,blockOpus});
+    assert.deepEqual((await s.send({turns,voice:true})).body,{ok:true,...output(3)});
+    assert.deepEqual(s.calls.map(c=>c.body.model),blockOpus?['claude-opus-5-5','claude-sonnet-5-5']:['claude-opus-5-5']);
+    assert.equal(s.reservations.length,1);
+    assert.match(s.calls[0].body.system,/across the whole conversation/);
+    assert.deepEqual(JSON.parse(s.calls[0].body.messages[0].content).turns,turns);
+  }
+  const s=server({env,status:429});
+  assert.equal((await s.send({turns,voice:true})).status,502);
+  assert.equal(s.calls.length,1);
 });

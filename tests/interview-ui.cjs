@@ -67,7 +67,8 @@ async function exercise(browser,width,language){
     await context.addInitScript(fixtures,language);
     await context.route('**/*',route=>{
       const req=route.request(),url=new URL(req.url());
-      const asset=url.origin===origin&&(url.pathname.startsWith('/vendor/interviewer/')||url.pathname==='/vendor/facefinder.bin');
+      const asset=url.origin===origin&&url.pathname==='/vendor/facefinder.bin';
+      if(url.pathname.startsWith('/vendor/interviewer/'))errors.push('Avatar resources must not be requested');
       if(req.method()!=='GET'||(['fetch','xhr'].includes(req.resourceType())&&!asset))errors.push('Unexpected '+req.method()+' to '+url.hostname);
       if(url.origin===origin){
         const file=path.resolve(site,'.'+(url.pathname==='/'?'/index.html':url.pathname));
@@ -97,6 +98,8 @@ async function exercise(browser,width,language){
     };
     const checkEmpty=async()=>{
       await p.locator('#hi-setup').waitFor();
+      assert.equal(await p.locator('#hi-person,#hi-silence,[data-hi=warm-up]').count(),0);
+      assert.doesNotMatch(await p.innerText('#hi-page'),/Eleanor/);
       await p.click('[data-hi=mode-text]');
       assert.equal(await p.inputValue('#hi-role'),'');
       assert.equal(await p.inputValue('#hi-advert'),'');
@@ -118,6 +121,7 @@ async function exercise(browser,width,language){
       await link.click();
       await p.waitForURL(origin+'/#interview');
     }
+    assert.equal(await p.inputValue('#hi-format'),'live');
     await checkEmpty();
     const bar=width<600?'#hp-bottom':'#nav';
     assert(await p.locator(bar+' a[href="#agent"][aria-current="page"]').isVisible());
@@ -136,6 +140,8 @@ async function exercise(browser,width,language){
     await start.click();
     await question.filter({hasText:turns[0].question}).waitFor();
     assert.deepEqual(await calls(),[expected(0)]);
+    assert.equal(await question.getAttribute('lang'),'en-GB');
+    assert.equal(await p.evaluate(()=>qa.spoken),undefined,'The question should stay silent until Read aloud is clicked');
     await p.click('[data-hi=speak]');
     assert.deepEqual(await p.evaluate(()=>qa.spoken),{local:true,lang:'en-GB',text:turns[0].question});
     await p.click('[data-hi=speak]');
@@ -203,6 +209,10 @@ async function exercise(browser,width,language){
     await switchTo(null);
     assert(await p.locator('#hi-setup [data-action="login"]').isVisible());
     assert(!await start.isVisible());
+    assert.equal(await p.locator('[data-hi=warm-up],[data-hi=drill],[data-hi=start-answer]').count(),0);
+    await p.fill('#hi-company','Fenwick Robotics');
+    await p.fill('#hi-role',role);await p.fill('#hi-advert',advert);
+    await p.locator('#hi-setup').evaluate(form=>form.requestSubmit());
     assert.equal((await calls()).length,6);
     await fits('guest');
     assert.deepEqual(errors,[]);

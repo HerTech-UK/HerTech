@@ -1,7 +1,8 @@
 // Run supabase-migration-010-coach.sql before deploying this optional function.
 // Keep JWT verification enabled. ANTHROPIC_API_KEY is required.
 // ANTHROPIC_INTERVIEW_MODEL optionally overrides ANTHROPIC_MODEL for mock interviews only.
-// The provider receives only the consented fields, never the token, account id or full vault.
+// OPENAI_API_KEY optionally voices validated UK questions. No raw audio or transcripts go to the speech API.
+// The interviewer receives only the consented fields, never the token, account id or full vault.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const env=(key:string)=>Deno.env.get(key)||'';
@@ -56,7 +57,7 @@ function actions(evidence:string){
 type MockTurn={question:string,answer:string};
 type CoachInput=
   | {task:'letter'|'answer'|'interview'|'bullet'|'founder',locale:string,fields:Record<string,string>}
-  | {task:'mock',locale:string,fields:{role:string,company?:string,advert:string,turns:MockTurn[]}};
+  | {task:'mock',locale:string,voice:boolean,fields:{role:string,company?:string,advert:string,turns:MockTurn[]}};
 
 // A transcript is user-supplied data, including the previous questions. It must
 // never become a sequence of trusted assistant or system messages.
@@ -87,7 +88,7 @@ async function readInput(req:Request):Promise<CoachInput>{
     const turns=raw.turns.map((turn:MockTurn)=>({
       question:mockText(turn?.question,500),answer:mockText(turn?.answer,2500)
     }));
-    return {task:'mock',locale:raw.lang==='zh'?'Simplified Chinese':'UK English',
+    return {task:'mock',voice:raw.voice===true&&raw.lang==='en',locale:raw.lang==='zh'?'Simplified Chinese':'UK English',
       fields:{role:mockText(raw.role,limits.role),...(company?{company}:{}),advert:mockText(raw.advert,limits.advert,true),turns}};
   }
   if(raw.task==='bullet'){
@@ -149,11 +150,47 @@ function mockInstructions(locale:string,count:number) {
     'In strengths, identify one evidenced action and why it matters for this role. If there is too little evidence, say so.',
     'In improvements, prioritise one unresolved gap and name the evidence that would clarify it. Distinguish an omitted detail from a lack of skill.',
     'In practice, give one short rehearsal exercise using their example, with a concrete way to check progress. Avoid generic advice and do not repeat the last feedback.',
+    'Refer to concrete decisions or results across the whole conversation. Mention at least two distinct turns if evidence permits. Do not repeat the same observation in all three fields.',
+    'For each point identify the relevant example or round. For the next step, show how to make one weak part more specific without inventing any missing evidence.',
     'Use one or two short declarative sentences per report field, up to 700 characters.',
     'Format: {"question":"","feedback":"...","report":{"strengths":"...","improvements":"...","practice":"..."}}'
   ].join('\n');
 }
-function mockReply(raw:string,turns:MockTurn[]){
+// Speech is strictly downstream of authentication, quota and validated output.
+// Never pass an arbitrary client string to the speech endpoint. Audio is returned
+// inline once, with no storage URL or separately callable paid speech route.
+async function voiceQuestion(question:string,round:number):Promise<string|null>{
+  const key=env('OPENAI_API_KEY').trim();
+  if(!key||!question||question.length>350||sensitive(question))return null;
+  const lead=['Thanks for joining me today. ', 'Thank you. ', 'One last question. '][round];
+  if(!lead)return null;
+  try{
+    const response=await fetch('https://api.openai.com/v1/audio/speech',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
+      body:JSON.stringify({model:'gpt-4o-mini-tts',voice:'marin',response_format:'mp3',input:lead+question,
+        instructions:'Speak as a warm, attentive interviewer from the UK. Use natural British English, a measured conversational pace and a short pause before the question. Keep the delivery understated. Read the provided text only.'})
+    });
+    const max=768*1024;
+    if(!response.ok||!response.body||Number(response.headers.get('content-length'))>max||
+       !/^audio\/(?:mpeg|mp3)\b/i.test(response.headers.get('content-type')||'')){
+      await response.body?.cancel();return null;
+    }
+    const reader=response.body.getReader();
+    let length=0,raw='';
+    while(true){
+      const chunk=await reader.read();
+      if(chunk.done)break;
+      const bytes=chunk.value;
+      length+=bytes.length;
+      if(length>max){await reader.cancel();return null;}
+      for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    }
+    if(length<128||(!raw.startsWith('ID3')&&!(raw.charCodeAt(0)===255&&(raw.charCodeAt(1)&224)===224)))return null;
+    return btoa(raw);
+  }catch{return null;}
+}
+async function mockReply(raw:string,turns:MockTurn[],voice:boolean){
   const value=JSON.parse(raw);
   function field(input:unknown,max:number) {
     const text=mockText(input,max);
@@ -179,7 +216,8 @@ function mockReply(raw:string,turns:MockTurn[]){
     improvements:field(value.report?.improvements,700),
     practice:field(value.report?.practice,700)
   }:null;
-  return reply({ok:true,question,feedback,report});
+  const audio=voice&&!done?await voiceQuestion(question,turns.length):null;
+  return reply({ok:true,question,feedback,report,...(audio?{audio}:{})});
 }
 function instructions(task:string,locale:string){
   if(task==='bullet')return [
@@ -232,7 +270,7 @@ function bulletReply(raw:string,evidence:string){
     ||/[\r\n<>[\]{}*@]|[.!?]\s|[^\x20-\x7e£€’–—]/.test(bullet))return clarify();
   const support=/\b(?:assisted|supported|helped|contributed|participated|collaborated)\b|参与|协助|帮助|共同|合作/i;
   if(support.test(source)&&!support.test(bullet))return clarify();
-  const numbers=(s:string)=>s.match(/[£€$]?\d+(?:[.,]\d+)*%?/g)||[];
+  const numbers=(s:string):string[]=>s.match(/[£€$]?\d+(?:[.,]\d+)*%?/g)||[];
   const known=numbers(source);
   for(const n of numbers(bullet)){
     const index=known.indexOf(n);
@@ -276,15 +314,19 @@ function modelRequest(input:CoachInput,model:string){
   const turns=input.task==='mock'?input.fields.turns.length:0;
   const system=input.task==='mock'?mockInstructions(input.locale,turns):instructions(input.task,input.locale);
   // Keep the previous request shape for writing and older model overrides.
-  const sonnetInterview=input.task==='mock'&&model==='claude-sonnet-5-5';
-  const structured=sonnetInterview||model==='claude-haiku-5-5';
+  const advancedInterview=input.task==='mock'&&['claude-sonnet-5-5','claude-opus-5-5'].includes(model);
+  const structured=advancedInterview||model==='claude-haiku-5-5';
   const format=input.task==='mock'?{type:'json_schema',schema:interviewSchema(turns)}:undefined;
   return {model,system,max_tokens:structured?(turns===3?3200:2400):(turns===3?1800:1000),
-    ...(structured?{output_config:{effort:sonnetInterview?'medium':'low',format}}:{}),
+    ...(structured?{output_config:{effort:advancedInterview?'medium':'low',format}}:{}),
     messages:[{role:'user',content:JSON.stringify(input.fields)}]};
 }
 Deno.serve(async(req:Request)=>{
-  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
+  // Publish only the supported playback mode for deployment and client checks.
+  if(req.method==='OPTIONS')return new Response('ok',{headers:{...cors,
+    'Access-Control-Expose-Headers':'X-HerTech-Voice',
+    'X-HerTech-Voice':env('OPENAI_API_KEY').trim()?'ai-speech':'browser'
+  }});
   if(req.method!=='POST')return reply({error:'method'},405);
   if(!/^application\/json\b/i.test(req.headers.get('content-type')||''))return reply({error:'payload'},415);
   const jwt=/^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization')||'')?.[1];
@@ -292,7 +334,11 @@ Deno.serve(async(req:Request)=>{
   const input=await readInput(req).catch(()=>null);
   if(!input)return reply({error:'input'},400);
   const key=serviceKey(),url=env('SUPABASE_URL'),aiKey=env('ANTHROPIC_API_KEY').trim();
-  const model=modelFor(input.task);
+  const baseModel=modelFor(input.task);
+  const liveReview=input.task==='mock'&&input.voice&&input.fields.turns.length===3;
+  // A paused or explicitly customised interview model always wins. Upgrade only the final live review.
+  const model=liveReview&&baseModel==='claude-sonnet-5-5'
+    ?(Deno.env.get('ANTHROPIC_REVIEW_MODEL')?.trim()||'claude-opus-5-5'):baseModel;
   if(!key||!url||!aiKey||!model)return reply({error:'not_configured'},503);
   try {
     const server=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -307,11 +353,18 @@ Deno.serve(async(req:Request)=>{
     const {data:allowed,error}=await server.rpc('take_career_coach_request',{p_member:user.id});
     if(error)return reply({error:'quota_unavailable'},503);
     if(allowed!==true)return reply({error:'limit'},429);
-    const remote=await fetch('https://api.anthropic.com/v1/messages',{
+    const ask=(selected:string)=>fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',signal:AbortSignal.timeout(30000),redirect:'error',
       headers:{'content-type':'application/json','anthropic-version':'2023-06-01','x-api-key':aiKey},
-      body:JSON.stringify(modelRequest(input,model))
+      body:JSON.stringify(modelRequest(input,selected))
     });
+    let remote=await ask(model);
+    // An account may lack access to Opus. Only retry an explicit model rejection,
+    // never ambiguous timeouts, network errors or rate limits.
+    if(model!==baseModel&&[400,403,404].includes(remote.status)){
+      await remote.body?.cancel();
+      remote=await ask(baseModel);
+    }
     if(remote.status===404)return reply({error:'not_configured'},503);
     if(!remote.ok)return reply({error:'unavailable'},502);
     const result=await remote.json();
@@ -320,7 +373,7 @@ Deno.serve(async(req:Request)=>{
       .filter((block:{type:string,text?:string})=>block.type==='text'&&typeof block.text==='string')
       .map((block:{text:string})=>block.text).join('\n').trim();
     if(!suggestion||suggestion.length>5200||privateInfo.test(suggestion))throw Error();
-    if(input.task==='mock')return mockReply(suggestion,input.fields.turns);
+    if(input.task==='mock')return await mockReply(suggestion,input.fields.turns,input.voice);
     if(input.task==='bullet')return bulletReply(suggestion,input.fields.evidence);
     if(input.task==='founder'){
       const {hypothesis,followUp,experiment}=JSON.parse(suggestion);
