@@ -249,13 +249,56 @@ BSc Computer Science`;
     </section>${signals(r)}</div>`;
   }
   const docLabels=()=>({copy:tr('CV','简历'),letter:tr('Cover letter','求职信'),answer:tr('Application answer','申请题')});
+  // Derive scores from this role's source and current CV only. Neither reports
+  // nor draft snapshots belong in the studio's backups or network requests.
+  function cvScoreState(action='render') {
+    if(active!=='copy'||d.confirmed.trim().length<200||!window.HTCvScore?.evaluate||!window.HTCvScoreUI?.render)return '';
+    const copy=d.copy.trim();
+    if(copy.length<200||copy.length>20000)return 'length';
+    if(action!=='rescore'&&copy===d.confirmed.trim()&&!d.review)return 'original';
+    return action==='edit'?'pending':'compared';
+  }
+  function cvScorePanel(state) {
+    const options={role:d.role,advert:d.ad,lang:tr('en','zh')};
+    const evaluate=text=>window.HTCvScore.evaluate({...options,text:text.trim()});
+    const before=evaluate(d.confirmed);
+    const after=state==='compared'?evaluate(d.copy):null;
+    const change=after?after.total-before.total:0;
+    const message=state==='length'?tr('Use 200–20,000 characters for a new score.','草稿需在 200 至 20,000 字符之间才能复评。')
+      :state==='pending'?tr('Draft edited. Re-score below to compare.','草稿已修改，点下方「重新评分」对比。'):'';
+    return `<details id="ht-cv-score" data-state="${state}">
+      <summary><span class="ht-score-line">
+        <span>${tr('Original CV','原简历')} <strong>${before.total}</strong>/100</span>
+        ${after?`<span>${icon('arrow',15)} ${tr('Draft','修改后')} <strong>${after.total}</strong>/100
+          <b>${!change?tr('No change','持平'):change>0?'+'+change:change}</b></span>` : ''}
+        <span class="ht-score-link">${tr('Score breakdown','查看评分详情')}</span>
+      </span>${message?`<span class="ht-small">${message}</span>`:''}</summary>
+      <div>${window.HTCvScoreUI.render({before,after,lang:options.lang,role:d.role})}</div>
+    </details>`;
+  }
+  function refreshCvScore(action) {
+    const editing=action==='edit';
+    const card=app.querySelector('#ht-cv-score'),state=cvScoreState(action);
+    if(!card||!state||(editing&&card.dataset.state===state))return;
+    const open=card.open||!editing;
+    card.outerHTML=cvScorePanel(state);
+    const next=app.querySelector('#ht-cv-score');
+    next.open=open;
+    app.querySelector('[data-ht="score-copy"]').disabled=state==='length';
+    if(!editing){
+      next.querySelector('summary').focus({preventScroll:true});
+      next.scrollIntoView({block:'start'});
+    }
+  }
   function documents(r) {
     const names=docLabels();
+    const scoreState=cvScoreState();
     const contact=tr('AI tailoring shares the confirmed CV and job advert with Anthropic via HerTech and saves the review to your account. It uses one quick tailoring credit.','AI 定制会通过 HerTech 将已确认的简历和招聘信息交由 Anthropic 处理，保存到账号的简历历史，并使用一次快速定制额度。');
     const allow=me && cv.allowFor===me.id && cv.allow && !cv.allow.error;
     return `<div class="ht-grid"><section class="ht-sheet">
       <h2>${tr('Make this application yours','核对与修改申请材料')}</h2>
       <div class="ht-tabs">${Object.entries(names).map(([key,label])=>button('tab',label,'',`data-tab="${key}" aria-pressed="${active===key}"`)).join('')}</div>
+      ${scoreState?cvScorePanel(scoreState):''}
       ${active==='copy' ? (r.policy.restricted
         ? `<p class="ht-warn">${tr('Read the employer’s rules before editing. AI tailoring is unavailable for this job.','雇主限制 AI 使用，请遵守招聘说明并自行编辑。')}</p>`
         : `<div class="ht-assist"><div class="ht-row ht-spread"><b>${icon('spark',17)} ${tr('AI tailoring','AI 定制')}</b>
@@ -264,7 +307,9 @@ BSc Computer Science`;
         :`<p>${active==='answer'?tr('Prompt: How does your experience relate to the role?','示例申请题「你的经历与岗位有何关联？」'):tr('Add a specific reason for choosing this team, then check the letter against your CV.','补充选择该团队的原因，再逐句与原简历核对。')}</p>`}
       ${field(active,names[active]+' · '+(active==='copy'?(d.review?tr('AI draft · verify every change','AI 草稿 · 请核实修改'):tr('Editable source','可编辑原稿')):tr('Editable draft','可编辑草稿')),'',12,40000)}
       <div id="ht-verify" role="status">${verifyNumbers()}</div>
-      <div class="ht-row">${button('clipboard',tr('Copy text','复制全文'))}${button('print',tr('Print / Save PDF','打印 / 保存 PDF'))}</div>
+      <div class="ht-row">
+        ${scoreState?button('score-copy',tr('Re-score CV','重新评分'),'ht-dark',`aria-controls="ht-cv-score" ${scoreState==='length'?'disabled':''}`):''}
+        ${button('clipboard',tr('Copy text','复制全文'))}${button('print',tr('Print / Save PDF','打印 / 保存 PDF'))}</div>
       <details open><summary>${tr('Compare with confirmed evidence','对照已确认的原文')}</summary>
       ${evidenceRows(r)}
       <details><summary>${tr('See all source text','全部原文')}</summary><p class="ht-pre">${esc(d.confirmed)}</p></details></details>
@@ -563,6 +608,7 @@ BSc Computer Science`;
   function run(action,btn){
     if(busy)return;
     switch(action) {
+      case 'score-copy':return refreshCvScore('rescore');
       case 'writing':
       case 'interview': {
         if(analyse().policy.restricted)return tell(tr('This employer restricts AI use. Continue with the local exercises here.','这个岗位限制使用 AI，可继续在工作台进行本地练习。'));
@@ -658,6 +704,7 @@ BSc Computer Science`;
     const el=e.target;if(!el.closest('#ht [data-hv]'))return;
     const k=el.dataset.hv;
     d[k]=el.type==='checkbox'?el.checked:el.value;
+    if(k==='copy')refreshCvScore('edit');
     if(k==='practice'){d.frozen.answers[d.focus]=d.practice;app.querySelector(`[data-ht-answer="${d.focus}"]`).textContent=d.practice;}
     if(['ad','role','company','url'].includes(k)){d.jobChanged=true;d.saved=false;d.approved=false;d.jobId='';}
     if(['copy','answer','letter','evidence','question'].includes(k)){

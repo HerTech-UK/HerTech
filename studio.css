@@ -65,6 +65,17 @@
 #ht .ht-tabs{display:flex;border-bottom:1px solid var(--border)}
 #ht .ht-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;white-space:normal;flex:1;padding:10px 3px}
 #ht .ht-tabs [aria-pressed=true]{color:var(--ht);border-color:var(--ht)}
+#ht #ht-cv-score{border:0;padding:0;min-width:0}
+#ht #ht-cv-score>summary{list-style:none;border:1px solid #d9e1ff;border-radius:14px;background:linear-gradient(110deg,#edf1ff,#fafbff);padding:11px 15px;color:var(--dark)}
+#ht #ht-cv-score>summary::-webkit-details-marker{display:none}
+#ht #ht-cv-score>summary:hover{border-color:#a5b6f6}
+#ht .ht-score-line{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+#ht .ht-score-line strong{font-size:21px;margin-left:4px;color:#263eba}
+#ht .ht-score-line b{padding:3px 6px;border-radius:6px;background:#fff}
+#ht .ht-score-link{display:inline-flex;align-items:center;gap:7px;margin-left:auto;color:#3045bb}
+#ht .ht-score-link:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
+#ht #ht-cv-score[open] .ht-score-link:after{transform:rotate(225deg) translateY(-2px)}
+#ht [data-ht="score-copy"]:disabled{cursor:not-allowed;opacity:.55}
 #ht .ht-assist{background:#f2f5ff;padding:15px;border-radius:14px}
 #ht .ht-assist p{margin-top:8px}
 #ht .ht-storage{margin-top:20px}

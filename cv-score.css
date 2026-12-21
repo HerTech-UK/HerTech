@@ -1,0 +1,170 @@
+/* CV evidence and scores. The same panel fits both the rating and comparison steps. */
+.cv-report{
+  --cr-ink:#121943;
+  --cr-blue:#2d40bc;
+  --cr-sub:#525e83;
+  --cr-pad:clamp(15px,3vw,28px);
+  container:cv-report / inline-size;
+  overflow-wrap:anywhere;
+  font:inherit;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+  color:var(--cr-ink);
+  border:1px solid #dce1fa;
+  border-radius:24px;
+  background:#fff;
+  box-shadow:0 12px 36px rgba(17,34,96,.07);
+}
+.cv-report p,.cv-report h2{margin:0}
+.cv-report-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:16px 20px;
+  padding:22px var(--cr-pad);
+  border-radius:inherit;
+  border-end-start-radius:0;
+  border-end-end-radius:0;
+  background:linear-gradient(115deg,#edf2ff,#f5f6ff 52%,#faf9ff);
+}
+.cv-report-total{
+  display:grid;
+  place-content:center;
+  flex:none;
+  width:102px;
+  aspect-ratio:1;
+  border-radius:50%;
+  color:var(--cr-sub);
+  background:radial-gradient(closest-side,#fff 82%,transparent 84%),conic-gradient(#3c59ee,#7356e8 var(--score),#dce2fa var(--score));
+  text-align:center;
+  font-size:12px;
+}
+.cv-report-total strong{
+  font:700 35px/1.1 var(--display,system-ui);
+  letter-spacing:-.04em;
+  color:var(--cr-ink);
+}
+.cv-report-heading{flex:1 1 180px;min-width:0}
+.cv-report-heading h2{font-size:23px;font-weight:680;line-height:1.23}
+.cv-report-heading p,.cv-report-heading>div{margin-top:4px;font-size:14px;color:var(--cr-sub)}
+.cv-report-heading>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cv-report-focus{
+  flex:1.45 1 270px;
+  min-width:0;
+  padding-inline-start:22px;
+  border-inline-start:1px solid #d4dbf8;
+  font-size:14px;
+}
+.cv-report-focus b{color:var(--cr-blue);font-weight:650}
+.cv-report-focus p{margin-top:5px}
+.cv-report-body{padding:8px var(--cr-pad) 17px}
+.cv-report .cv-report-general{margin:8px 0;font-size:14px;color:var(--cr-blue)}
+.cv-report details{border-bottom:1px solid #e7ebf6}
+.cv-report summary{
+  display:grid;
+  align-items:center;
+  grid-template-columns:minmax(200px,32%) 1fr auto 14px;
+  column-gap:20px;
+  min-height:49px;
+  padding-block:10px;
+  cursor:pointer;
+  list-style:none;
+  font-size:14px;
+}
+.cv-report summary::-webkit-details-marker{display:none}
+.cv-report summary::after{
+  content:"";
+  width:7px;height:7px;
+  justify-self:center;
+  border-right:2px solid;
+  border-bottom:2px solid;
+  color:var(--cr-sub);
+  transform:translateY(-2px) rotate(45deg);
+}
+.cv-report details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.cv-report summary:hover,.cv-report details[open] summary{color:var(--cr-blue)}
+.cv-report summary:focus-visible{outline:3px solid #7489ff;outline-offset:1px;border-radius:6px}
+.cv-report-label{font-weight:620}
+.cv-report-label small{display:inline-block;font-size:12px;font-weight:500;color:var(--cr-sub);margin-inline-start:4px}
+.cv-report-track{position:relative;background:#ebeff9;border-radius:8px;height:7px}
+.cv-report-track span{display:block;border-radius:inherit;height:100%;background:linear-gradient(90deg,#3954e9,#796ae6)}
+.cv-report-track i{
+  position:absolute;
+  top:-2px;
+  width:2px;height:11px;
+  margin-left:-1px;
+  border-radius:2px;
+  background:#19264f;
+  box-shadow:0 0 0 1px white;
+}
+.cv-report-value{
+  grid-column:3;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:6px;
+  color:var(--cr-sub);
+  white-space:nowrap;
+}
+.cv-report-value strong{font-size:16px;min-width:3ch;text-align:end;color:var(--cr-ink)}
+.cv-report-value>span:first-child{text-align:end;min-width:5.5ch}
+.cv-report-delta{
+  display:inline-block;
+  min-width:50px;
+  padding:2px 7px;
+  text-align:center;
+  font-weight:660;
+  font-size:13px;
+  color:#435275;
+  background:#edf0f8;
+  border-radius:99px;
+}
+.cv-report-delta[data-trend=up]{color:#076048;background:#dcf7ec}
+.cv-report-delta[data-trend=down]{color:#94410d;background:#fff0de}
+.cv-report-info{
+  background:#f6f8fe;
+  padding:12px 16px;
+  border-radius:13px;
+  font-size:14px;
+  color:#35416b;
+  margin-bottom:10px;
+}
+.cv-report-info p+p{margin-top:6px}
+.cv-report-info b{font-weight:620;color:var(--cr-ink);margin-inline-end:4px}
+.cv-report-terms{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 7px;margin:15px 0 0;font-size:13px}
+.cv-report-terms b{padding-inline-end:5px;font-weight:640}
+.cv-report-terms span{color:#1d5573;background:#e9f6fc;padding:3px 10px;border-radius:12px}
+.cv-report-terms.missing span{color:#794514;background:#fff3db}
+.cv-report-terms.listed span{color:#454c97;background:#eef0ff}
+.cv-report .cv-report-method{margin-top:14px;color:var(--cr-sub);font-size:13px}
+/* The application studio gives all its native disclosures extra spacing. */
+#ht .cv-report details{border-top:none;padding-top:0}
+#ht .cv-report details>.cv-report-info{margin-top:0!important}
+#ht .cv-report summary{color:inherit;font-weight:400}
+#ht .cv-report .cv-report-heading h2{font-size:21px}
+#ht .cv-report p{font-size:14px}
+#ht .cv-report p.cv-report-method{margin-top:14px;font-size:13px}
+#ht .cv-report p.cv-report-general{margin:8px 0}
+#ht .cv-report :is(.cv-report-heading p,.cv-report-focus p,p+p){margin-top:5px}
+@container cv-report (max-width:670px){
+  .cv-report-focus{flex-basis:100%;border:0;padding:0}
+  .cv-report-head{padding-block:16px;gap:12px}
+  .cv-report-heading{flex-basis:125px}
+  .cv-report-heading h2{font-size:20px}
+  .cv-report-total{width:84px}
+  .cv-report-total strong{font-size:29px}
+  .cv-report summary{grid-template-columns:1fr auto 14px;gap:7px 10px}
+  .cv-report-value{grid-column:2;grid-row:1}
+  .cv-report-track{grid-column:1/-1;grid-row:2;height:5px}
+  .cv-report-track i{height:9px}
+  .cv-report-value strong{min-width:0}
+  .cv-report-value>span:first-child{min-width:0}
+  .cv-report-value{gap:5px}
+  .cv-report-delta{min-width:40px;padding-inline:4px}
+}
+@container cv-report (max-width:350px){
+  .cv-report summary{column-gap:6px}
+  .cv-report-label small{display:block;margin-inline-start:0}
+  .cv-report-value{font-size:13px}
+  .cv-report-value strong{font-size:15px}
+}
