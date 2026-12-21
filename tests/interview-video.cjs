@@ -329,25 +329,27 @@ async function exercise(browser,width,language){
     assert.equal(await duration.inputValue(),'120');
     assert.deepEqual(await duration.locator('option').evaluateAll(list=>list.map(o=>o.value)),['60','90','120','180']);
     await p.fill('#hi-role',role);await p.fill('#hi-advert',advert);
-    await consent.check();
-    await p.locator('#hi-setup').evaluate(form=>form.requestSubmit());
+    assert.equal(await consent.count(),0);
+    await start.click();
     assert.deepEqual(await calls(),[],'Company is required before starting video practice');
     await p.fill('#hi-company',company);
-    assert(!await consent.isChecked()&&await start.isDisabled());
+    assert(await start.isEnabled());
+    await p.locator('#hi-setup').evaluate(form=>form.requestSubmit());
+    assert.deepEqual(await calls(),[],'A form event cannot start a session');
     for(const [field,value] of [['#hi-role',role],['#hi-company',company],['#hi-advert',advert]]){
-      await consent.check();
       await p.fill(field,value+' updated');
-      assert(!await consent.isChecked()&&await start.isDisabled(),'Editing '+field+' must revoke consent');
+      assert.equal(await consent.count(),0);
+      assert(await start.isEnabled());
       await p.fill(field,value);
     }
     for(const mode of ['live','timed']){
-      await consent.check();
       await format.selectOption(mode);
-      assert(!await consent.isChecked()&&await start.isDisabled(),'Changing format must revoke consent');
+      assert.equal(await consent.count(),0);
+      assert(await start.isEnabled());
     }
-    await consent.check();
     await duration.selectOption('90');
-    assert(!await consent.isChecked()&&await start.isDisabled(),'Changing the time limit must revoke consent');
+    assert.equal(await consent.count(),0);
+    assert(await start.isEnabled());
     await duration.selectOption(String(seconds));
     await camera.click();await live();await capture('setup');
     await reply({question:turns[0].question,feedback:'',report:null});
@@ -357,7 +359,6 @@ async function exercise(browser,width,language){
     assert.deepEqual(await calls(),[],'A failed microphone test must not spend quota');
     assert.equal(await p.inputValue('#hi-company'),company);
     await p.evaluate(()=>{qa.denyMic=false;});
-    await consent.check();
     const preflight=await p.evaluate(()=>qa.requests.length);
     await start.click();
     await ready(0);await live();
@@ -437,7 +438,6 @@ async function exercise(browser,width,language){
       const startDefault=async (withMic=true)=>{
         await open();
         await p.fill('#hi-role',role);await p.fill('#hi-company',company);await p.fill('#hi-advert',advert);
-        await consent.check();
         await reply({question:turns[0].question,feedback:'',report:null});
         await start.click();await ready(0,120);
         assert.deepEqual(await p.evaluate(()=>[qa.requests.length,qa.spoken.length,qa.recognisers.length]),[0,0,0]);
@@ -492,7 +492,7 @@ async function exercise(browser,width,language){
       assert.deepEqual(await calls(),[expected(0),expected(1)]);
       assert.deepEqual(await p.evaluate(()=>[qa.requests.length,qa.spoken.length,qa.recognisers.length]),[0,0,0]);
     }
-    console.log('PASS',language,width,'manual UK VI, mic recovery, pause, timer',seconds,'early finish, consent, text fallback and privacy');
+    console.log('PASS',language,width,'manual UK VI, mic recovery, pause, timer',seconds,'early finish, explicit start, text fallback and privacy');
 
     const spokenCall=n=>{
       const call=expected(n);
@@ -509,8 +509,11 @@ async function exercise(browser,width,language){
       if(preview){await camera.click();await live();}
       await reply({...first,audio});
       await p.evaluate(block=>{qa.blockAudio=block;},block);
-      assert(await start.isDisabled());
-      await consent.check();
+      assert.equal(await consent.count(),0);
+      assert(await start.isEnabled());
+      assert.match(await start.innerText(),/mic|开麦/i);
+      assert.equal(await p.locator('#hi-setup a[href="#privacy"]').count(),1);
+      assert.equal(await p.evaluate(()=>qa.recognisers.length),0);
       assert.deepEqual(await calls(),[]);
       await start.click();
       await question.filter({hasText:turns[0].question}).waitFor();
@@ -620,7 +623,7 @@ async function exercise(browser,width,language){
       assert.deepEqual(await calls(),[spokenCall(0),expected(1)],'Switching to text must stop requesting audio');
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS',language,width,'live audio, UK voice fallback, automatic turn-taking, consent, pause, review and rehearsal');
+    console.log('PASS',language,width,'live audio, UK voice fallback, automatic turn-taking, explicit start, pause, review and rehearsal');
   }finally{await context.close();}
 }
 

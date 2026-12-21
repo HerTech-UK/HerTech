@@ -53,6 +53,9 @@
   const clear=()=>`<button type="button" class="hi-link" data-hi="clear">${t('Clear session','清除本次练习')}</button>`;
   function setup(){
     const s=session;
+    const startLabel=s.video&&s.conversation
+      ? t('Join with automatic mic','进入面试并自动开麦')
+      : s.video?t('Join timed interview','进入限时面试'):t('Start practice','开始练习');
     const steps=[
       [t('Set the scene','确定面试方向'),t('Enter a job title. Add the key responsibilities for more specific questions.','填写目标岗位，补充主要职责可以让提问更贴近实际工作。')],
       [t('Answer three questions','回答三道题'),t('Use a real project. Each reply shapes the next question.','用真实经历作答。下一题会结合你的回答和岗位要求。')],
@@ -77,11 +80,9 @@
         <textarea id="hi-advert" name="advert" ${s.video?'required':''} maxlength="3500" rows="4" placeholder="${t('Paste the responsibilities and skills from the job advert. Remove names, contact details and links.','粘贴招聘信息中的职责和技能要求，请移除姓名、联系方式和链接。')}" ${s.busy?'readonly':''}>${esc(s.advert)}</textarea>
         ${!online()?`<p class="hi-notice">${problem('offline')}</p>`:!me?
           `<button type="button" class="primary" data-action="login">${t('Log in to join the interview','登录后进入面试')} ${icon('next')}</button>`:
-          `<label class="hi-check"><input id="hi-consent" type="checkbox" required ${s.consent?'checked':''} ${s.busy?'disabled':''}>
-            <span>${s.video&&s.conversation?t('I agree to automatic mic activation after AI speech. After 5 words, a 7-second pause can end my turn. HerTech sends job details and interview text to Anthropic. OpenAI may voice the questions. Browser speech may run online.','我同意 AI 语音提问后自动开麦。说满 5 个词后停顿 7 秒，或时间用完，会自动发送回答。Anthropic 处理岗位和面试文字，OpenAI 可为题目生成语音，浏览器可能联网转写。'):s.video?t('I agree to send job details and interview text to Anthropic. Each timed answer is sent at the deadline or when I finish early. My browser may process speech online.','我同意将岗位信息和面试问答文字发送至 Anthropic。倒计时结束或提前答完时自动发送，浏览器可能联网处理语音。'):t('I agree to share job details and the interview so far with Anthropic via HerTech each time I send an answer or start practice.','我同意在开始练习和提交回答时，由 HerTech 将岗位信息及问答文字发给 Anthropic。')}</span></label>
-           ${alert()}
-           <button type="submit" class="primary" id="hi-start" ${!s.consent||s.busy?'disabled':''}>${s.busy?t('Preparing your interview…','正在准备面试…'):s.error?t('Try again','重试'):s.video?t('Join interview','进入面试'):t('Start practice','开始练习')} ${icon('next')}</button>`}
-        <small class="hi-quota">${quota()}</small>
+          `${alert()}
+           <button type="button" class="primary" id="hi-start" data-hi="join" ${s.busy?'disabled':''}>${s.busy?t('Preparing your interview…','正在准备面试…'):startLabel} ${icon('next')}</button>`}
+        <small class="hi-quota">${quota()} <a href="#privacy">${t('Interview privacy','面试隐私说明')}</a></small>
       </form>
       ${s.video?room.panel(false):`<aside class="hi-card hi-guide">
         <h2>${t('How it works','练习流程')}</h2>
@@ -286,17 +287,19 @@
     if(code===400||data?.error==='input')return 'input';
     return 'retry';
   }
-  async function submit(){
+  async function submit(joinButton){
     const s=session;
     if(s.drill)return completeDrill(s);
     if(s.busy||s.report||s.owner!==me?.id||!online()||!me||!here())return;
     const first=!s.question;
     if(first){
-      s.role=$('role').value.trim();s.advert=$('advert').value.trim();s.consent=$('consent').checked;
+      // Only an explicit action on the visible join button starts a session.
+      if(!joinButton||joinButton!==$('start')||!joinButton.form?.reportValidity())return;
+      s.role=$('role').value.trim();s.advert=$('advert').value.trim();
       s.company=$('company').value.trim();
       if(s.video){s.conversation=$('format').value==='live';s.duration=Number($('duration').value);}
     }else if(!s.video)s.answer=$('answer').value;
-    if(!s.consent)return;
+    if(!first&&!s.consent)return;
     const invalid=!validText(s.role,160)?'role':s.company.length>120||(s.video&&!s.company)?'company':
       s.advert.length>3500||(s.video&&!s.advert)?'advert':!first&&!validText(s.answer,2500)?'answer':null;
     if(invalid){
@@ -310,10 +313,11 @@
     }
 
     if(session!==s||s.owner!==me?.id||!here())return;
+    if(first)s.consent=true;
     const turns=s.history.map(({question,answer})=>({question,answer}));
     if(!first)turns.push({question:s.question,answer:s.answer.trim()});
     const spoken=s.video&&s.conversation;
-    const body={task:'mock',...(spoken?{voice:true}:{}),lang:'en',role:s.role,...(s.company?{company:s.company}:{}),advert:s.advert,turns,consent:true};
+    const body={task:'mock',...(spoken?{voice:true}:{}),lang:'en',role:s.role,...(s.company?{company:s.company}:{}),advert:s.advert,turns,consent:s.consent};
     stopVoice();room?.stopTest();
     const controller=new AbortController();
     request=controller;
@@ -344,6 +348,7 @@
       clearTimeout(timer);
       if(current()){
         request=null;s.busy=false;
+        if(first&&!s.question)s.consent=false;
         redraw(s.error?'':s.report?'report':'question');
       }
     }
@@ -351,7 +356,7 @@
   document.addEventListener('submit',event=>{
     if(!event.target.matches('#hi-setup,#hi-reply'))return;
     event.preventDefault();
-    if(here()&&$('page')?.contains(event.target))submit();
+    if(event.target.id==='hi-reply'&&here()&&$('page')?.contains(event.target))submit();
   });
   document.addEventListener('input',event=>{
     const field=event.target;
@@ -360,9 +365,6 @@
       field.setCustomValidity('');
       session[field.name]=field.value;
       if(['hi-advert','hi-answer'].includes(field.id))$('count').textContent=field.value.length+' / '+field.maxLength;
-      if(field.id!=='hi-answer'&&$('consent')){
-        session.consent=false;$('consent').checked=false;$('start').disabled=true;
-      }
       if(session.error==='privacy')$('error').hidden=true;
     }
   });
@@ -370,26 +372,21 @@
     if(event.target.id==='hi-format'&&here()&&!session.question&&!session.busy){
       session.conversation=event.target.value==='live';
       if(session.conversation)session.duration=Math.min(session.duration,120);
-      session.consent=false;stopVoice();room.stopTest();redraw('format');return;
+      stopVoice();room.stopTest();redraw('format');return;
     }
     if(event.target.id==='hi-duration'&&here()&&!session.question&&!session.busy){
       session.duration=Number($('duration').value);
-      if($('consent')){session.consent=false;$('consent').checked=false;$('start').disabled=true;}
-      return;
     }
-    if(event.target.id!=='hi-consent'||!here()||session.busy)return;
-    session.consent=event.target.checked;
-    $('start').disabled=!session.consent;
   });
   document.addEventListener('click',event=>{
     const button=event.target.closest('#hi-page [data-hi]');
     if(!button||!here())return;
     switch(button.dataset.hi){
+      case 'join': if(!session.question) return submit(button);break;
       case 'mode-video':case 'mode-text':{
         const enable=button.dataset.hi==='mode-video';
         if(session.drill||session.video===enable||session.report||session.busy||enable&&session.question)break;
         stopVoice();live.reset();room.reset();session.video=enable;session.error='';
-        if(!session.question)session.consent=false;
         redraw();break;
       }
       case 'drill':startDrill(button);break;

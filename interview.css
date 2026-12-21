@@ -26,9 +26,8 @@
 #hi-page textarea{margin-bottom:17px;min-height:124px;resize:vertical}
 #hi-page :is(input,textarea):focus{outline:3px solid #4d62c51a;outline-offset:0;border-color:#677aed}
 #hi-page :is(input,textarea)::placeholder{color:#657395}
-#hi-page .hi-check{display:flex;align-items:flex-start;gap:10px;font-weight:450;color:#354462;font-size:13.5px;margin:0 0 18px;cursor:pointer}
-#hi-consent{width:17px;height:17px;min-height:0;margin:2px 0 0;padding:0;flex:none;accent-color:#344fdd}
 #hi-page .hi-quota{display:block;margin-top:14px;font-size:12.5px}
+#hi-page .hi-quota a{color:#3148bd;white-space:nowrap;text-underline-offset:2px}
 #hi-page .hi-guide ol{list-style:none;padding:0;margin:20px 0 22px;display:grid;gap:19px}
 .hi-guide li{display:flex;align-items:flex-start;gap:13px}
 .hi-guide li>span{display:grid;place-items:center;height:30px;width:30px;flex:none;border-radius:50%;background:#e8edff;color:#3047c6;font-weight:650;font-size:14px}
@@ -78,7 +77,6 @@
   .hi-row{gap:5px}
   #hi-page .hi-row small{font-size:12px}
   #hi-page .hi-guide ol{gap:14px;margin:14px 0}
-  #hi-page .hi-check{font-size:13px}
   #hi-page .hi-links a{font-size:13px}
 }
 
@@ -188,7 +186,6 @@
   #hi-page .hi-visual #hi-setup{padding-block:20px}
   #hi-page .hi-visual label.hi-row{margin-top:12px}
   #hi-page .hi-visual textarea{min-height:94px;height:94px;margin-bottom:12px}
-  #hi-page .hi-visual .hi-check{margin-bottom:12px}
 }
 
 /* Keep the question and answer control together, including on a phone. */
@@ -357,7 +354,6 @@
   #hi-page #hi-format{font-size:16px;padding:10px}
   #hi-page .hi-visual .hi-setup-row{padding-bottom:11px;margin-bottom:11px}
   #hi-page .hi-visual label.hi-row{margin-top:12px}
-  #hi-page .hi-visual .hi-check{margin-bottom:12px}
   #hi-page .hi-tabs{width:100%}
   #hi-page .hi-tabs button{flex:1;padding:8px 4px}
   #hi-page :is(.hi-visual .hi-card,.hi-brief,#hi-room),#hi-page #hi-live #hi-room{padding:18px 16px;border-radius:21px}

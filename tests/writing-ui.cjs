@@ -123,7 +123,7 @@ async function exercise(browser,width,language){
     await openTool('interview','[data-ht=interview]');
     assert.equal(await p.inputValue('#hi-role'),role);
     assert.equal(await p.inputValue('#hi-advert'),advert);
-    assert(!await p.isChecked('#hi-consent'));
+    assert.equal(await p.locator('#hi-consent').count(),0);
     await p.click('#hi-page a[href="#studio"]');
     await openTool('writing','[data-ht=writing]');
     assert.equal(await p.inputValue('#hw-role'),role);

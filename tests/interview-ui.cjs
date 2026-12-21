@@ -103,7 +103,7 @@ async function exercise(browser,width,language){
       await p.click('[data-hi=mode-text]');
       assert.equal(await p.inputValue('#hi-role'),'');
       assert.equal(await p.inputValue('#hi-advert'),'');
-      assert(!await consent.isChecked());
+      assert.equal(await consent.count(),0);
       assert(!await report.isVisible());
       assert(!await question.isVisible());
     };
@@ -129,13 +129,11 @@ async function exercise(browser,width,language){
     await p.fill('#hi-role',role);
     await p.fill('#hi-advert',advert);
     await p.locator('#hi-setup').evaluate(form=>form.requestSubmit());
-    assert.deepEqual(await calls(),[],'No requests before consent');
-    await consent.check();
+    assert.deepEqual(await calls(),[],'Implicit form submission must not start an interview');
     await p.fill('#hi-role','Software engineer');
-    assert(!await consent.isChecked()&&await start.isDisabled(),'Consent must reset after editing the role');
+    assert(await start.isEnabled(),'Editing the role should not require a separate checkbox');
     await p.fill('#hi-role',role);
-    await consent.check();
-    assert.deepEqual(await calls(),[],'Consent alone should not start the interview');
+    assert.deepEqual(await calls(),[],'Editing details should not start the interview');
     await reply({data:{ok:true,question:turns[0].question,feedback:'',report:null}});
     await start.click();
     await question.filter({hasText:turns[0].question}).waitFor();
@@ -194,7 +192,6 @@ async function exercise(browser,width,language){
 
     // Return an old account's in-flight request after the new account starts editing.
     await p.fill('#hi-role',role);
-    await consent.check();
     await reply({data:{ok:true,question:'Private delayed question?',feedback:'',report:null}},true);
     await start.click();
     await p.waitForFunction(()=>!!qa.release);
@@ -205,7 +202,7 @@ async function exercise(browser,width,language){
     await p.evaluate(()=>{qa.release();return new Promise(resolve=>requestAnimationFrame(()=>resolve()));});
     assert.equal(await p.inputValue('#hi-role'),'Product designer');
     assert.doesNotMatch(await p.innerText('#app'),/Private delayed question|Embedded robotics|sensor interfaces/);
-    assert(!await consent.isChecked());
+    assert.equal(await consent.count(),0);
     await switchTo(null);
     assert(await p.locator('#hi-setup [data-action="login"]').isVisible());
     assert(!await start.isVisible());
@@ -216,7 +213,7 @@ async function exercise(browser,width,language){
     assert.equal((await calls()).length,6);
     await fits('guest');
     assert.deepEqual(errors,[]);
-    console.log('PASS',language,width,'interview consent, three questions, retry, report, clear, account isolation and guest gate');
+    console.log('PASS',language,width,'one-click interview start, three questions, retry, report, clear, account isolation and guest gate');
   }finally{await context.close();}
 }
 
