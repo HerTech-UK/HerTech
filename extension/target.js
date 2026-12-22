@@ -36,6 +36,9 @@
     return !!(expected&&actual&&actual.form&&actual.provider===expected.provider&&
       actual.company===expected.company&&actual.job===expected.job);
   }
+  // Tracking parameters and the two Greenhouse hostnames do not identify
+  // different vacancies. Share this identity with both submission paths.
+  const jobKey=job=>job?[job.provider,job.company,job.job].join(':').toLowerCase():'';
   function profile(data){
     const out={};
     for(const name of ['firstName','lastName','email','phone']){
@@ -58,7 +61,7 @@
     const actual=receipt(value);
     return !!(expected&&actual&&actual.provider===expected.provider&&actual.company===expected.company&&actual.job===expected.job);
   }
-  const api=Object.freeze({site,target,matches,receipt,sameReceipt,profile,limit:5*1024*1024});
+  const api=Object.freeze({site,target,jobKey,matches,receipt,sameReceipt,profile,limit:5*1024*1024,batchLimit:10});
   if(typeof module==='object'&&module.exports)module.exports=api;
   else globalThis.HTApplyRules=api;
 })();

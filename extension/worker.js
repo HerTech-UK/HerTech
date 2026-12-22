@@ -19,7 +19,7 @@ async function open(flow,body){
   const job=rules.target(body?.url);
   if(!job||typeof body.pdf!=='string'||!body.pdf.startsWith('JVBERi0')||
      body.pdf.length>Math.ceil(rules.limit/3)*4)return finish(flow,'error');
-  const key=['once',job.provider,job.company,job.job].join(':').toLowerCase();
+  const key='once:'+rules.jobKey(job);
   if(busyJobs.has(key))return finish(flow,'partial',true);
   busyJobs.add(key);
   flow.key=key;
@@ -83,7 +83,16 @@ chrome.runtime.onConnect.addListener(port=>{
     const flow={origin:port};
     flow.timer=setTimeout(()=>finish(flow,flow.attempting?'unconfirmed':flow.tab?'partial':'error'),35000);
     port.onDisconnect.addListener(()=>finish(flow,'error'));
-    port.onMessage.addListener(body=>{if(!flow.closed&&!flow.job)open(flow,body);});
+    port.onMessage.addListener(body=>{
+      if(flow.closed)return;
+      if(body?.type==='stop'){
+        // The submit command may already be on its way. Keep watching for
+        // a receipt in that case rather than reporting a false cancellation.
+        if(!flow.attempting)finish(flow,'partial');
+        return;
+      }
+      if(!flow.job)open(flow,body);
+    });
     return;
   }
   const flow=openTabs.get(sender.tab.id);

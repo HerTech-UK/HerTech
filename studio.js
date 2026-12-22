@@ -426,28 +426,35 @@ BSc Computer Science`;
     return `<p class="ht-warn">${tr('Check these figures against your records. They were not found in your confirmed text.','以下数字未出现在已确认的原文中，请核查。')} ${esc(extra.slice(0,12).join(' · '))}</p>`;
   }
   const videoAvailable=r=>!!window.HTInterview?.start&&!r.policy.restricted;
-  function ticket(){
-    const version=d.frozen,source=d,uid=me?.id||'';
+  function ticket(source=d){
+    const version=source.frozen,uid=me?.id||'';
     if(!version||!window.HTApply)return;
     const existing=interviews.get(version);
     if(existing&&existing.uid===uid)return existing.token;
     // Keep the interview reference out of storage, the URL and model requests.
-    const current=()=>source===d&&d.frozen===version&&step===3&&(me?.id||'')===uid;
+    // An older frozen application can be submitted without making it the
+    // editable draft. Always write its receipt to the originating role.
+    const current=()=>source.frozen===version&&(me?.id||'')===uid&&
+      (source===d?step===3:savedDrafts.includes(source)&&stageOf(source)===3);
+    const restricted=reviewRole(source.ad,source.confirmed,lang).policy.restricted;
     const token=HTApply.bind({
       current,
-      read:()=>({role:d.role,company:d.company,url:d.url,copy:version.copy,
-        letter:version.letter,answer:version.answer,submitted:!!d.appliedAt,
-        sample:d.sample,restricted:analyse().policy.restricted,member:!!uid}),
+      list:()=>[d,...savedDrafts].filter(x=>x.frozen&&!x.sample&&
+        (x===d?step:stageOf(x))===3).map(x=>ticket(x)),
+      read:()=>({role:source.role,company:source.company,url:source.url,copy:version.copy,
+        letter:version.letter,answer:version.answer,submitted:!!source.appliedAt,
+        sample:source.sample,restricted,member:!!uid,jobId:source.jobId,
+        incomplete:unfinished(version.copy)||source.jobChanged||source.copy!==version.copy}),
       link(url){
-        if(!current()||d.sample||d.appliedAt)return;
-        if(d.url&&d.url!==url){d.jobId='';d.saved=false;}
-        d.url=url;persist();
+        if(!current()||source.sample||source.appliedAt)return;
+        if(source.url&&source.url!==url){source.jobId='';source.saved=false;}
+        source.url=url;persist();
       },
       async record(){
-        if(!current()||d.sample||d.appliedAt)return false;
-        const id=d.jobId;
+        if(!current()||source.sample||source.appliedAt)return false;
+        const id=source.jobId;
         if(uid){
-          if(!sb||!d.company.trim()||!d.role.trim())return false;
+          if(!sb||!source.company.trim()||!source.role.trim())return false;
           if(id){
             const patch={status:'applied',applied_on:jobToday()};
             const {data,error}=await sb.from('applications').update(patch)
@@ -456,13 +463,13 @@ BSc Computer Science`;
             const tracked=jobs.listFor===uid&&jobs.list?.find(j=>j.id===id);
             if(tracked)Object.assign(tracked,patch);
           }else{
-            const row=await addApplication({company:d.company.trim(),role:d.role.trim(),url:d.url,
+            const row=await addApplication({company:source.company.trim(),role:source.role.trim(),url:source.url,
               status:'applied',source:'hertech'});
             if(!current()||!row?.id)return false;
-            d.jobId=row.id;d.saved=true;
+            source.jobId=row.id;source.saved=true;
           }
         }
-        d.appliedAt=Date.now();persist();redraw();return true;
+        source.appliedAt=Date.now();persist();redraw();return true;
       }
     });
     interviews.set(version,{uid,token});
@@ -805,6 +812,9 @@ BSc Computer Science`;
   }
   function run(action,btn){
     if(busy)return;
+    if(window.HTApply?.running?.()&& !['bundle','download'].includes(action)){
+      return tell(tr('Finish or stop the application run first.','请先等待投递完成，或停止投递。'));
+    }
     switch(action) {
       case 'local-preview':
       case 'local-locate':
@@ -960,6 +970,7 @@ BSc Computer Science`;
     if(busy)return;
     if(['ht-upload','ht-backup'].includes(e.target.id))return fileChange(e.target);
     if(e.target.id==='ht-roles'&&e.target.value!==''){
+      if(window.HTApply?.running?.()){e.target.value='';return;}
       resume(Number(e.target.value)+1);
     }
   });

@@ -1,46 +1,46 @@
 /* Use the same application card in the interview review and the workspace. */
-:is(#ht,#hi-page) [data-apply-panel] {
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] {
   --ha-blue:#3146cb; --ha-navy:#131c42; --ha-soft:#526185;
   min-width:0;max-width:100%;display:grid;gap:13px;
   padding:clamp(17px,2.5vw,29px);border:1px solid #cfd9fc;border-radius:22px;
-  background:linear-gradient(114deg,#fff 63%,#eef2ff);
+  background:#fff;
   box-shadow:0 9px 32px rgba(37,50,120,.055);color:var(--ha-navy);
   font:15px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;
   overflow-wrap:anywhere;scroll-margin-top:152px;container:apply / inline-size
 }
-:is(#ht,#hi-page) [data-apply-panel] * {min-width:0;box-sizing:border-box}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] * {min-width:0;box-sizing:border-box}
 [data-apply-panel] .ha-head,[data-apply-panel] .ha-row {
   display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px
 }
 [data-apply-panel] .ha-head {justify-content:space-between}
 [data-apply-panel] .ha-head strong {font-size:22px;letter-spacing:-.035em}
 [data-apply-panel] .ha-head span {color:#14594f;font-size:12px;background:#ddf4ed;padding:4px 9px;border-radius:22px;font-weight:650}
-[data-apply-panel] .ha-role {margin-top:-7px;color:#344469;font-weight:580}
+[data-apply-panel] .ha-role {color:#182449;font-size:17px;font-weight:650}
 [data-apply-panel] .ha-note,[data-apply-panel] .ha-foot {color:var(--ha-soft);font-size:14px}
 [data-apply-panel] .ha-foot {border-top:1px solid #dfe6fa;padding-top:11px;font-size:13px}
 [data-apply-panel] .ha-contact {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-:is(#ht,#hi-page) [data-apply-panel] label {display:block;font-size:13px;color:var(--ha-soft);font-weight:600}
-:is(#ht,#hi-page) [data-apply-panel] input {
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] label {display:block;font-size:13px;color:var(--ha-soft);font-weight:600}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] input {
   display:block;width:100%;max-width:100%;background:white;color:var(--ha-navy);font:inherit;font-size:16px;
   margin:5px 0 0;border:1px solid #cad4f1;border-radius:10px;padding:9px 10px;font-weight:450
 }
-:is(#ht,#hi-page) [data-apply-panel] :is(summary,a) {
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] :is(summary,a) {
   padding:0;cursor:pointer;font-size:14px;white-space:normal;overflow-wrap:anywhere;color:#2c44ab;font-weight:650
 }
-:is(#ht,#hi-page) [data-apply-panel] details {margin:0;padding:0;background:none;border:none;font-size:14px;color:var(--ha-soft)}
-:is(#ht,#hi-page) [data-apply-panel] details[open]>*+* {margin-top:9px}
-:is(#ht,#hi-page) [data-apply-panel] .ha-btn {
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] details {margin:0;padding:0;background:none;border:none;font-size:14px;color:var(--ha-soft)}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] details[open]>*+* {margin-top:9px}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-btn {
   display:inline-flex;gap:8px;align-items:center;justify-content:center;cursor:pointer;
   color:#253ca6;font:inherit;font-size:14px;font-weight:650;line-height:1.45;white-space:normal;
   padding:10px 17px;background:#f4f6ff;border:1px solid #d2daf5;border-radius:25px;min-height:42px
 }
-:is(#ht,#hi-page) [data-apply-panel] .ha-main {
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-main {
   color:white;background:var(--ha-blue);padding:12px 22px;border-color:var(--ha-blue);font-size:16px
 }
-:is(#ht,#hi-page) [data-apply-panel] .ha-link {font-size:14px;background:transparent;padding:6px 0;min-height:32px;border:0;text-align:start}
-:is(#ht,#hi-page) [data-apply-panel] .ha-btn:hover {text-decoration:underline}
-:is(#ht,#hi-page) [data-apply-panel] .ha-btn:disabled {opacity:.6;cursor:wait}
-:is(#ht,#hi-page) [data-apply-panel] :focus-visible {outline:3px solid #9aabfc;outline-offset:3px}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-link {font-size:14px;background:transparent;padding:6px 0;min-height:32px;border:0;text-align:start}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-btn:hover {text-decoration:underline}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-btn:disabled {opacity:.6;cursor:wait}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] :focus-visible {outline:3px solid #9aabfc;outline-offset:3px}
 [data-apply-panel] .ha-status:not(:empty) {padding:12px;background:#edf2ff;color:#1c347c;border-radius:12px}
 [data-apply-panel] :is(.ha-row,.ha-status):empty {display:none}
 #ht .ht-video-intro,#ht .ht-text-body {display:grid;gap:15px;justify-items:start}
@@ -70,3 +70,48 @@
 #ht .ha-setup .ha-help {color:#435172;font-weight:400}
 #ht .ha-setup .ha-help summary {color:#2843bc;font-weight:650;cursor:pointer}
 #ht .ha-setup .ha-help a {display:inline-block;margin-top:8px}
+
+/* A shared list across the workspace, interview review and saved jobs. */
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-modes {
+  display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #dbe2f3;gap:8px
+}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-modes button {
+  color:var(--ha-soft);background:transparent;box-shadow:none;border:0;border-radius:0;
+  font:inherit;font-weight:650;padding:9px 0 11px;cursor:pointer;white-space:normal;
+  border-bottom:3px solid transparent;margin-bottom:-1px;min-height:44px
+}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-modes [aria-pressed=true] {
+  border-color:var(--ha-blue);color:var(--ha-blue)
+}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] select {
+  background:#fff;border:1px solid #cad4f1;border-radius:10px;font:inherit;
+  color:var(--ha-navy);font-size:15px;max-width:100%;width:100%;padding:11px 8px;display:block;margin:6px 0 0
+}
+[data-apply-panel] .ha-report {font-weight:650;font-size:15px;font-variant-numeric:tabular-nums}
+[data-apply-panel] .ha-list {border-top:1px solid #e1e6f1}
+[data-apply-panel] .ha-item {
+  display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:start;gap:4px 10px;
+  border-bottom:1px solid #e1e6f1;padding:14px 0;line-height:1.45
+}
+[data-apply-panel] .ha-item small {display:block;color:var(--ha-soft);font-size:13px;margin:3px 0}
+[data-apply-panel] .ha-index {font-size:13px;color:var(--ha-soft);font-variant-numeric:tabular-nums}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-item input[type=checkbox] {
+  width:18px;height:18px;accent-color:var(--ha-blue);cursor:pointer;padding:0;margin:2px 0 0
+}
+[data-apply-panel] .ha-state {max-width:145px;font-size:13px;text-align:end;font-weight:620;color:var(--ha-soft)}
+[data-apply-panel] [data-ha-result=submitted] .ha-state {color:#116151}
+[data-apply-panel] :is([data-ha-result=unconfirmed],[data-ha-result=partial],[data-ha-result=sync]) .ha-state {color:#8a4e08}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-state button {display:block;margin-inline-start:auto;font-size:13px}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-preview pre {
+  white-space:pre-wrap;max-height:250px;overflow:auto;overflow-wrap:anywhere;
+  font:14px/1.6 Inter,"Segoe UI",sans-serif;color:#2c395f;margin:6px 0 0;padding:12px;background:#f6f8fc
+}
+@container apply (max-width:470px) {
+  [data-apply-panel] .ha-item {grid-template-columns:20px minmax(0,1fr)}
+  [data-apply-panel] .ha-state {grid-column:2;text-align:start;display:flex;gap:12px;align-items:center;max-width:100%}
+  [data-apply-panel] .ha-state:empty {display:none}
+}
+.jobs-page .ha-launch {margin-top:18px;border-top:1px solid #dfe6fa;padding-top:18px}
+.jobs-page .ha-launch .actions {margin-top:8px}
+.jobs-page .ha-saved {max-width:850px;margin:0 auto}
+.jobs-page .ha-saved>button {margin:0 0 14px}

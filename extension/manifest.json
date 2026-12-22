@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "HerTech Apply",
-  "version": "0.3.0",
-  "description": "Attach a reviewed CV and optionally submit one approved, complete application. Questions always stay with you.",
+  "version": "0.4.0",
+  "description": "Apply individually or send a reviewed list of applications in order. Extra questions and consent always stay with you.",
   "permissions": ["storage"],
   "background": {
     "service_worker": "worker.js"
