@@ -99,8 +99,6 @@
     const label=s.rows.length?t(shown+' of '+s.rows.length+' skills have examples',s.rows.length+' 项岗位技能中，'+shown+' 项有经历支撑'):t('Review your strongest example','核对最有说服力的经历');
     const handoff=row&&row.kind!=='shown'?t('Only add work you actually did. A similar task using a different tool is valuable too.','只补充实际做过的工作。用其他工具完成过相似任务，也可以按真实工具写。'):'';
     const intro=s.held?t('Draft kept · check the evidence','已保留当前稿，先核对证据'):s.tie?t('Same score · what to add','分数持平，下一步补什么'):t('Match your CV to the job','逐条核对岗位要求');
-    const fresh=s.held?s.candidate:s.text;
-    const differences=fresh!==s.base?difference(s.held?s.text:s.base,fresh):[];
     return `<section data-no-translate data-ca-panel="${s.surface}" class="htca" lang="${lang==='zh'?'zh-CN':'en-GB'}">
       <button class="ca-open" type="button" data-ca="toggle" aria-expanded="${s.open}" aria-controls="htca-${s.surface}">
         <span><b>${intro}</b><small>${label}${row&&row.kind!=='shown'?' · '+esc(row.label)+' '+status(row.kind):''}</small></span>
@@ -108,7 +106,6 @@
       </button>
       <div id="htca-${s.surface}" class="ca-body" ${s.open?'':'hidden'}>
         ${s.agent?.attempts?`<p class="ca-meta">${t('Drafting attempts','生成尝试')} · ${Number(s.agent.attempts)||1}${s.held?t(' · Suggestion not applied',' · 候选稿未写入'):''}</p>`:''}
-        ${differences.length?`<details><summary>${s.held?t('New wording in the suggestion','候选稿中的新表述'):t('New wording in your draft','当前稿中的新表述')}</summary>${differences.map(x=>`<p>${esc(x)}</p>`).join('')}</details>`:''}
         ${row?`<label>${t('Review a requirement','对照岗位要求')}
         <select data-ca-select>${s.rows.map((r,i)=>`<option value="${i}" ${row===r?'selected':''}>${esc(tag(r))}</option>`).join('')}</select></label>
         <div class="ca-pair"><div><b>${t('Job advert','招聘原文')}</b><p>${esc(row.excerpt)}</p></div>

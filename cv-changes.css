@@ -1,0 +1,83 @@
+/* Keep before/after text selectable. The editor can be narrow on a wide screen. */
+[data-cv-changes] {
+  --dc-ink:#121d41; --dc-blue:#354bad; --dc-fade:#526080; --dc-line:#dce3f5;
+  container: cvChanges / inline-size;
+  max-width:100%; min-width:0; margin:14px 0 0; overflow-wrap:anywhere;
+  scroll-margin-top:145px; outline-offset:4px;
+  color:var(--dc-ink); background:white; border:1px solid var(--dc-line);
+  box-shadow:0 5px 18px rgba(40,65,132,.045); border-radius:17px;
+  font:14px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+[data-cv-changes] * {box-sizing:border-box}
+[data-cv-changes] [hidden] {display:none!important}
+[data-cv-changes] :focus-visible {outline:3px solid #8b9dff;outline-offset:-3px}
+[data-cv-changes] .dc-title,
+[data-cv-changes] .dc-head,
+[data-cv-changes] [data-diff-score] {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+[data-cv-changes] .dc-title {justify-content:space-between;padding:16px 18px 0}
+[data-cv-changes] .dc-title>b {font-size:17px;font-weight:740;letter-spacing:-.02em}
+[data-cv-changes] .dc-switch {display:inline-flex;max-width:100%;padding:3px;background:#edf1fb;border-radius:11px}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-switch button {
+  margin:0;padding:7px 10px;min-height:34px;min-width:0;width:auto;white-space:normal;
+  font:600 13px/1.4 Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+  color:#526080;background:none;border:none;border-radius:9px;box-shadow:none;cursor:pointer;
+}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-switch button[aria-pressed=true] {background:white;color:#283da0;box-shadow:0 1px 4px #14227322}
+[data-cv-changes] .dc-head {padding:10px 18px 15px;justify-content:space-between}
+[data-cv-changes] .dc-titles {display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px}
+[data-cv-changes] .dc-titles strong,
+[data-cv-changes] .dc-kind,
+[data-cv-changes] .dc-delta {border-radius:6px;padding:3px 8px;font-size:12px;line-height:1.55;font-weight:700}
+[data-cv-changes] .dc-titles strong {color:#176b5a;background:#e2f7ee}
+[data-cv-changes][data-source=held] .dc-titles strong,
+[data-cv-changes] .dc-delta[data-trend="-1"] {background:#fff0d9;color:#8f450d}
+[data-cv-changes][data-source=manual] .dc-titles strong {background:#eaf0ff;color:var(--dc-blue)}
+[data-cv-changes] .dc-titles span,[data-cv-changes] .dc-number {color:var(--dc-fade);font-size:13px}
+[data-cv-changes] [data-diff-score] {gap:7px;font-size:18px;font-variant-numeric:tabular-nums;line-height:1.4;}
+[data-cv-changes] .dc-delta {color:var(--dc-fade);background:#eff2fa;font-size:13px}
+[data-cv-changes] .dc-delta[data-trend="1"] {color:#116756;background:#e2f7ee}
+[data-cv-changes] .dc-tie {flex-basis:100%;color:var(--dc-fade)}
+[data-cv-changes] .dc-none {padding:9px 18px 16px;color:var(--dc-fade)}
+[data-cv-changes] .dc-none b {display:block;color:var(--dc-ink);margin-bottom:4px}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] details {
+  border:0;border-radius:0;box-shadow:none;min-width:0;margin:0!important;padding:0;background:transparent;
+}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] details>summary {
+  margin:0;padding:0;cursor:pointer;color:var(--dc-blue);line-height:1.55;font-weight:600;font-size:14px;
+}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-breakdown {flex-basis:100%;}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-breakdown ul {margin:7px 0 0!important;padding-left:19px}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-breakdown li {line-height:1.55;color:var(--dc-fade);font-size:13px}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-item>summary {
+  padding:12px 18px;display:flex;align-items:center;gap:9px;color:var(--dc-ink);list-style:none;border-top:1px solid var(--dc-line);
+}
+[data-cv-changes] .dc-item>summary::-webkit-details-marker {display:none}
+[data-cv-changes] .dc-where {min-width:0;flex:1;font-size:15px}
+[data-cv-changes] .dc-number {font-variant-numeric:tabular-nums;font-weight:500}
+[data-cv-changes] .dc-caret {width:9px;height:9px;flex:none;border:solid var(--dc-fade);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin:0 3px}
+[data-cv-changes] .dc-item[open]>summary .dc-caret {transform:translateY(2px) rotate(225deg)}
+[data-cv-changes] .dc-kind {background:#edf0ff;color:var(--dc-blue)}
+[data-cv-changes] [data-diff-row=add] .dc-kind {background:#dff6ef;color:#10634f}
+[data-cv-changes] [data-diff-row=remove] .dc-kind {background:#fff1e8;color:#8f450d}
+[data-cv-changes] [data-diff-row=move] .dc-kind,[data-cv-changes] [data-diff-row=format] .dc-kind {background:#f1f3f8;color:#4e5b75}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-detail {padding:0 18px 16px;margin-top:0!important}
+[data-cv-changes] .dc-pair {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+[data-cv-changes] .dc-pair>div {padding:12px 13px;min-width:0;border-radius:11px;background:#f5f6fa}
+[data-cv-changes] .dc-pair .dc-after {background:#f0f8f7}
+[data-cv-changes] .dc-pair b {display:block;font-size:12px;line-height:1.4;color:var(--dc-fade);margin-bottom:7px}
+[data-cv-changes] .dc-pair .dc-after b {color:#116756}
+[data-cv-changes] .dc-pair [dir=auto] {white-space:pre-wrap;line-height:1.65;max-height:19rem;overflow:auto;font-size:14px}
+[data-cv-changes] .dc-pair mark {color:#632e16;background:#ffe3d3;border-radius:3px}
+[data-cv-changes] .dc-pair .dc-after mark {color:#0d503f;background:#c9f0e3}
+[data-cv-changes] .dc-note {margin-top:10px;color:var(--dc-fade);font-size:14px}
+[data-cv-changes] .dc-note b {font-weight:650;color:var(--dc-ink);margin-right:9px}
+:is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-more>summary {border-top:1px solid var(--dc-line);padding:12px 18px}
+@container cvChanges (max-width: 510px) {
+  [data-cv-changes] .dc-pair {grid-template-columns:minmax(0,1fr)}
+  [data-cv-changes] .dc-title,[data-cv-changes] .dc-head,
+  :is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-item>summary,
+  :is(#ht,#cvReport,#cvCandidate) [data-cv-changes] .dc-detail {padding-inline:12px}
+  [data-cv-changes] .dc-titles {gap:6px}
+  [data-cv-changes] .dc-note b {display:block;margin-bottom:3px}
+}
+@media print {[data-cv-changes]{display:none!important}}

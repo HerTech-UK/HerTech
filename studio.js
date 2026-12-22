@@ -286,12 +286,31 @@ BSc Computer Science`;
       <div>${window.HTCvScoreUI.render({before,after,lang:options.lang,role:d.role})}</div>
     </details>`;
   }
+  function showComparison(){
+    const panel=candidate?document.getElementById('ht-cv-candidate')
+      :app.querySelector('#ht-practice-plan [data-cv-changes="studio"]');
+    if(!panel)return false;
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:'start'});
+    return true;
+  }
+  function changes(){
+    if(!candidate&&sameText(d.copy,d.confirmed))return '';
+    const meta=practiceMeta.get(d);
+    return window.HTCvChanges?.panel({
+      surface:'studio',base:d.confirmed,text:d.copy,role:d.role,advert:d.ad,lang,
+      held:!!candidate,candidate:candidate?.text||'',
+      input:candidate?.input||meta?.input||'',
+      result:candidate?candidate.result:meta?.result||null,
+      source:candidate?'held':meta?.source||'manual'
+    })||'';
+  }
   function practicePlan(state) {
     if(!state||state==='pending'||state==='length')return '';
     const owner=d;
     const props={
       surface:'studio',owner:d,role:d.role,advert:d.ad,base:d.confirmed,text:d.copy,
-      keywords:candidate?.keywords??practiceMeta.get(d)?.keywords,
+      keywords:candidate?.result?.missing_keywords??practiceMeta.get(d)?.keywords,
       apply(next,previous){
         if(busy||owner!==d||step!==2||active!=='copy'||route().path!=='studio'||d.copy!==previous)return false;
         practiceMeta.set(d,{keywords:practiceMeta.get(d)?.keywords});
@@ -299,8 +318,9 @@ BSc Computer Science`;
         persist();redraw();refreshCvScore('rescore');return true;
       }
     };
-    const agent=candidate?candidate.agent:practiceMeta.get(d)?.agent;
-    return (window.HTCvAgent?.panel({...props,agent,held:!!candidate,candidate:candidate?.text||''})||'')
+    const agent=candidate?candidate.result?.agent:practiceMeta.get(d)?.result?.agent;
+    return (candidate?'':changes())
+      +(window.HTCvAgent?.panel({...props,agent,held:!!candidate,candidate:candidate?.text||''})||'')
       +(window.HTRoadmap?.panel(props)||'');
   }
   function refreshCvScore(action,force=false) {
@@ -314,7 +334,7 @@ BSc Computer Science`;
     const next=app.querySelector('#ht-cv-score');
     next.open=open;
     app.querySelector('[data-ht="score-copy"]').disabled=state==='length'||state==='original';
-    if(!editing){
+    if(!editing&&!showComparison()){
       next.querySelector('summary').focus({preventScroll:true});
       next.scrollIntoView({block:'start'});
     }
@@ -325,17 +345,18 @@ BSc Computer Science`;
   function candidatePanel() {
     const {original,current,proposed,notes}=inspectCandidate(candidate.text);
     const same=sameText(candidate.text,d.confirmed)||sameText(candidate.text,d.copy);
+    const comparison=changes();
     const fallback=tr('Add a result you can verify. Who used your work and what changed for them?','补充一项可核实的结果。谁使用了你的成果？给对方带来了什么变化？');
     return `<section id="ht-cv-candidate" aria-labelledby="ht-candidate-title" tabindex="-1">
-      <h3 id="ht-candidate-title">${tr('Your draft is unchanged','已保留当前简历')}</h3>
-      <div class="ht-score-line">
+      <h3 id="ht-candidate-title">${tr('Your draft is unchanged','已保留当前草稿')}</h3>
+      ${candidate.free?`<p class="ht-small">${tr('No tailoring credit used.','本次未扣定制额度。')}</p>`:''}
+      ${comparison||`<div class="ht-score-line">
         <span>${tr('Original','原简历')} <strong>${original}</strong>/100</span>
         ${current!=null?`<span>${tr('Current draft','当前草稿')} <strong>${current}</strong>/100</span>`:''}
         ${same?'':`<span>${tr('AI suggestion','AI 候选稿')} <strong>${proposed}</strong>/100</span>`}
-      </div>
+      </div>`}
       <ul>${notes.map(msg=>`<li>${esc(msg)}</li>`).join('')}</ul>
       <p class="ht-small"><b>${tr('What to check next','下一步')}</b> ${esc(candidate.tip||fallback)}</p>
-      ${candidate.free?`<p class="ht-small">${tr('No tailoring credit used.','本次未扣定制额度。')}</p>`:''}
       ${same?'':`<details><summary>${tr('Read the suggestion','查看候选稿')}</summary><p class="ht-pre">${esc(candidate.text)}</p></details>`}
       <div class="ht-row">
         ${window.HTCvAgent?`<button type="button" class="ht-btn" data-ca-review="studio">${tr('Check the evidence','核对岗位证据')}</button>`:''}
@@ -344,8 +365,8 @@ BSc Computer Science`;
       </div>
     </section>`;
   }
-  function applyCandidate(text,id,keywords,agent) {
-    practiceMeta.set(d,{keywords,agent});
+  function applyCandidate(text,id,result,input,source) {
+    practiceMeta.set(d,{keywords:result?.missing_keywords,result,input,source});
     d.copy=text;d.review=id;d.approved=false;candidate=null;
   }
   function documents(r) {
@@ -618,6 +639,7 @@ BSc Computer Science`;
       candidate=null;
     }
     if(action==='save'&&(!d.company.trim()||!d.role.trim()))return tell(tr('Add the company and job title in the Role step.','请先在岗位步骤补充公司与岗位。'));
+    let stage='allowance';
     busy=true;redraw();
     try{
       if(action==='profile'){
@@ -643,35 +665,51 @@ BSc Computer Science`;
         if(error||!data)throw Error();
         cv.allow=data;cv.allowFor=uid;
         if(!cvCanRun('fast'))return tell(tr('No quick tailoring credits available. You can continue editing here.','暂无快速定制额度，你仍可手动编辑。'));
+        stage='rewrite';
         const response=await sb.functions.invoke('cv-review',{body:{cv:input,target:d.role.trim(),ad:d.ad,mode:'fast',lang,qualityVersion:1}});
         if(!valid())return;
         const item=response.data, text=item?.result?.rewritten_cv;
-        if(response.error||!item?.ok||typeof text!=='string'||!text.trim())throw Error();
+        if(response.error||!item?.ok){
+          const code=response.error?await functionError(response.error):item?.error;
+          if(valid()){
+            cv.allow=null;cv.historyFor='';
+            tell(HTCvFlow.rewriteFailure(code));
+          }
+          return;
+        }
+        if(typeof text!=='string'||!text.trim())throw Error();
         const draft=text.replace(/^#{1,3}[ \t]+/gm,'').trim();
         if(draft.length<200||draft.length>20000)throw Error();
         const free=item.quality_hold===true;
-        if(!free&&inspectCandidate(draft).better)applyCandidate(draft,item.id||'',item.result?.missing_keywords,item.result?.agent);
+        if(!free&&inspectCandidate(draft).better)applyCandidate(draft,item.id||'',item.result,input,'auto');
         else {
           const suggestion=item.result?.fixes?.[0]?.suggestion;
           const tip=typeof suggestion==='string'?suggestion.trim():'';
-          candidate={uid,source:d,copy:d.copy,text:draft,id:item.id||'',free,tip,keywords:item.result?.missing_keywords,agent:item.result?.agent};
+          candidate={uid,source:d,copy:d.copy,text:draft,id:item.id||'',free,tip,input,result:item.result};
         }
+        stage='complete';
         if(!free)cv.historyFor='';
         cv.allow=null;
         const next=await sb.rpc('cv_allowance');
-        if(valid()&&!next.error){cv.allow=next.data;cv.allowFor=uid;}
+        if(!valid())return;
+        if(next.error||!next.data)throw Error();
+        cv.allow=next.data;cv.allowFor=uid;
       }
     }catch{
-      if(valid())tell(tr('Could not confirm the result. Check your account before trying again. Your edits are still here.','操作结果暂未确认，请先查看账号记录。编辑内容仍保留。'));
+      if(!valid())return;
+      if(action!=='tailor')tell(tr('Could not confirm the result. Check your account before trying again. Your edits are still here.','操作结果暂未确认，请先查看账号记录。编辑内容仍保留。'));
+      else if(stage==='complete')tell(tr('Suggestion received. Your remaining credits could not be refreshed.','已收到建议稿，剩余额度暂时无法刷新。'));
+      else if(stage==='allowance')tell(tr('Your allowance could not be checked. No CV was sent.','暂时无法查询额度，本次未发送简历。'));
+      else {
+        cv.allow=null;cv.historyFor='';
+        tell(HTCvFlow.rewriteFailure());
+      }
     }finally{
       if(valid()){
         busy=false;
         if(action!=='tailor'||!candidate)persist();
         redraw();
-        if(action==='tailor'&&candidate&&route().path==='studio'){
-          const panel=document.getElementById('ht-cv-candidate');
-          panel?.focus({preventScroll:true});panel?.scrollIntoView({block:'nearest'});
-        }
+        if(stage==='complete'&&route().path==='studio')showComparison();
       }
     }
   }
@@ -698,7 +736,7 @@ BSc Computer Science`;
       case 'use-candidate':
         if(!candidate||candidate.uid!==me?.id||candidate.source!==d||candidate.copy!==d.copy||active!=='copy'||step!==2||analyse().policy.restricted)return;
         if(sameText(candidate.text,d.confirmed)||sameText(candidate.text,d.copy))return;
-        applyCandidate(candidate.text,candidate.id,candidate.keywords,candidate.agent);persist();redraw();return;
+        applyCandidate(candidate.text,candidate.id,candidate.result,candidate.input,'chosen');persist();redraw();showComparison();return;
       case 'discard-candidate':candidate=null;redraw();return;
       case 'score-copy':return refreshCvScore('rescore');
       case 'writing':
@@ -804,7 +842,7 @@ BSc Computer Science`;
     }
     d[k]=el.type==='checkbox'?el.checked:el.value;
     if(k==='copy'){
-      if(practiceMeta.get(d)?.agent)practiceMeta.set(d,{keywords:practiceMeta.get(d).keywords});
+      if(practiceMeta.get(d)?.source)practiceMeta.set(d,{keywords:practiceMeta.get(d).keywords});
       refreshCvScore('edit',held);
     }
     if(k==='practice'){d.frozen.answers[d.focus]=d.practice;app.querySelector(`[data-ht-answer="${d.focus}"]`).textContent=d.practice;}
