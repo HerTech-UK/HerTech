@@ -1,0 +1,80 @@
+/* One shared plan in CV review, the application studio and My plan. */
+#ht-practice-plan:empty,.rp [hidden]{display:none!important}
+.rp[data-rp]{--rp-ink:#121e46;--rp-muted:#4b5b80;--rp-brand:#3049cb;--rp-line:#dae0f8;
+  max-width:100%;min-width:0;border:1px solid var(--rp-line);border-radius:18px;overflow:hidden;
+  background:#fff;color:var(--rp-ink);font:15px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere;
+  scroll-margin-block-start:130px;container-type:inline-size}
+#cvReport .rp,.rp[data-rp=today]{margin-block:18px}
+#ht .rp,.rp[data-rp=studio]{border-radius:14px}
+.rp[data-rp] :is(button,select,input,textarea){box-sizing:border-box;font:inherit;letter-spacing:normal;max-width:100%;margin:0;min-width:0}
+.rp[data-rp] :is(a,button,input,textarea,select):focus-visible{outline:3px solid #8299fa;outline-offset:2px}
+.rp[data-rp] .rp-header{display:flex;gap:13px;align-items:center;width:100%;padding:16px 18px;text-align:left;
+  border:none;background:linear-gradient(110deg,#f3f6ff,#f7faff 63%,#fff9ec);border-radius:0;color:var(--rp-ink);
+  box-shadow:none;cursor:pointer;line-height:1.45;white-space:normal}
+.rp[data-rp] .rp-header:hover{background:#eef3ff}
+.rp[data-rp] .rp-header:focus-visible{outline-offset:-4px}
+.rp[data-rp] .rp-header :is(strong,svg){flex:none;color:var(--rp-brand);font-size:14px}
+.rp[data-rp] .rp-header span{flex:1 1 auto;min-width:0}
+.rp[data-rp] small,.rp[data-rp] .rp-note{display:block;font-size:13px;line-height:1.5;color:var(--rp-muted);font-weight:450}
+.rp[data-rp] .rp-header small{margin-top:3px}
+.rp[data-rp] .rp-body,.rp[data-rp] .rp-proof{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;padding:20px;background:white}
+.rp[data-rp] .rp-proof{background:#f5f7ff;border-radius:12px;padding:14px}
+.rp[data-rp] .rp-preview{white-space:pre-wrap;border-left:3px solid #4359d0;padding:10px 12px;background:white}
+.rp[data-rp] :is(label,blockquote,p,li,h3,ol){margin:0;padding:0;font-size:14px;line-height:1.55;letter-spacing:normal}
+.rp[data-rp] :is(h3,.rp-header b){font-size:16px;color:var(--rp-ink);font-weight:700}
+.rp[data-rp] :is(blockquote,p),#ht .rp[data-rp] p{font-size:14px;color:var(--rp-muted)}
+.rp[data-rp] blockquote{border-left:3px solid #c2ccfc;padding-inline:10px;background:none}
+.rp[data-rp] blockquote b{color:var(--rp-brand);margin-right:5px}
+.rp[data-rp] .rp-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.rp[data-rp] label{display:grid;min-width:0;gap:5px;color:var(--rp-ink);font-weight:600}
+.rp[data-rp] :is(select,textarea,input:not([type=checkbox])){display:block;width:100%;box-sizing:border-box;
+  border:1px solid #cdd5f0;border-radius:10px;min-height:42px;padding:9px;color:var(--rp-ink);background-color:white;
+  font-size:14px;font-weight:450;line-height:1.5;white-space:normal;resize:vertical}
+.rp[data-rp] select{width:100%;text-overflow:ellipsis;white-space:nowrap;padding-right:24px;cursor:pointer}
+.rp[data-rp] .rp-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none}
+.rp[data-rp] .rp-steps li{min-width:0;margin:0;padding:13px;border:1px solid #e1e6fa;background:#fbfcff;border-radius:13px}
+.rp[data-rp] .rp-steps li.next{border-color:#afbcff;background:#f4f6ff}
+.rp[data-rp] .rp-steps li.done{border-color:#ceebe3;background:#f5fcfa}
+.rp[data-rp] .rp-steps li p{margin-top:6px}
+.rp[data-rp] .rp-steps li a{display:inline-block;margin-top:8px}
+.rp[data-rp] .rp-steps label,.rp[data-rp] .rp-confirm{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
+.rp[data-rp] input[type=checkbox]{flex-shrink:0;width:18px;height:18px;accent-color:var(--rp-brand);margin-top:2px;cursor:pointer}
+.rp[data-rp] .rp-time,.rp[data-rp] .rp-foot,.rp[data-rp] .rp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rp[data-rp] .rp-time{justify-content:space-between}
+.rp[data-rp] .rp-time span{font-variant-numeric:tabular-nums;font-weight:600;color:var(--rp-brand);font-size:14px}
+.rp[data-rp] .rp-foot{border-top:1px solid #e6eaff;padding-top:9px;gap:5px 15px}
+.rp[data-rp] .rp-foot>:last-child{margin-left:auto}
+.rp[data-rp] a,#ht .rp[data-rp] a{font-size:14px;color:var(--rp-brand);text-decoration:none;font-weight:600}
+.rp[data-rp] a:hover,.rp[data-rp] .rp-button.link:hover{text-decoration:underline}
+.rp[data-rp] .rp-button{width:auto;min-height:42px;display:inline-flex;justify-content:center;align-items:center;
+  box-shadow:none;background:#fff;color:#192956;border:1px solid #d5ddf4;border-radius:11px;cursor:pointer;
+  padding:9px 15px;font-size:14px;font-weight:600;line-height:1.45;white-space:normal}
+.rp[data-rp] .rp-button:hover{background:#f4f6ff}
+.rp[data-rp] .rp-button.solid{background:#233aaf;color:white;border-color:#233aaf}
+.rp[data-rp] .rp-button.solid:hover{background:#162884}
+.rp[data-rp] .rp-button:disabled{opacity:.55;cursor:default}
+.rp[data-rp] .rp-button.link{color:var(--rp-brand);padding:4px 0;border:none;min-height:34px;background:none}
+.rp[data-rp] [data-rp-error]{color:#913a18}
+.rp[data-rp] [data-rp-error]:empty{display:none}
+@container (max-width:720px){
+  .rp[data-rp] .rp-steps{grid-template-columns:1fr}
+  .rp[data-rp] .rp-steps label span{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+  .rp[data-rp] .rp-steps li :is(p,a){margin-left:27px}
+  .rp[data-rp] .rp-body{padding:15px}
+}
+@container (max-width:420px){
+  .rp[data-rp] .rp-header{padding:13px;gap:8px}
+  .rp[data-rp] .rp-header svg{display:none!important}
+  .rp[data-rp] .rp-header :is(b,strong){font-size:14px}
+  .rp[data-rp] .rp-controls{grid-template-columns:minmax(0,1fr)}
+  .rp[data-rp] .rp-actions .rp-button{flex:1 1 100%}
+  .rp[data-rp] .rp-foot>:last-child{margin-left:0}
+  .rp[data-rp] .rp-body{padding:12px}
+  .rp[data-rp] .rp-steps li{padding:10px}
+  .rp[data-rp] :is(select,textarea,input:not([type=checkbox])){font-size:16px}
+}
+#ht .rp select{width:100%;max-width:100%;min-width:0;font-size:14px}
+#ht .rp .rp-header{font-size:15px}
+#ht .rp .rp-button{font-size:14px}
+.rp[data-rp] .rp-note{margin:0}
+@media print{.rp[data-rp]{display:none!important}}

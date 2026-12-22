@@ -36,6 +36,8 @@
   // A rejected suggestion belongs only to this tab, account and working draft.
   // Never include it in pack(), saveFile() or the application record.
   let candidate=null;
+  // Private to this tab and role. Never restore a previous sharing decision.
+  const practiceMeta=new WeakMap();
   const vault=window.HTVault;
   const blankStorage=()=>({uid:null,on:false,old:null,time:0,problem:''});
   let storage=blankStorage(),dirty=false;
@@ -53,6 +55,7 @@ Presented a chart of peak travel times to a group of students.
 Education
 BSc Computer Science`;
   function reset() {
+    window.HTRoadmap?.reset('studio');
     candidate=null;
     d=newDraft(); step=0;  active='copy'; busy=false; version++;
     savedDrafts=[]; owner=''; storage=blankStorage();dirty=false;
@@ -280,12 +283,28 @@ BSc Computer Science`;
       <div>${window.HTCvScoreUI.render({before,after,lang:options.lang,role:d.role})}</div>
     </details>`;
   }
+  function practicePlan(state) {
+    if(!state||state==='pending'||state==='length')return '';
+    const owner=d;
+    return window.HTRoadmap?.panel({
+      surface:'studio',owner:d,role:d.role,advert:d.ad,base:d.confirmed,text:d.copy,
+      keywords:candidate?.keywords??practiceMeta.get(d)?.keywords,
+      apply(next,previous){
+        if(busy||owner!==d||step!==2||active!=='copy'||route().path!=='studio'||d.copy!==previous)return false;
+        practiceMeta.set(d,{...practiceMeta.get(d),project:true});
+        d.copy=next;d.approved=false;candidate=null;
+        persist();redraw();refreshCvScore('rescore');return true;
+      }
+    })||'';
+  }
   function refreshCvScore(action) {
     const editing=action==='edit';
     const card=app.querySelector('#ht-cv-score'),state=cvScoreState(action);
     if(!card||!state||(editing&&card.dataset.state===state))return;
     const open=card.open||!editing;
     card.outerHTML=cvScorePanel(state);
+    const plan=app.querySelector('#ht-practice-plan');
+    if(plan)plan.innerHTML=practicePlan(state);
     const next=app.querySelector('#ht-cv-score');
     next.open=open;
     app.querySelector('[data-ht="score-copy"]').disabled=state==='length';
@@ -295,17 +314,7 @@ BSc Computer Science`;
     }
   }
   function inspectCandidate(text) {
-    const options={draft:text,role:d.role,advert:d.ad,lang:tr('en','zh')};
-    const fromOriginal=HTCvScore.compare({...options,text:d.confirmed});
-    const edited=d.copy.trim()!==d.confirmed.trim();
-    const canCompare=d.copy.trim().length>=200&&d.copy.trim().length<=20000;
-    const fromDraft=edited&&canCompare?HTCvScore.compare({...options,text:d.copy}):null;
-    // A rewrite that beats the source can still lose a member's own improvements.
-    const better=fromOriginal.improved&&(!edited||fromDraft?.improved);
-    const review=fromDraft&&!fromDraft.improved?fromDraft:fromOriginal;
-    const notes=review.issues.map(issue=>review.reasons.find(detail=>detail.startsWith(issue))||issue);
-    if(edited&&!canCompare)notes.unshift(tr('Your current draft is outside the scoring length.','当前草稿长度超出可评分范围。'));
-    return {better,original:fromOriginal.before.total,current:fromDraft?.before.total,proposed:fromOriginal.after.total,notes};
+    return HTCvFlow.checkRewrite({text:d.confirmed,role:d.role,advert:d.ad},d.copy,text,practiceMeta.get(d)?.project);
   }
   function candidatePanel() {
     const {original,current,proposed,notes}=inspectCandidate(candidate.text);
@@ -328,18 +337,22 @@ BSc Computer Science`;
       </div>
     </section>`;
   }
-  function applyCandidate(text,id) {
+  function applyCandidate(text,id,keywords) {
+    practiceMeta.set(d,{...practiceMeta.get(d),keywords});
     d.copy=text;d.review=id;d.approved=false;candidate=null;
   }
   function documents(r) {
     const names=docLabels();
     const scoreState=cvScoreState();
-    const contact=tr('HerTech sends your confirmed CV and advert to Anthropic. A saved review uses one quick tailoring credit. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将已确认的简历和岗位信息交给 Anthropic 处理。保存一次修改记录使用一次快速定制额度。改稿未通过质量检查时保留当前稿。');
+    const contact=practiceMeta.get(d)?.project
+      ?tr('Check your current CV, including projects and manual edits. Only after confirmation will it go to Anthropic with the role and advert. A saved review uses one quick tailoring credit.','请先检查当前简历中的项目和手动修改。确认后才会将整份当前稿、岗位和招聘原文发送给 Anthropic。保存一次修改记录使用一次快速定制额度。')
+      :tr('HerTech sends your confirmed CV and advert to Anthropic. A saved review uses one quick tailoring credit. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将已确认的简历和岗位信息交给 Anthropic 处理。保存一次修改记录使用一次快速定制额度。改稿未通过质量检查时保留当前稿。');
     const allow=me && cv.allowFor===me.id && cv.allow && !cv.allow.error;
     return `<div class="ht-grid"><section class="ht-sheet">
       <h2>${tr('Make this application yours','核对与修改申请材料')}</h2>
       <div class="ht-tabs">${Object.entries(names).map(([key,label])=>button('tab',label,'',`data-tab="${key}" aria-pressed="${active===key}"`)).join('')}</div>
       ${scoreState?cvScorePanel(scoreState):''}
+      ${scoreState? `<div id="ht-practice-plan">${practicePlan(scoreState)}</div>`:''}
       ${candidate&&active==='copy'&&!r.policy.restricted?candidatePanel():''}
       ${active==='copy' ? (r.policy.restricted
         ? `<p class="ht-warn">${tr('Read the employer’s rules before editing. AI tailoring is unavailable for this job.','雇主限制 AI 使用，请遵守招聘说明并自行编辑。')}</p>`
@@ -586,12 +599,17 @@ BSc Computer Science`;
     const uid=me.id,ticket=version,current=d;
     const valid=()=>version===ticket&&me?.id===uid&&current===d;
     if(action==='read'&&!/^https:\/\/[^\s]+$/i.test(d.url.trim()))return tell(tr('Enter a public HTTPS link.','请输入公开 HTTPS 链接。'));
+    const project=practiceMeta.get(d)?.project;
+    const input=project?d.copy.trim():d.confirmed;
     if(action==='tailor'){
       if(analyse().policy.restricted)return;
-      if(!window.HTCvScore?.compare)return tell(tr('Reload the page to check the quality of the rewrite before tailoring.','请刷新页面加载质量检查，再定制简历。'));
+      if(!window.HTCvScore?.compare||!window.HTCvFlow?.checkRewrite)return tell(tr('Reload the page to check the quality of the rewrite before tailoring.','请刷新页面加载质量检查，再定制简历。'));
       if(d.confirmed.length<200)return tell(tr('Return to your sources and add at least 200 characters.','请返回原文，补充到至少 200 个字符。'));
       if(d.role.trim().length<2)return tell(tr('Add a job title in the Role step first.','请先在岗位步骤输入职位名称。'));
-      if(!confirm(tr('Send your confirmed CV and advert for tailoring? This may use one credit. Only a rewrite that passes the quality check will replace your draft automatically.','发送已确认的简历和招聘原文进行定制？本次可能使用一次额度，只有通过质量检查的改稿才会自动替换当前稿。')))return;
+      if(project){
+        if(input.length<200||input.length>20000)return tell(tr('Use 200–20,000 characters in your current CV.','当前简历应为 200 至 20,000 个字符。'));
+        if(!HTCvFlow.confirmProject())return;
+      }else if(!confirm(tr('Send your confirmed CV and advert for tailoring? This may use one credit. Only a rewrite that passes the quality check will replace your draft automatically.','发送已确认的简历和招聘原文进行定制？本次可能使用一次额度，只有通过质量检查的改稿才会自动替换当前稿。')))return;
       candidate=null;
     }
     if(action==='save'&&(!d.company.trim()||!d.role.trim()))return tell(tr('Add the company and job title in the Role step.','请先在岗位步骤补充公司与岗位。'));
@@ -620,18 +638,18 @@ BSc Computer Science`;
         if(error||!data)throw Error();
         cv.allow=data;cv.allowFor=uid;
         if(!cvCanRun('fast'))return tell(tr('No quick tailoring credits available. You can continue editing here.','暂无快速定制额度，你仍可手动编辑。'));
-        const response=await sb.functions.invoke('cv-review',{body:{cv:d.confirmed,target:d.role.trim(),ad:d.ad,mode:'fast',lang,qualityVersion:1}});
+        const response=await sb.functions.invoke('cv-review',{body:{cv:input,target:d.role.trim(),ad:d.ad,mode:'fast',lang,qualityVersion:1}});
         if(!valid())return;
         const item=response.data, text=item?.result?.rewritten_cv;
         if(response.error||!item?.ok||typeof text!=='string'||!text.trim())throw Error();
         const draft=text.replace(/^#{1,3}[ \t]+/gm,'').trim();
         if(draft.length<200||draft.length>20000)throw Error();
         const free=item.quality_hold===true;
-        if(!free&&inspectCandidate(draft).better)applyCandidate(draft,item.id||'');
+        if(!free&&inspectCandidate(draft).better)applyCandidate(draft,item.id||'',item.result?.missing_keywords);
         else {
           const suggestion=item.result?.fixes?.[0]?.suggestion;
           const tip=typeof suggestion==='string'?suggestion.trim():'';
-          candidate={uid,source:d,copy:d.copy,text:draft,id:item.id||'',free,tip};
+          candidate={uid,source:d,copy:d.copy,text:draft,id:item.id||'',free,tip,keywords:item.result?.missing_keywords};
         }
         if(!free)cv.historyFor='';
         cv.allow=null;
@@ -675,7 +693,7 @@ BSc Computer Science`;
       case 'use-candidate':
         if(!candidate||candidate.uid!==me?.id||candidate.source!==d||candidate.copy!==d.copy||active!=='copy'||step!==2||analyse().policy.restricted)return;
         if(candidate.text===d.confirmed.trim()||candidate.text===d.copy.trim())return;
-        applyCandidate(candidate.text,candidate.id);persist();redraw();return;
+        applyCandidate(candidate.text,candidate.id,candidate.keywords);persist();redraw();return;
       case 'discard-candidate':candidate=null;redraw();return;
       case 'score-copy':return refreshCvScore('rescore');
       case 'writing':
@@ -732,7 +750,10 @@ BSc Computer Science`;
         const changed=d.confirmed!==d.evidence.trim()||d.jobChanged;
         if(changed&&d.copy&&!confirm(tr('Sources changed. Rebuild the drafts? Download a backup first to keep previous edits.','原文有变动，重新建立草稿？如需保留旧编辑，请先下载备份。')))return;
         d.confirmed=d.evidence.trim();d.approved=false;
-        if(!d.copy||changed)Object.assign(d,{copy:d.confirmed,...templates(),review:'',frozen:null,practice:'',focus:0,jobChanged:false});
+        if(!d.copy||changed){
+          practiceMeta.delete(d);
+          Object.assign(d,{copy:d.confirmed,...templates(),review:'',frozen:null,practice:'',focus:0,jobChanged:false});
+        }
         return goStep(2);
       }
       case 'tab':active=btn.dataset.tab;persist();return redraw();

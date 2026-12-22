@@ -133,8 +133,34 @@ function fakeClient(){
     await login('alpha');
     assert.equal(await p.locator('[data-hp-task]').count(),3);
     await setGoal('Ephemeral entry',false);
+    const practice=[{key:'C++',done:1,pace:15},{key:'@impact',done:7,pace:60},{key:'A/B testing',done:3,pace:30}];
+    const progress=()=>p.evaluate(()=>HTPath.practiceRecords());
+    assert.equal(await p.evaluate(records=>HTPath.savePractice(records),practice),true);
+    assert.deepEqual(await progress(),practice);
+    assert.equal(await p.evaluate(()=>HTPath.practiceSaved()),false);
     assert.equal(await state('alpha'),null);
     await p.reload();await text('.hp-greeting h1','Demo alpha');
+    assert.deepEqual(await progress(),[]);
+    assert.equal(await p.evaluate(records=>{
+      HTPath.savePractice(records);
+      return HTPath.enablePracticeSave();
+    },practice),true);
+    assert.equal(await p.evaluate(()=>HTPath.practiceSaved()),true);
+    assert.deepEqual((await state('alpha')).practice,practice);
+    await p.evaluate(records=>{
+      const row=records[0];
+      HTPath.savePractice([
+        null,{...row,key:'@bad\nvalue'},{...row,key:'<tag>'},{...row,key:'X'.repeat(65)},
+        {...row,done:8},{...row,done:1.5},{...row,pace:0},
+        {...row,cv:'Private CV',role:'Private job',advert:'Private JD'},...records,
+        ...Array.from({length:40},(_,i)=>({...row,key:'@topic'+i}))
+      ]);
+      HTPath.practiceRecords()[0].done=6;
+    },practice);
+    assert.equal((await progress()).length,30);
+    assert.deepEqual((await progress()).slice(0,3),practice);
+    assert.deepEqual((await state('alpha')).practice,await progress());
+    await p.evaluate(records=>HTPath.savePractice(records),practice);
     assert.doesNotMatch(await p.innerText('#app'),/Ephemeral entry/);
     const alpha='Private alpha <b>plan</b>';
     await setGoal(alpha,true);
@@ -149,9 +175,12 @@ function fakeClient(){
     assert.deepEqual((await state('alpha')).bookmarks,['r:guide']);
     assert.doesNotMatch(JSON.stringify(await p.evaluate(()=>qa.calls)),/Private alpha|Alpha-private|Private SQL/);
     await load('#home','.hp-greeting h1');await p.reload();await text('.hp-feature h2',alpha);
+    assert.deepEqual(await progress(),practice);
     assert.equal(await p.locator('.hp-task input:checked:not(:disabled)').count(),1);
     assert.equal(await p.locator('.hp-fav').count(),1);
     await switchTo('beta');await text('.hp-greeting h1','Demo beta');
+    assert.deepEqual(await progress(),[]);
+    assert.equal(await p.evaluate(()=>HTPath.practiceSaved()),false);
     assert.doesNotMatch(await p.innerText('#app'),/Private alpha/);
     assert.equal(await p.locator('.hp-fav').count(),0);
     assert.equal(await p.locator('.hp-task input:checked').count(),0);
@@ -161,6 +190,7 @@ function fakeClient(){
     await p.locator('#hc-title').waitFor();
     assert.doesNotMatch(await p.innerText('#app'),/Private beta|Private alpha/);
     await login('alpha');await text('.hp-feature h2',alpha);
+    assert.deepEqual(await progress(),practice);
     await load('#journal','#hp-journal');await text('#hp-projects','Alpha-private-project');
     await load('#start','#hp-setup');
     const remember=p.locator('#hp-setup [name=saved]');
@@ -171,6 +201,7 @@ function fakeClient(){
     assert.equal(await state('alpha'),null);
     assert.equal((await state('beta')).focus,'Private beta');
     await p.reload();await text('.hp-greeting h1','Demo alpha');
+    assert.deepEqual(await progress(),[]);
     assert.doesNotMatch(await p.innerText('#app'),/Private alpha|Private beta/);
     console.log('PASS signed-in home, consent on/off, journal, bookmarks, account switch and login isolation');
 

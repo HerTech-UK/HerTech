@@ -402,7 +402,7 @@ async function exercise(browser,width,language){
           await countIn(true);
         }
       }
-      await reply({question:turns[i+1]?.question||'',feedback:'Describe how you measured the outcome.',report:i===2?report:null});
+      await reply({question:turns[i+1]?.question||'',feedback:i===0?'Explain how you used Python to check the readings.':'Describe how you measured the outcome.',report:i===2?report:null});
       if(i===1){
         await p.evaluate(text=>qa.active.result(text,true),turns[i].answer);
         await jump(6500);await p.waitForTimeout(400);
@@ -421,6 +421,25 @@ async function exercise(browser,width,language){
         await readQuestion(i+1);await countIn();
       }else{
         await p.locator('#hi-report').waitFor();await stopped();await capture('review');
+        assert.equal(await p.locator('#hi-goal option:checked').innerText(),'Python');
+        assert.equal(await p.locator('#hi-training a').getAttribute('href'),'https://docs.python.org/3/tutorial/');
+        assert.match(await p.innerText('#hi-training'),/90 min|90 分钟/);
+        assert((await p.innerText('[data-hi=target]')).includes(String(seconds)));
+        await p.click('[data-hi=target]');
+        await phase('prepare');
+        await jump((seconds+5)*1000);
+        assert.equal(await clock.innerText(),length(seconds),'Project time must not change the speaking clock');
+        assert.doesNotMatch(await p.innerText('.vi-goal'),/duplicate|重复的岗位|CSV/i);
+        assert(!await p.evaluate(()=>!!qa.active));
+        await countIn();
+        await p.evaluate(()=>qa.active.result('I used Python to check the readings against our baseline.',true));
+        await jump((seconds+2)*1000);
+        await p.locator('#hi-summary').waitFor();
+        assert.match(await p.innerText('.vi-next q'),/Python/);
+        await p.click('[data-hi=again]');
+        await phase('prepare');
+        assert.equal(await clock.innerText(),length(seconds));
+        await action('end-drill').click();
         await reviewAndRehearse(0);
       }
     }

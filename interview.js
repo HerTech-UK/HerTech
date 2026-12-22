@@ -133,6 +133,37 @@
     [t('Gaps in your answers','不足与遗漏'),session.report.improvements],
     [t('How to improve','具体改进建议'),session.report.practice]
   ];
+  function plans(turn){
+    return HTVI.targets(turn,session.report.improvements+' '+session.report.practice,lang);
+  }
+  function steps(g){
+    const names=g.answerTip?[t('Learn','学习'),t('Build a project','完成小项目'),t('Check your work','验证成果')]:
+      [t('Prepare','准备'),t('Find evidence','准备证据'),t('Rehearse and check','重练并核对')];
+    const total=g.minutes.reduce((sum,n)=>sum+n,0);
+    return `${g.answerTip?`<small>${t(
+      `Optional project before practice · about ${total} min`,`可选的练习项目 · 预计 ${total} 分钟`)}</small>`:''}
+      <ol class="vi-steps">${[g.learn,g.project,g.check].map((step,i)=>`<li>
+      <b>${names[i]} · ${g.minutes[i]}${t(' min',' 分钟')}</b><p>${esc(step)}</p></li>`).join('')}</ol>
+      <a href="${esc(g.url)}" rel="noopener noreferrer" target="_blank">${esc(g.title)} ↗</a>
+      ${window.HTRoadmap?`<button type="button" class="small" data-hi="pin-practice" data-goal="${esc(g.key)}">${t('Add to my plan','加入我的计划')}</button>`:''}`;
+  }
+  function training(index=0,choice=0){
+    const turn=session.history[index],options=plans(turn),g=options[choice];
+    return `<section class="vi-training" id="hi-training">
+      <h3>${t('Practise one improvement','针对薄弱点练习')}</h3>
+      <div class="vi-choices">
+        <label>${t('Question','题目')}<select id="hi-which">${session.history.map((_,i)=>`<option value="${i}" ${i===index?'selected':''}>${number(i+1)}</option>`).join('')}</select></label>
+        <label>${t('Focus','练习重点')}<select id="hi-goal">${options.map((it,i)=>`<option value="${i}" ${i===choice?'selected':''}>${esc(it.label)}</option>`).join('')}</select></label>
+      </div>
+      <p lang="en-GB"><b>${esc(turn.question)}</b></p>
+      <p class="vi-note">${esc(turn.feedback)}</p>
+      ${g.answerTip?`<p>${esc(g.answerTip)}</p>`:''}
+      ${steps(g)}
+      <small>${t('Use only work you have done. Describe a new exercise as practice.','只讲真实完成的工作。新做的练习请说明是练习项目。')}</small>
+      <button type="button" class="primary" data-hi="target" data-turn="${index}" data-choice="${choice}">${t('Practise this question','重练这一题')} · ${session.duration}${t('s',' 秒')} ${icon('next')}</button>
+      <small>${t('No extra AI credits. Compare the two answers in this tab.','本页对照两次回答，不额外使用 AI 额度。')}</small>
+    </section>`;
+  }
   function report(){
     return `<div class="hi-grid" id="hi-report" tabindex="-1">
       <section class="hi-card">
@@ -140,6 +171,7 @@
         ${progress(3)}
         <h2>${esc([session.role,session.company].filter(Boolean).join(' · '))}</h2>
         ${reportItems().map(([title,text],i)=>`<div class="hi-section${i===2?' hi-practice':''}"><h3>${title}</h3><p>${esc(text)}</p></div>`).join('')}
+        ${room&&live?training(session.focusTurn,session.focusChoice):''}
         ${session.history.some(turn=>turn.delivery)?`<div class="hi-delivery"><h3>${t('Speaking time','口述回顾')}</h3>${session.history.map((turn,i)=>turn.delivery?`<p>${number(i+1)} · ${esc(turn.delivery)}</p>`:'').join('')}<small>${t('Estimates include pauses during dictation.','按转写内容估算，用时包含口述期间的停顿。')}</small></div>`:''}
         <div class="hi-actions"><button type="button" class="primary" data-hi="download">${icon('download')} ${t('Download review','下载复盘')}</button>${clear()}</div>
         <small class="hi-quota">${t('The file includes your answers. AI feedback can be mistaken.','文件包含你的回答。AI 点评可能有误，请结合实际情况判断。')}</small>
@@ -156,14 +188,28 @@
   function startDrill(button){
     const s=session;
     if(!live||!room||s.drill||s.busy||!s.report)return;
-    const turn=s.history[Number(button.dataset.turn)];
+    const index=Number(button.dataset.turn),turn=s.history[index];
     if(!turn)return;
+    const goal=plans(turn)[Number(button.dataset.choice)||0];
+    if(!goal)return;
     original=s;
     stopVoice();live.reset();room.stopTest();
     session={...blank(),owner:me?.id||null,role:s.role,company:s.company,advert:s.advert,video:true,
       conversation:false,duration:s.duration,question:turn.question,
-      drill:{previous:turn,result:false}};
+      drill:{previous:turn,result:false,key:goal.key}};
     redraw('question');
+  }
+  // The CV hand-off is tab-local. Only the role and selected skill are needed.
+  function rehearse({role,company,advert,skill,question,focus}={}){
+    const name=cap(skill,50).trim();
+    if(!live||!room||!name||contact.test(name))return false;
+    if((session.question||session.busy)&&!confirm(t('Clear this session and practise a new question?','清除本次练习，开始练习新问题吗？')))return false;
+    reset();
+    original={...blank(),owner:me?.id||null,role:cap(role,160),company:cap(company,120),advert:cap(advert,3500)};
+    session={...original,video:true,conversation:false,drill:{previous:null,result:false,key:focus||'skill:'+name},
+      question:cap(question,500).trim()||`Tell me about a project where you used ${name}. What did you do, and how did you check the result?`};
+    go('#interview');
+    return true;
   }
   function endDrill(){
     if(!session.drill||!original)return;
@@ -198,12 +244,21 @@
     const metrics=(turn,r)=>`<div class="vi-time">${turn.delivery?esc(turn.delivery):t('Typed answer','文字回答')}${r.words?' · '+r.words+t(' words',' 词'):''}</div>`;
     const before=prev&&HTVI.review(prev,s.advert,lang);
     const added=prev?now.checks.filter((x,i)=>x.quote&&!before.checks[i].quote).map(x=>x.label):[];
+    const goal=HTVI.guide(s.drill.key,lang);
+    const cue=HTVI.marker(goal.key,s),prior=HTVI.marker(goal.key,prev);
+    const message=goal.key==='focus'&&before?t(`Previous answer · ${before.words} words. This answer · ${now.words} words.`,`上一次 ${before.words} 词，本次 ${now.words} 词。`):
+      cue?(prev&&!prior?t('New wording to check','本次新增的表述'):t('Wording to check','可核对的表述')):
+      t('Review this point in the transcript. A phrase check can miss relevant examples.','请对照下方回答检查这一点。文字匹配可能漏掉相关例子。');
     return `<section id="hi-page" data-no-translate>
       <div class="hi-heading"><div><h1>${t('Practice review','单题复盘')}</h1>
       <p>${t('Checked on this device. No AI credits used.','在本机完成文字检查，未消耗 AI 额度。')}</p></div>${backButton()}</div>
       <div class="hi-grid vi-summary" id="hi-summary" tabindex="-1">
         <section class="hi-card"><h2 lang="en-GB">${esc(s.question)}</h2>
-          <div class="vi-next"><strong>${t('For your next take','重练时先改这点')}</strong><p>${esc(now.tip)}</p></div>
+          <div class="vi-next"><strong>${t('Practice focus','练习重点')} · ${esc(goal.label)}</strong><p>${esc(goal.answerTip||goal.check)}</p>
+            <p>${message}</p>${cue?`<q lang="en-GB">${esc(cue)}</q>`:''}
+            <details><summary>${t('See the practice plan','查看练习计划')}</summary>${steps(goal)}</details>
+          </div>
+          <p class="vi-note">${esc(now.tip)}</p>
           ${added.length?`<p class="vi-delta">${t('New cues in this take','这次新找到的表述')} · ${esc(added.join(' · '))}</p>`:''}
           <div class="vi-buttons">
             <button class="primary" type="button" data-hi="again">${t('Try again','再练一次')} ${icon('next')}</button>
@@ -271,7 +326,8 @@
   }
   function download(){
     const lines=[[session.role,session.company].filter(Boolean).join(' · '),...reportItems().flat(),...session.history.flatMap((turn,i)=>[
-      number(i+1),turn.question,t('Your answer','你的回答'),turn.answer,...(turn.delivery?[turn.delivery]:[]),t('Feedback','点评'),turn.feedback,HTVI.review(turn,session.advert,lang).tip
+      number(i+1),turn.question,t('Your answer','你的回答'),turn.answer,...(turn.delivery?[turn.delivery]:[]),t('Feedback','点评'),turn.feedback,HTVI.review(turn,session.advert,lang).tip,
+      ...plans(turn).map(g=>[g.label,...[g.learn,g.project,g.check].map((line,n)=>g.minutes[n]+t(' min · ',' 分钟 · ')+line),g.title+' · '+g.url].join('\n'))
     ])];
     const url=URL.createObjectURL(new Blob([lines.join('\n\n')],{type:'text/plain;charset=utf-8'}));
     const link=document.createElement('a');
@@ -369,6 +425,12 @@
     }
   });
   document.addEventListener('change',event=>{
+    if(here()&&session.report&&['hi-which','hi-goal'].includes(event.target.id)){
+      session.focusTurn=Number($('which').value);
+      session.focusChoice=event.target.id==='hi-goal'?Number($('goal').value):0;
+      $('training').outerHTML=training(session.focusTurn,session.focusChoice);
+      document.getElementById(event.target.id).focus({preventScroll:true});return;
+    }
     if(event.target.id==='hi-format'&&here()&&!session.question&&!session.busy){
       session.conversation=event.target.value==='live';
       if(session.conversation)session.duration=Math.min(session.duration,120);
@@ -389,13 +451,20 @@
         stopVoice();live.reset();room.reset();session.video=enable;session.error='';
         redraw();break;
       }
-      case 'drill':startDrill(button);break;
+      case 'pin-practice':
+        if(window.HTRoadmap?.saveInterview(button.dataset.goal)){
+          button.textContent=HTPath.practiceSaved()?t('Added to my plan','已加入我的计划'):t('Added for this session','已加入本次计划');
+          button.disabled=true;
+        }
+        break;
+      case 'target':case 'drill':startDrill(button);break;
       case 'end-drill':endDrill();break;
       case 'again':repeatDrill();break;
       case 'camera':room.toggleCamera();break;
       case 'check-mic':stopVoice();room.testMic();break;
       case 'check-voice':room.stopTest();return readAloud(null,true);
       case 'start-answer':case 'finish-answer':case 'read-question':case 'send-typed':
+      case 'type-drill':
       case 'pause':case 'retry-turn':case 'retry-connection':live.handle(button.dataset.hi);break;
       case 'clear':
         if(session.drill){endDrill();break;}
@@ -420,5 +489,5 @@
     else if(here()&&session.video&&!session.report)redraw();
   });
   window.speechSynthesis?.getVoices?.();
-  window.HTInterview=Object.freeze({page,start,reset});
+  window.HTInterview=Object.freeze({page,start,rehearse,reset});
 })();

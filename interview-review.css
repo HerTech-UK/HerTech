@@ -22,3 +22,21 @@
 #hi-page .vi-skill,#hi-page .vi-delta{color:#245784;background:#eef7ff;border-radius:14px;padding:11px 14px;font-size:14px;margin:0 0 16px}
 #hi-page .vi-evidence,#hi-page .vi-summary{overflow-wrap:anywhere}
 @media(max-width:650px){#hi-page .vi-buttons>*{flex:1 1 auto}}
+#hi-page .vi-training{margin-top:20px;padding:20px;border:1px solid #dce3fa;border-radius:18px;background:#fafbff}
+#hi-page .vi-training h3{font-size:18px}
+#hi-page .vi-choices{display:grid;grid-template-columns:minmax(95px,1fr) minmax(0,2fr);gap:10px;margin:14px 0}
+#hi-page .vi-choices select{display:block;min-height:42px;width:100%;margin-top:4px;border:1px solid #cbd5f3;color:#193187;background:white;border-radius:10px;font:inherit;padding:6px}
+#hi-page .vi-note{font-size:14px;margin:5px 0 13px}
+#hi-page .vi-training small{display:block;margin-top:9px}
+#hi-page .vi-training button{margin-top:14px}
+#hi-page .vi-steps{padding:0 0 0 19px;border-top:1px solid #dce3fa;margin:12px 0}
+#hi-page .vi-steps li{font-size:14px;color:#253f9c;margin-top:12px}
+#hi-page .vi-steps p{font-size:14px;margin-top:3px}
+#hi-page .vi-steps+a{text-decoration:underline;text-underline-offset:3px}
+#hi-page .vi-next details{margin-top:12px}
+#hi-page .vi-next summary{cursor:pointer;font-weight:600;color:#2d43ae}
+#hi-page .vi-next q{display:block;border-inline-start:3px solid #9eb1ff;padding:4px 12px;margin-top:8px}
+#hi-page .vi-goal{background:#f0f4ff;padding:13px 16px;border-radius:14px;color:#253f9c;font-size:14px;margin:12px 0}
+#hi-page .vi-goal p{font-size:14px;margin-top:3px}
+#hi-page #hi-live:not([data-phase=prepare]) .vi-goal{display:none}
+@media(max-width:520px){#hi-page .vi-training{padding:14px}#hi-page .vi-choices{grid-template-columns:1fr}}

@@ -49,7 +49,7 @@ function fakeClient() {
         if(m.fail)return {error:{message:'mock failure'}};
         if(m.preview)return {data:{ok:true,quality_hold:true,result:{rewritten_cv:m.preview}}};
         m.allow-=1;
-        return {data:{ok:true,id:'review-'+id,target:body.target,result:{rewritten_cv:m.replacement||'## Tailored for '+id+'\n'+body.cv}}};
+        return {data:{ok:true,id:'review-'+id,target:body.target,result:{missing_keywords:['AWS'],rewritten_cv:m.replacement||'## Tailored for '+id+'\n'+body.cv}}};
       }
       throw Error('Unexpected function '+key);
     }},
@@ -168,6 +168,7 @@ function fakeClient() {
       await p.evaluate(t=>{qa.preview=null;qa.replacement=t},improved);
       await click('tailor');await idle();
       assert.equal(await hv('copy').inputValue(),improved);
+      assert.match(await p.locator('#ht-practice-plan [data-rp-field=skill]').textContent(),/AWS/);
       assert.equal(await panel.count(),0);
       assert.ok(!await hv('approved').isChecked());
       const best=improved+'\nProjects\nBuilt a SQL dashboard adopted by the student project team.';
@@ -243,6 +244,27 @@ function fakeClient() {
       assert.equal(await hv('evidence').inputValue(),'Guest evidence remains local');
       assert.equal((await collect('cv-review')).length,0);
       console.log('PASS guest sign-in preserves draft without sending it to AI');
+      await load();await read();await evidence();
+      await p.click('[data-road=toggle]');
+      const skill=p.locator('[data-rp-field=skill]');
+      await skill.selectOption(await skill.locator('option').filter({hasText:'SQL'}).first().getAttribute('value'));
+      await p.click('[data-road=evidence]');
+      await p.fill('[data-rp-field=project]','Quality control');
+      await p.fill('[data-rp-field=action]','Built a SQL test for 14 tables');
+      await p.fill('[data-rp-field=outcome]','The team reproduced the results.');
+      await p.check('[data-rp-field=confirm]');
+      await p.click('[data-road=insert]');
+      const project=await hv('copy').inputValue();
+      assert.match(project,/14 tables/);
+      allowConfirm=false;await click('tailor');await idle();allowConfirm=true;
+      assert.equal((await collect('cv-review')).length,0);
+      const proposal='Graduate Data Analyst\nExperience\n'+project+'\nSkills\nPython and SQL';
+      await p.evaluate(v=>qa.replacement=v,proposal);
+      await click('tailor');await idle();
+      assert.equal((await collect('cv-review')).at(-1).payload.cv,project);
+      assert.equal(await hv('copy').inputValue(),proposal);
+      assert.match(await p.locator('#ht-practice-plan [data-rp-field=skill]').textContent(),/AWS/);
+      console.log('PASS studio project retained after consent, accepted review keywords available');
       console.log('Findings:',findings, 'Browser errors:',errors);
       if(findings.length||errors.length)process.exitCode=2;
     }catch(err){console.error('Page errors:',errors,'findings:',findings,await p.locator('#app').innerText({timeout:1000}).then(s=>s.slice(0,430)).catch(()=>''));throw err}

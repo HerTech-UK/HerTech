@@ -28,6 +28,7 @@
   function render(data){
     const n=data.history.length+1,total=data.drill?1:3;
     const live=conversation(data);
+    const focus=data.drill&&window.HTVI.guide(data.drill.key,lang);
     const title=data.drill?t('Rehearsal','重练对话'):live?t('Interview · '+n+' / '+total,'面试对话 · 第 '+n+' 轮'):t('Question '+n+' of '+total,'第 '+n+' 题，共 '+total+' 题');
     return `<div id="hi-live" class="hi-grid${live?' hi-conversation-live':''}" tabindex="-1">
       <section class="hi-brief" aria-labelledby="hi-question">
@@ -40,6 +41,8 @@
         ${live?'<div class="hi-voice-state"><span aria-hidden="true" class="hi-voice-signal">'+
           '<i></i>'.repeat(7)+'</span>':''}<div id="hi-phase" role="status"></div>${live?'</div>':''}
         <h2 lang="en-GB" tabindex="-1" id="hi-question">${esc(data.question)}</h2>
+        ${focus?`<div class="vi-goal"><b>${t('Focus','练习重点')} · ${esc(focus.label)}</b><p>${esc(focus.answerTip||focus.check)}</p>
+          <small>${t('No AI credits. Your browser may use an online speech service.','不消耗 AI 额度。浏览器可能联网转写语音。')}</small></div>`:''}
         <div id="hi-countdown" aria-hidden="true" hidden></div>
         <div class="hi-caption" hidden>
           <div><span class="hi-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>${t('Live transcript','实时转写')}</div>
@@ -49,6 +52,7 @@
         <p class="hi-round-note" id="hi-note"></p>
         <div class="hi-round-actions">
           <button type="button" data-hi="start-answer" class="primary" hidden>${t('Start answer','开始作答')}</button>
+          ${focus?`<button type="button" data-hi="type-drill" class="hi-link" hidden>${t('Practise by typing','改用文字练习')}</button>`:''}
           <button type="button" data-hi="read-question" class="hi-link" hidden></button>
           <button type="button" data-hi="finish-answer" class="primary" hidden>${t('Finish early','提前结束')}</button>
         </div>
@@ -122,10 +126,11 @@
       stopping:t('Finishing transcript…','正在完成转写…'),
       sending:t('Reviewing your answer…','正在分析回答…'),
       finishing:t('Preparing your review…','正在生成复盘…'),
-      problem:t('Microphone off','麦克风已关闭'),
+      problem:s.typing?t('Typed practice · No time limit','文字练习 · 不限时'):t('Microphone off','麦克风已关闭'),
       failed:t('Your answer is saved in this tab','回答已保留在当前标签页')
     };
     el('live').dataset.phase=p;
+    el('clock').parentElement.hidden=!!s.typing;
     el('phase').textContent=steps[p];
     el('countdown').hidden=p!=='countdown';
     el('countdown').textContent=p==='countdown'?String(s.count):'';
@@ -136,13 +141,14 @@
     }
     const asking=p==='asking',start=control('start-answer');
     start.hidden=!asking&&p!=='prepare';
+    if(s.data.drill)control('type-drill').hidden=p!=='prepare';
     start.textContent=asking?t('Answer now','现在作答'):t('Start answer','开始作答');
     const read=control('read-question');
     read.hidden=!asking&&(p!=='prepare'||(!s.data.audio&&(!window.speechSynthesis||!window.SpeechSynthesisUtterance)));
     read.textContent=asking?t('Stop audio','停止播放'):s.reading?t('Stop reading','停止朗读'):t('Read aloud','朗读题目');
     read.setAttribute('aria-pressed',String(s.reading));
     control('finish-answer').hidden=p!=='answer';
-    control('retry-turn').hidden=!problem||!voice.supported();
+    control('retry-turn').hidden=!problem||!voice.supported()||s.typing;
     control('retry-connection').hidden=!failed;
     control('send-typed').hidden=!problem;
     control('mode-text').hidden=s.data.drill||(!editing&&!paused);
@@ -153,7 +159,7 @@
       checkDraft(s);
     }
     el('live').querySelector('.hi-caption').hidden=editing||!(p==='answer'||p==='stopping'||s.data.answer);
-    el('live-error').hidden=!editing;
+    el('live-error').hidden=!editing||!s.message;
     el('live-error').textContent=editing?s.message:'';
     el('note').textContent=asking?t('The microphone will open after the question and a three-second countdown.','题目播放完毕后倒数 3 秒，再开启麦克风。'):
       s.live&&p==='prepare'?t('Read the question above and start when you’re ready.','请阅读上方题目，准备好后开始作答。'):
@@ -311,6 +317,10 @@
     if(!s||!visible(s)||s.data.busy)return;
     const ready=s.phase==='prepare'||s.phase==='asking';
     if(name==='read-question'&&ready)return readQuestion(s);
+    if(name==='type-drill'&&s.data.drill&&s.phase==='prepare'){
+      clearWork(s);s.typing=true;s.phase='problem';s.message='';paint(s);
+      el('correction').focus();return;
+    }
     if(name==='start-answer'&&ready)return countIn(s);
     if(name==='finish-answer'&&s.phase==='answer')return finish(s);
     if(name==='pause'){

@@ -38,9 +38,127 @@
     const missing=checks.find(x=>!x.quote);
     const tip=missing?.hint||t('Try cutting one background detail. Keep the decision and the evidence that explains it.','删去一句非必要背景，保留决定和支撑它的证据。');
     const words=answer.match(/[A-Za-z0-9]+(?:[’'-][A-Za-z0-9]+)*/g)?.length||0;
+    checks[0].key=why?'motivation':hypothetical?'plan':'action';
+    checks[1].key=why?'action':'reason';
+    checks[2].key=hypothetical?'check':'outcome';
     return {checks,mentioned,tip,words};
   }
-  const api=Object.freeze({review});
+  // These are practice prompts and phrase checks, not a second assessment.
+  const cues={
+    action:own,reason,outcome:result,motivation:motive,plan,
+    check:/\b(?:check\w*|measur\w*|monitor\w*|confirm\w*|validat\w*|success|feedback|test\w*)\b|验证|确认|检查|衡量/i,
+    teamwork:/\b(?:agreed|asked|listened|discussed|resolved|negotiated|paired|shared|feedback|colleague|client|stakeholder)\b|讨论|沟通|协调|反馈/i
+  };
+  const topics=[
+    ['reason',/\b(?:why(?! (?:this|us|our)\b)|trade[- ]?offs?|alternatives?|rationale|reasoning|chose|choice|decision)\b|为什么|权衡|决策|取舍/i],
+    ['outcome',/\b(?:impact|metrics?|measurable|results?|outcomes?|quantif\w*|evidence|learn\w*)\b|结果|成果|量化|影响|证据|收获/i],
+    ['action',/\b(?:your role|individual|personal\w*|contribution|ownership|specific example|you did)\b|个人|贡献|具体例子/i],
+    ['check',/\b(?:validat\w*|verif\w*|test\w*|monitor\w*|check\w*)\b|测试|验证|检验/i],
+    ['motivation',/\b(?:motivation|interest|why this|why us|why our)\b|兴趣|动机/i],
+    ['teamwork',/\b(?:collaborat\w*|communication|stakeholders?|conflict|disagreement|teamwork)\b|协作|沟通|冲突/i],
+    ['plan',/\b(?:first step|prioriti[sz]\w*|sequence|approach)\b|第一步|优先级|顺序/i],
+    ['focus',/\b(?:concise|rambling|shorter|brevity|succinct|structure|pacing|cut down)\b|简洁|精简|冗长|结构|语速/i]
+  ];
+  function technicalGuide(skill,lang){
+    const item=root.HTLearningGuides?.get(skill,lang);
+    if(item&&/^https:\/\/[a-z0-9.-]+\//i.test(item.url)&&
+       [item.title,item.learn,item.project,item.check].every(v=>typeof v==='string'&&v.trim())&&
+       Array.isArray(item.minutes)&&item.minutes.length===3&&item.minutes.every(v=>Number.isInteger(v)&&v>0))return item;
+    return null;
+  }
+  // Recruiter wording differs from the advert parser. In particular, a standalone
+  // skill name can be shorter than its advert alias (Go vs Go programming).
+  const interviewTerms=[
+    ['Go',/\b(?:[Uu]s(?:e|ed|ing)|[Ww]ith|[Ii]n|[Oo]f|[Ll]earn(?:ed|t)?) Go\b|\bGo (?:code|language|routine|module|project|application)\b/],
+    ['Excel',/\b(?:[Uu]s(?:e|ed|ing)|[Ww]ith|[Oo]f|[Mm]icrosoft) Excel\b/],
+    ['Research publications',/\bresearch publications?\b/i],
+    ['Ticket management',/\bticket management\b/i],
+    ['Routing',/\brouting\b/i],['Accessibility',/\baccessibility\b/i],
+    ['Communication',/\bcommunication\b/i]
+  ];
+  function guide(key,lang='en'){
+    const t=(en,zh)=>lang==='zh'?zh:en;
+    const skill=key.startsWith('skill:')?key.slice(6):'';
+    const technical=skill&&technicalGuide(skill,lang);
+    if(technical)return {...technical,label:skill,key,answerTip:t(
+      `Describe a specific use of ${skill}. Explain one decision and how you verified the result. Identify practice projects as such.`,
+      `结合具体任务说清怎样使用 ${skill}、做了什么选择、如何验证结果。练习项目请如实说明。`)};
+    const items={
+      action:[t('Your contribution','个人贡献'),
+        t('Separate the team goal from one decision you personally made.','先说团队目标，再说自己做的一个决定。'),
+        t('Open a change log, design or lab note. Pick one change you made and explain exactly how you made it.','找一条提交记录、设计稿或实验笔记，说明自己具体改了什么、怎么改的。'),
+        t('Could a listener identify your work separately from the team’s?','听完能否分清你的工作和团队成果？')],
+      reason:[t('Explain a trade-off','解释方案取舍'),
+        t('Name two options and the constraint that mattered most.','列出两个方案和最重要的限制条件。'),
+        t('Run both options on the same small example or revisit a decision note. Record one benefit and one cost.','用同一个小案例试两种方案，或回看决策记录。记下一项收益和一项代价。'),
+        t('Say why you chose one option and when you would switch.','说清选择依据，以及什么情况下会改用另一种方案。')],
+      outcome:[t('Show the impact','说明实际影响'),
+        t('Choose one observable change for a user, team or process.','选一个用户、团队或流程中可观察的变化。'),
+        t('Compare two versions using a test result or dated feedback. If you lack figures, describe what someone could do afterwards.','用测试记录或带日期的反馈对照两个版本。没有数字时，说明改动后用户能做什么。'),
+        t('Finish with what changed, who benefited and how you know.','最后交代变化、受益人和验证依据。')],
+      check:[t('Verify the result','验证结果'),
+        t('Choose a success condition and one way the solution could fail.','确定成功条件和一种可能的失败情形。'),
+        t('Try a normal case and a boundary case in a small prototype. Keep the expected and observed results.','用小原型跑一个正常场景和一个边界场景，记录预期与实际结果。'),
+        t('Explain what you would check and which result would make you reconsider.','说出检查方式，以及哪种结果会让你重新考虑方案。')],
+      plan:[t('Set priorities','安排优先顺序'),
+        t('Identify the most urgent risk and the information you need first.','找出最紧迫的风险和最先需要的信息。'),
+        t('Sketch a three-step response to the scenario. Decide what can wait and what would trigger escalation.','为题目中的情境写三步处理方案，标明可推迟的事和需要求助的条件。'),
+        t('Lead with your first action and say what happens next if it fails.','先讲第一步，再说明如果不奏效会怎么办。')],
+      motivation:[t('Connect to the role','联系岗位动机'),
+        t('Pick one responsibility from the advert and a product or team it serves.','从岗位描述挑一项职责和对应的产品或团队。'),
+        t('Find a real assignment or project where you enjoyed a similar task. Note a choice you made in it.','找一个做过的类似项目或课程作业，记下你喜欢的任务和一次具体选择。'),
+        t('Explain why this particular role is the next step for you.','解释这份工作的哪一项具体职责吸引你，以及原因。')],
+      teamwork:[t('Working with others','团队协作'),
+        t('Identify two different needs in one real conversation.','找一次真实沟通，列出双方的不同需求。'),
+        t('Use anonymised meeting notes or comments on a draft. Trace one suggestion you received to a change you made.','从匿名会议笔记或文档评论中选一条建议，找出自己据此做的修改。'),
+        t('Describe what you heard, what you did and what both sides agreed.','讲清对方的观点、你的行动和双方达成的共识。')],
+      focus:[t('Keep it concise','精简表达'),
+        t('Write the answer to the question in one sentence.','用一句话直接回答问题。'),
+        t('Underline the action and the result in your transcript. Cut one background detail but keep the evidence.','在原回答中标出行动和成果。删掉一句背景，保留能证明结果的事实。'),
+        t('Check that the first sentence answers the question and the last gives evidence.','检查第一句是否切题，最后一句是否提供依据。')]
+    };
+    const [label,learn,project,check]=items[key]||items.action;
+    const common=key==='motivation'||key==='focus';
+    return {key,label:skill||label,learn,project,check,minutes:[2,5,3],
+      title:common?t('National Careers Service · Interview questions','英国国家职业服务中心 · 常见面试问题'):t('National Careers Service · STAR examples','英国国家职业服务中心 · STAR 案例'),
+      url:'https://nationalcareers.service.gov.uk/careers-advice/'+(common?'top-10-interview-questions':'interview-advice/the-star-method')};
+  }
+  function targets(turn,summary='',lang='en'){
+    const keys=new Set();
+    function technical(text){
+      for(const skill of matches(text,'')){
+        if(technicalGuide(skill.name,lang))keys.add('skill:'+skill.name);
+      }
+      for(const [name,rule] of interviewTerms){
+        if(rule.test(text)&&technicalGuide(name,lang))keys.add('skill:'+name);
+      }
+    }
+    function feedback(text){
+      technical(text);
+      for(const [key,rule] of topics)if(rule.test(text))keys.add(key);
+    }
+    // A comment often praises one part before asking about a different point.
+    // Prefer concrete requests to incidental mentions in the praise.
+    const comment=turn.feedback||'';
+    const requests=comment.split(/(?:[.!?。！？]+\s*|\b(?:but|however)\b|不过|但是)/i)
+      .filter(s=>/\b(?:explain|describe|add|clarify|show|give|include|try|quantify|consider|missing|unclear|more detail|next time|could|should|lacks?|improve|elaborate|practise)\b|补充|需要|建议|尝试|缺乏|还需|请|说明|改进/i.test(s));
+    feedback(requests.length?requests.join(' '):comment);
+    technical(turn.question);
+    for(const cue of review(turn,'',lang).checks)if(!cue.quote)keys.add(cue.key);
+    feedback(summary);
+    if(!keys.size)keys.add('focus');
+    return Array.from(keys,key=>guide(key,lang));
+  }
+  function marker(key,turn){
+    if(!turn)return '';
+    const skill=key.startsWith('skill:')?key.slice(6):'';
+    const extra=interviewTerms.find(([name])=>name===skill)?.[1];
+    const line=turn.answer.split(/(?<=[.!?。！？])\s+|[\n。！？]+/).find(s=>skill?
+      extra?.test(s)||matches(skill,s).some(x=>x.matched&&x.name===skill)||
+        !!root.HTDirections?.evidenceLine?.(skill,s):cues[key]?.test(s));
+    return line?line.slice(0,200):'';
+  }
+  const api=Object.freeze({review,guide,targets,marker});
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.HTVI=api;
 })(globalThis);

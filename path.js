@@ -36,7 +36,22 @@
   ['general',t('Exploring tech','还在探索'),['Tech','Networking']]
  ];
  const code=s=>esc(encodeURIComponent(s));
- const blank=()=>({goal:'career',track:'general',city:'',focus:'',skills:'',saved:false,done:[],projects:[],bookmarks:[]});
+ const blank=()=>({goal:'career',track:'general',city:'',focus:'',skills:'',saved:false,done:[],projects:[],bookmarks:[],practice:[]});
+ // Only a canonical skill label (including C++, C#, .NET, A/B testing)
+ // or a fixed @topic and its progress travel with the plan.
+ function cleanPractice(records){
+   const result=[],seen=new Set();
+   if(!Array.isArray(records))return result;
+   for(const item of records){
+     const {key,done,pace}=item||{};
+     if(typeof key!=='string'||key.length>64||!/^(@[a-z][a-z0-9_-]*|[a-z0-9.][a-z0-9 .+#/-]*)$/i.test(key)
+       ||key!==key.trim()||seen.has(key)||!Number.isInteger(done)||done<0||done>7||![15,30,60].includes(pace))continue;
+     result.push({key,done,pace});
+     seen.add(key);
+     if(result.length===30)break;
+   }
+   return result;
+ }
  let owner='',state=blank(),demo=0,edit=null;
  function read(){
    const key=keyFor();
@@ -47,7 +62,7 @@
      if(v?.saved===true&&typeof v.focus==='string'&&typeof v.skills==='string'&&typeof v.city==='string'
          &&goals().some(x=>x[0]===v.goal)&&roles().some(x=>x[0]===v.track)
          &&[v.done,v.projects,v.bookmarks].every(s=>Array.isArray(s)&&s.every(y=>typeof y==='string'))){
-       state={...blank(),...v};
+       state={...blank(),...v,practice:cleanPractice(v.practice)};
      }
    }catch{}
    return state;
@@ -62,6 +77,22 @@
    }
  }
  function reset(){owner='';edit=null;state=blank();demo=0;}
+ const practiceReady=()=>!!me||typeof sb==='undefined'||!sb||db.loaded;
+ function practiceRecords(){return practiceReady()?read().practice.map(row=>({...row})):[];}
+ function practiceSaved(){return practiceReady()&&read().saved;}
+ function savePractice(records){
+   if(!practiceReady()||!Array.isArray(records))return false;
+   const s=read();
+   s.practice=cleanPractice(records);
+   return !s.saved||write();
+ }
+ function enablePracticeSave(){
+   if(!practiceReady())return false;
+   read().saved=true;
+   const ok=write();
+   if(edit)edit.saved=ok;
+   return ok;
+ }
  function goalPanel(){
    const [name,preview,rows,cta,to]=[
     [t('Your role in tech','你的科技求职方向'),t('From your first project to your next role','从做过的项目，找到下一份工作'),
@@ -116,7 +147,7 @@
    </div>
    <label>${t('What would you like to accomplish?','这段时间想达成什么？')}<input name="focus" autocomplete="off" placeholder="${t('Describe one goal for this week','写下本周想完成的一件事')}" maxlength="90" value="${esc(edit.focus)}"></label>
    <label>${t('Skills you already have','你已经掌握的技能')}<input name="skills" autocomplete="off" maxlength="130" placeholder="${t('e.g. Python, Figma, user research','例如，Python、Figma、用户访谈')}" value="${esc(edit.skills)}"></label>
-   <label class="hp-consent"><input type="checkbox" name="saved" ${edit.saved?'checked':''}><span>${t('Remember my plan, projects and saved links on this device.','在本机记住我的计划、项目记录和收藏。')}<small>${t('Unencrypted. Use a personal device. Turning this off removes the saved plan from this browser. Studio drafts have their own setting.','本机保存未加密，仅建议在私人设备上开启。取消并提交会清除本机保存的计划。求职草稿单独设置。')}</small></span></label>
+   <label class="hp-consent"><input type="checkbox" name="saved" ${edit.saved?'checked':''}><span>${t('Remember my plan, practice progress, projects and saved links on this device.','在本机记住我的计划、练习进度、项目记录和收藏。')}<small>${t('Unencrypted. Use a personal device. Turning this off removes the saved plan from this browser. Studio drafts have their own setting.','本机保存未加密，仅建议在私人设备上开启。取消并提交会清除本机保存的计划。求职草稿单独设置。')}</small></span></label>
    <div class="hp-ctas"><button class="primary" type="submit">${t('Open my plan','查看我的成长计划')} ${ico('right',18)}</button><a href="${s.ready?'#today':'#home'}">${t('Go back','返回')}</a></div>
    </form>`,'hp-small');
  }
@@ -225,6 +256,7 @@
       <div class="hp-footer-note">${s.saved?t('Checklist saved on this device.','清单保存在本机。'):`<a href="#start">${t('Keep my plan on this device','让本机记住计划')}</a>`} <button type="button" data-hp-round>${t('Reset ticks','重置手动勾选')}</button></div></section>
     </div>
     <div class="hp-short">${planLinks(s.goal)}</div>
+    ${window.HTRoadmap?.today()||''}
     ${r?.roles?.length>1?`<section class="hp-related"><div class="hp-heading"><h2>${t('Open applications','工作台里的岗位')}</h2></div><div class="hp-three">${r.roles.map(v=>tile('#studio','file',esc(v.role||v.company||t('Untitled','未命名岗位')),v.applied?t('Submitted','已投'):v.frozen?t('Practise','面试练习'):t('Preparing','准备中'),'data-hp-resume="'+Number(v.index)+'"')).join('')}</div></section>`:''}
     ${savedLinks(s)}${related(interests(s,r),r?.role)}
     <div class="hp-heading"><h2>${t('Community feed','社区动态')}</h2><a href="#feed">${t('See all','打开动态')} ${ico('right',16)}</a></div>
@@ -418,5 +450,5 @@
    else if('hpRequests' in a){void request('list',null,btn);}
    else if('hpResolve' in a&&confirm(t('Confirm this request has been processed?','已完成该申请的核实与处理？')))void request('resolve',a.hpResolve,btn);
  });
- window.HTPath=Object.freeze({projects:()=>read().projects.slice(),hero,exchange,bar,pages,today,bookmark,related,adminRequests,reset});
+ window.HTPath=Object.freeze({projects:()=>read().projects.slice(),practiceRecords,savePractice,practiceSaved,enablePracticeSave,hero,exchange,bar,pages,today,bookmark,related,adminRequests,reset});
 })();
