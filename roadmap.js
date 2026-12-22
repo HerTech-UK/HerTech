@@ -28,7 +28,6 @@ window.HTRoadmap=(()=>{
   const button=(action,label,style='',attrs='')=>`<button type="button" data-road="${action}" class="rp-button ${style}" ${attrs}>${label}</button>`;
   const count=mask=>[1,2,4].filter(bit=>bit&mask).length;
   const minutes=m=>t(m+' min',m+' 分钟');
-  const blank=()=>({project:'',action:'',outcome:'',confirm:false});
   const reason=kind=>({
     show:t('Listed without a clear example','提到了技能，缺少项目支撑'),
     learn:t('In the advert, missing from your CV','岗位提及，简历未体现'),
@@ -41,7 +40,7 @@ window.HTRoadmap=(()=>{
     const {surface,owner,role,advert,base}=props;
     let s=views.get(surface);
     if(!s||s.owner!==owner||s.role!==role||s.advert!==advert||s.base!==base){
-      s={open:false,writing:false,forms:new Map(),key:'',surface};
+      s={open:false,tab:'practice',key:'',surface};
       views.set(surface,s);
     }
     Object.assign(s,props);
@@ -53,30 +52,15 @@ window.HTRoadmap=(()=>{
     const list=records().map(({key})=>({key,kind:'saved',label:theme(key)?
       window.HTVI.guide(theme(key),lang).label:engine.labels[key]?.[lang==='zh'?1:0]||key}));
     if(!list.length){views.delete('today');return '';}
-    const s=views.get('today')||{surface:'today',open:true,forms:new Map()};
+    const s=views.get('today')||{surface:'today',open:true,tab:'practice'};
     s.list=list;
     views.set('today',s);
     return draw(s);
   }
-  function form(s){
-    if(!s.forms.has(s.key))s.forms.set(s.key,blank());
-    return s.forms.get(s.key);
-  }
-  function evidence(s){
-    const data=form(s),projects=window.HTPath?.projects?.()||[];
-    const line=engine.bullet(data);
-    return `<section class="rp-proof">
-      <h3>${t('Turn your work into a CV entry','把实际成果写进简历')}</h3>
-      <p>${t('Describe your own work. Include the tool you used and what changed. These notes stay in this tab until you add them.','写清所用工具、个人贡献和实际变化。加入草稿前，笔记仅在当前页面保留。')}</p>
-      ${projects.length?`<label>${t('Use a journal entry','从项目记录选取')}<select data-rp-field="journal"><option value="">${t('Choose a project','选择项目')}</option>${projects.map((p,i)=>`<option value="${i}">${esc(p.split('\n')[0].slice(0,65))}</option>`).join('')}</select></label>`:''}
-      <label>${t('Project name','项目名称')}<input data-rp-field="project" maxlength="100" value="${esc(data.project)}"></label>
-      <label>${t('What did you personally do and how?','你亲自做了什么，用了什么方法？')}<textarea data-rp-field="action" rows="2" maxlength="500">${esc(data.action)}</textarea></label>
-      <label>${t('What did you deliver or verify?','有什么交付物或可核实的结果？')}<textarea data-rp-field="outcome" rows="2" maxlength="360">${esc(data.outcome)}</textarea></label>
-      <div class="rp-preview" data-rp-preview ${line?'':'hidden'}>${esc(line)}</div>
-      <label class="rp-confirm"><input type="checkbox" data-rp-field="confirm" ${data.confirm?'checked':''}>${t('I did this work and can substantiate the result.','我确认这是我本人完成的工作，能够证明以上结果。')}</label>
-      <div class="rp-actions">${button('insert',t('Add to draft & re-score','加入草稿并复评'),'solid',line&&data.confirm?'':'disabled')}${button('close-note',t('Close','收起'))}</div>
-      <small role="status" data-rp-error></small>
-    </section>`;
+  function tabs(s){
+    const choices=[['practice',t('Skill plan','能力提升')],['opportunities',t('Opportunities','比赛与实践')]];
+    if(s.apply)choices.push(['notes',t('CV shortlist','简历润色')]);
+    return `<div class="rp-tabs" role="group" aria-label="${t('My next step','下一步')}">${choices.map(([key,label])=>button(key,label,'',`aria-pressed="${s.tab===key}"`)).join('')}</div>`;
   }
   function day(row){
     const range=row.start===row.end?row.start:row.start+'–'+row.end;
@@ -85,6 +69,7 @@ window.HTRoadmap=(()=>{
   }
   function draw(s){
     const pick=s.list.find(x=>x.key===s.key)||s.list[0];
+    if(s.key!==pick.key){s.offer='';s.days=0;}
     s.key=pick.key;
     const {label,kind,excerpt}=pick;
     const saved=records().find(r=>r.key===s.key);
@@ -100,18 +85,24 @@ window.HTRoadmap=(()=>{
     const steps=[g.learn,g.project,g.check];
     const titles=general(s.key)?[t('Review','对照'),t('Apply','实践'),t('Check','核查')]:[t('Learn','学习'),t('Build','项目'),t('Verify','验收')];
     const persist=window.HTPath?.practiceSaved?.();
+    const route=HTOpportunities.get(saved?.route,lang);
+    const detail=route?esc(route.title)+' · '+count(saved.progress||0)+'/3':
+      reason(kind)+(s.tab==='practice'?' · '+minutes(g.minutes.reduce((a,b)=>a+b))+(saved?' · '+count(done)+'/3':''):'');
     return `<div class="rp" data-no-translate data-rp="${s.surface}" lang="${lang==='zh'?'zh-CN':'en-GB'}">
       <button type="button" data-road="toggle" class="rp-header" aria-expanded="${s.open}" aria-controls="rp-${s.surface}">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 20h6v-5h6v-5h6M4 12l8-8M5 4h7v7"/></svg>
-        <span><b>${head} · ${esc(label)}</b><small>${reason(kind)} · ${minutes(g.minutes.reduce((a,b)=>a+b))}${saved?' · '+count(done)+'/3':''}</small></span>
+        <span><b>${head} · ${esc(label)}</b><small>${detail}</small></span>
         <strong>${s.open?t('Close','收起'):t('View plan','查看计划')}</strong>
       </button>
       <section id="rp-${s.surface}" class="rp-body" ${s.open?'':'hidden'}>
-        <div class="rp-controls">
+        ${tabs(s)}
+        <div class="rp-controls" ${s.tab==='notes'?'style="grid-template-columns:minmax(0,1fr)"':''}>
           <label>${t('Focus','提升方向')}<select data-rp-field="skill">${s.list.map((row,i)=>`<option value="${i}" ${row===pick?'selected':''}>${esc(row.label)}${row.kind==='saved'?'':' · '+reason(row.kind)}</option>`).join('')}</select></label>
-          <label>${t('Per day','每天投入')}<select data-rp-field="pace">${[15,30,60].map(n=>`<option value="${n}" ${pace===n?'selected':''}>${minutes(n)}</option>`).join('')}</select></label>
+          ${s.tab==='notes'?'':`<label>${t('Per day','每天投入')}<select data-rp-field="pace">${[15,30,60].map(n=>`<option value="${n}" ${pace===n?'selected':''}>${minutes(n)}</option>`).join('')}</select></label>`}
         </div>
         ${excerpt?`<blockquote><b>${t('Job advert','岗位原文')}</b> ${esc(excerpt)}</blockquote>`:''}
+        ${s.tab==='notes'?HTPlanNotes.render(s):s.tab==='opportunities'?HTOpportunityPlan.render(s,saved):`
+        ${route?`<div class="rp-route-link"><b>${esc(route.title)}</b>${button('resume-route',t('Continue practice','继续实践'),'link')}</div>`:''}
         ${note?`<p>${note}</p>`:''}
         <div class="rp-time"><b>${t('Practice plan · '+days+(days===1?' day':' days')+' estimated','练习计划 · 预计 '+days+' 天')}</b><span>${count(done)} / 3</span></div>
         <ol class="rp-steps">
@@ -124,13 +115,14 @@ window.HTRoadmap=(()=>{
         </ol>
         <p class="rp-note">${t('Times cover the exercise with tools set up. Courses may take longer.','时间按已备好工具的单次练习估算，完整课程可能需要更久。')}</p>
         <div class="rp-actions">
-          ${s.apply&&!s.writing?button('evidence',t('Add my project','补充项目经历'),'solid'):''}
+          ${s.apply?button('evidence',t('Preview a CV entry','预览简历条目'),'solid'):''}
           ${window.HTInterview?.rehearse?button('practise',t('Practise this in English','练习英文面试')):''}
           ${s.surface==='today'?`<a href="#journal">${t('Record my project','记录项目')}</a>`:''}
         </div>
-        ${s.writing&&s.apply?evidence(s):''}
+        `}
         <div class="rp-foot">
-          ${saved?`<a href="#today">${t('My plan','我的计划')}</a>${button('unpin',t('Remove practice','移除练习'),'link')}`:button('pin',t('Add to my plan','加入我的计划'),'link')}
+          ${s.surface!=='today'&&(saved||s.tab!=='practice')?`<a href="#today">${t('My plan','我的计划')}</a>`:''}
+          ${s.tab!=='practice'?'':saved?button('unpin',t('Remove focus','移除该方向'),'link'):button('pin',t('Add to my plan','加入我的计划'),'link')}
           ${persist?`<a href="#start">${t('Saved on this device · settings','已保存至本机 · 设置')}</a>`:button('remember',t('Session only · enable saving','仅本页有效 · 开启本机保存'),'link')}
         </div>
       </section>
@@ -167,7 +159,7 @@ window.HTRoadmap=(()=>{
       case 'toggle':s.open=!s.open;return refresh();
       case 'pin':update(s,{});return refresh('[data-road=unpin]');
       case 'unpin':
-        if(!confirm(t('Remove this practice and its progress? Your CV stays unchanged.','移除这个练习及其进度？简历会保留。')))return;
+        if(!confirm(t('Remove this focus, its saved opportunity and progress? Your CV stays unchanged.','移除这个方向、关联的实践和进度？简历会保留。')))return;
         update(s,null);return refresh();
       case 'remember':
         if(!confirm(t('Save your plan, practice progress, projects and bookmarks on this device without encryption? Use only a personal device.','在本机保存成长计划、练习进度、项目记录和收藏？内容未加密，请仅在私人设备上开启。')))return;
@@ -181,74 +173,99 @@ window.HTRoadmap=(()=>{
           :s.key==='Python / Robotics'?'How did you handle missing or out-of-order sensor readings in Python, and how did you test the result?':'');
         return window.HTInterview?.rehearse({role:s.role||'',skill,question,focus});
       }
-      case 'evidence':s.writing=true;return refresh('[data-rp-field=project]',true);
-      case 'close-note':s.writing=false;return refresh('[data-road=evidence]');
-      case 'insert':{
-        const data=form(s),line=engine.bullet(data);
-        if(!s.writing||!data.confirm||!line||!s.apply)return;
-        const next=engine.insert(s.text,line);
-        if(!next)return tell(t('Already added, or the CV would exceed 20,000 characters.','项目已存在，或加入后将超过 20,000 字符。'));
-        if(!general(s.key)&&!window.HTDirections.evidenceLine(skillFor(s.key),line)){
-          const note=t('Name the skill you actually used in your action, or change the focus.','请在个人贡献中说明实际用过的这项技能，或切换提升方向。');
-          el.closest('.rp').querySelector('[data-rp-error]').textContent=note;return;
-        }
-        const key=s.key;
-        s.writing=false;s.open=false;s.key='';
-        if(!s.apply(next,s.text)){
-          s.key=key;s.writing=true;s.open=true;
-          data.confirm=false;
-          refresh('[data-rp-field=confirm]');
-          return tell(t('Check the latest draft and re-score it before adding this project.','请核对最新草稿并复评，再加入这个项目。'));
-        }
-        s.forms.delete(key);
-        tell(t('Project added to the draft and re-scored. Your source is unchanged.','已加入草稿并复评，原稿保留。'));
-        return;
+      case 'practice':
+      case 'close-note':s.tab='practice';return refresh('[data-road=practice]',true);
+      case 'opportunities':
+      case 'resume-route':
+        s.tab='opportunities';
+        if(name==='resume-route')s.offer='';
+        return refresh('[data-road=opportunities]',true);
+      case 'route-drill':{
+        const o=s.offers?.[Number(el.dataset.routeRow)];
+        if(!o||s.tab!=='opportunities')return;
+        const skill=general(s.key)?'project evidence':skillFor(s.key);
+        const subject=general(s.key)?'this work':skill;
+        const questions={
+          competition:'How did you decide what to measure in your '+subject+' submission, and how did you validate your result?',
+          open:'What did you personally contribute to the codebase, and how did you test your change?',
+          volunteer:'How did you identify what the organisation needed and verify that your work helped?',
+          research:'What was your research question, and how did you check whether your findings were reliable?',
+          community:'How did you work with other people, and what did you personally deliver?',
+          certificate:'How did you apply what you learnt to a real task, and how did you evaluate the outcome?'
+        };
+        return window.HTInterview?.rehearse({role:s.role||'',skill,question:questions[o.kind]||
+          'Which design decision mattered most in your '+subject+' project? What did you trade off and how did you check the outcome?',
+          focus:o.kind==='community'?'teamwork':o.kind==='volunteer'?'outcome':'check'});
       }
+      case 'view-route':
+      case 'save-route':
+      case 'forget-route':
+      case 'route-note':{
+        const o=s.offers?.[Number(el.dataset.routeRow)];
+        if(!o||s.tab!=='opportunities')return;
+        const row=records().find(item=>item.key===s.key);
+        if(name==='view-route'){
+          if(o.id===row?.route)s.days=0;
+          s.offer=o.id;
+          return refresh('[data-road=view-route][aria-pressed=true]');
+        }
+        if(name==='route-note'){
+          if(!s.apply||!HTPlanNotes.open(s,o.kind))return;
+          return refresh('[data-rp-field=kind]',true);
+        }
+        if(name==='save-route'){
+          if(row?.route&&row.route!==o.id&&!confirm(t('Replace this focus’s practice and reset its three steps?','更换这个方向的实践并重置该实践的三步进度？')))return;
+          update(s,{route:o.id,days:s.days||row?.days||7,progress:0});
+          s.offer=o.id;
+          return refresh('[data-road=forget-route]');
+        }
+        if(row?.route!==o.id||!confirm(t('Remove this practice? Your skill progress and CV will stay.','移除这个实践？学习进度和简历都会保留。')))return;
+        update(s,{route:null});s.offer='';s.days=0;
+        return refresh('[data-road=save-route]');
+      }
+      case 'notes':
+      case 'evidence':
+        if(!s.apply)return;
+        HTPlanNotes.open(s);
+        return refresh(name==='notes'?'[data-road=notes]':'[data-rp-field=kind]',true);
+      default:return HTPlanNotes.click(s,el,refresh,()=>views.get(s.surface)===s);
     }
   });
   document.addEventListener('change',e=>{
     const el=e.target;
-    if(!el.matches('[data-rp-field],[data-rp-step]'))return;
+    if(!el.matches('[data-rp-field],[data-rp-step],[data-rp-route-step],[data-rp-pick]'))return;
     const [s,refresh]=context(el);
     if(!s)return;
     const key=el.dataset.rpField;
-    if(el.hasAttribute('data-rp-step')){
-      const i=Number(el.dataset.rpStep),bit=1<<i;
-      const mask=records().find(r=>r.key===s.key)?.done||0;
-      update(s,{done:el.checked?mask|bit:mask&~bit});
-      return refresh('[data-rp-step="'+i+'"]');
+    const row=records().find(r=>r.key===s.key);
+    if(el.hasAttribute('data-rp-step')||el.hasAttribute('data-rp-route-step')){
+      const practice=el.hasAttribute('data-rp-route-step');
+      if(practice&&!row?.route)return;
+      const attr=practice?'data-rp-route-step':'data-rp-step',field=practice?'progress':'done';
+      const i=Number(el.getAttribute(attr)),bit=1<<i,mask=row?.[field]||0;
+      update(s,{[field]:el.checked?mask|bit:mask&~bit});
+      return refresh('['+attr+'="'+i+'"]');
     }
     if(key==='skill'){
-      s.key=s.list[Number(el.value)].key;s.writing=false;
+      s.key=s.list[Number(el.value)].key;s.days=0;s.offer='';
+      if(s.note)s.note.edit.confirm=false;
       return refresh('[data-rp-field=skill]');
     }
     if(key==='pace'){
       update(s,{pace:Number(el.value)});return refresh('[data-rp-field=pace]');
     }
-    if(key==='journal'&&el.value){
-      const lines=HTPath.projects()[Number(el.value)]?.split('\n');
-      if(!lines||lines.length<3)return;
-      const [project,action,...rest]=lines;
-      s.forms.set(s.key,{project,action,outcome:rest.join(' '),confirm:false});
-      refresh('[data-rp-field=action]');
+    if(key==='days'){
+      s.days=Number(el.value);
+      if(row?.route&&(!s.offer||s.offer===row.route))update(s,{days:s.days});
+      return refresh('[data-rp-field=days]');
     }
+    if(s.tab==='notes')HTPlanNotes.change(s,el,refresh);
   });
   document.addEventListener('input',e=>{
     const el=e.target,field=el.dataset.rpField;
-    if(!['action','project','outcome','confirm'].includes(field))return;
+    if(!['action','project','outcome','url','confirm','include'].includes(field))return;
     const [s]=context(el);
-    if(!s?.writing)return;
-    const box=el.closest('.rp-proof'),data=form(s);
-    if(field==='confirm')data.confirm=el.checked;
-    else{
-      data[field]=el.value;
-      data.confirm=false;box.querySelector('[data-rp-field=confirm]').checked=false;
-    }
-    const line=engine.bullet(data),preview=box.querySelector('[data-rp-preview]');
-    preview.hidden=!line;preview.textContent=line;
-    box.querySelector('[data-road=insert]').disabled=!line||!data.confirm;
-    box.querySelector('[data-rp-error]').textContent=!line&&data.project&&data.action&&data.outcome?
-      t('Use specific, confirmed details within the field limits.','请填写长度合适、可确认的具体事实。'):'';
+    if(s?.tab==='notes')HTPlanNotes.update(s,el.closest('.rp-proof'),field,el);
   });
   function saveInterview(key){
     const skill=key.startsWith('skill:')?key.slice(6):'';

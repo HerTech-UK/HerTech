@@ -78,3 +78,47 @@
 #ht .rp .rp-button{font-size:14px}
 .rp[data-rp] .rp-note{margin:0}
 @media print{.rp[data-rp]{display:none!important}}
+
+/* Decisions stay separate from practice progress and the CV draft. */
+.rp[data-rp] :is(.rp-tabs,.rp-kinds,.rp-route-link,.rp-route-head,.rp-route-time,.rp-polish){display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.rp[data-rp] .rp-tabs{background:#f0f3fc;padding:4px;border-radius:13px;flex-wrap:nowrap;gap:3px}
+.rp[data-rp] .rp-tabs .rp-button,#ht .rp .rp-tabs .rp-button{flex:1 1 0;align-self:stretch;width:auto;min-height:39px;padding:6px 5px;border:0;color:var(--rp-muted);background:none;font-size:14px;line-height:1.35;font-weight:600}
+.rp[data-rp] .rp-tabs .rp-button[aria-pressed=true],#ht .rp .rp-tabs .rp-button[aria-pressed=true]{color:var(--rp-brand);background:white;box-shadow:0 1px 6px #22358714}
+.rp[data-rp] .rp-tabs .rp-button:hover{color:#142889}
+.rp[data-rp] .rp-route-head,.rp[data-rp] .rp-route-time,.rp[data-rp] .rp-route-link{justify-content:space-between}
+.rp[data-rp] .rp-route-head div{min-width:145px;flex:1}
+.rp[data-rp] .rp-route-head label{display:flex;align-items:center;flex-wrap:wrap}
+.rp[data-rp] .rp-route-head select,#ht .rp .rp-route-head select{width:auto}
+.rp[data-rp] .rp-kind,#ht .rp .rp-kind{display:inline-block;width:auto;min-height:36px;border-radius:20px;background:#fff;color:var(--rp-muted);border:1px solid var(--rp-line);padding:5px 13px;font-size:14px;font-weight:600;cursor:pointer}
+.rp[data-rp] .rp-kind[aria-pressed=true],#ht .rp .rp-kind[aria-pressed=true]{background:var(--rp-brand);border-color:var(--rp-brand);color:white}
+.rp[data-rp] .rp-kind:hover{border-color:var(--rp-brand)}
+.rp[data-rp] .rp-route,.rp[data-rp] .rp-route-link{border:1px solid var(--rp-line);border-radius:14px;padding:16px;background:linear-gradient(145deg,#f5f7ff,#fff 70%)}
+.rp[data-rp] .rp-route{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.rp[data-rp] .rp-route h3 a,#ht .rp .rp-route h3 a{font-size:18px;font-weight:700;line-height:1.36}
+.rp[data-rp] .rp-route-time{border-top:1px solid var(--rp-line);padding-top:12px;margin-top:4px;font-size:14px}
+.rp[data-rp] .rp-route .rp-caution,#ht .rp .rp-route .rp-caution{background:#fff5de;color:#78460b;padding:10px;border-radius:10px}
+.rp[data-rp] .rp-route-list{list-style:none;display:grid;gap:15px;position:relative;margin-block:5px}
+.rp[data-rp] .rp-route-list li{display:grid;gap:12px;grid-template-columns:22px minmax(0,1fr)}
+.rp[data-rp] .rp-route-list i{display:grid;place-items:center;font:600 13px/1.1 Inter,sans-serif;color:#203ab0;background:#e1e7ff;border-radius:50%;width:22px;height:22px}
+.rp[data-rp] .rp-route-list small{display:inline;margin-left:10px;font-weight:500}
+.rp[data-rp] .rp-route-list p{margin-top:3px}
+.rp[data-rp] .rp-local>div{display:flex;align-items:baseline;gap:12px;padding-block:10px;border-bottom:1px solid #e8ecfc}
+.rp[data-rp] .rp-local>div>span{background:#ebf4ff;color:#2b5279;border-radius:6px;padding:3px 7px;flex:none;font-size:13px}
+.rp[data-rp] .rp-local>div:last-child{border-bottom:0}
+.rp[data-rp] .rp-shelf,.rp[data-rp] .rp-suggestion{padding:12px;border-radius:12px;background:#fff;border:1px solid var(--rp-line)}
+.rp[data-rp] .rp-shelf>div{padding-top:12px;border-top:1px solid var(--rp-line);margin-top:10px}
+.rp[data-rp] .rp-shelf .rp-button{margin-left:27px}
+.rp[data-rp] .rp-line{display:block;white-space:pre-wrap;font-weight:450;margin-top:5px}
+.rp[data-rp] .rp-polish{margin-top:-10px}
+.rp[data-rp] .rp-suggestion p{margin-bottom:10px}
+.rp[data-rp] [data-rp-status]:empty{display:none}
+.rp[data-rp] .rp-suggestion[hidden]{display:none!important}
+@container(max-width:420px){
+  .rp[data-rp] .rp-tabs .rp-button,#ht .rp .rp-tabs .rp-button{padding:5px 2px;font-size:13px;overflow-wrap:normal;word-break:normal}
+  .rp[data-rp] .rp-tabs .rp-button[data-road=opportunities],#ht .rp .rp-tabs .rp-button[data-road=opportunities]{flex-grow:1.45}
+  .rp[data-rp] .rp-route,.rp[data-rp] .rp-proof{padding:11px}
+  .rp[data-rp] .rp-polish{gap:0}
+  .rp[data-rp] .rp-route-head{align-items:start}
+  .rp[data-rp] .rp-route-head label{display:grid;gap:5px}
+  .rp[data-rp] .rp-tabs{padding:3px}
+}

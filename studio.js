@@ -345,7 +345,7 @@ BSc Computer Science`;
     const names=docLabels();
     const scoreState=cvScoreState();
     const contact=practiceMeta.get(d)?.project
-      ?tr('Check your current CV, including projects and manual edits. Only after confirmation will it go to Anthropic with the role and advert. A saved review uses one quick tailoring credit.','请先检查当前简历中的项目和手动修改。确认后才会将整份当前稿、岗位和招聘原文发送给 Anthropic。保存一次修改记录使用一次快速定制额度。')
+      ?tr('Check your current CV, including new entries and manual edits. Only after confirmation will it go to Anthropic with the role and advert. A saved review uses one quick tailoring credit.','请先检查当前简历中的新增经历和手动修改。确认后才会将整份当前稿、岗位和招聘原文发送给 Anthropic。保存一次修改记录使用一次快速定制额度。')
       :tr('HerTech sends your confirmed CV and advert to Anthropic. A saved review uses one quick tailoring credit. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将已确认的简历和岗位信息交给 Anthropic 处理。保存一次修改记录使用一次快速定制额度。改稿未通过质量检查时保留当前稿。');
     const allow=me && cv.allowFor===me.id && cv.allow && !cv.allow.error;
     return `<div class="ht-grid"><section class="ht-sheet">

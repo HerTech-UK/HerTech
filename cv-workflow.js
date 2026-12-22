@@ -83,7 +83,7 @@ window.HTCvFlow = (() => {
           ['fast',t('Quick tailoring','快速定制'),t('A tailored draft with brief feedback.','按目标岗位改写，附简短反馈。')]].map(([value,label,desc])=>
           `<label><input type="radio" name="mode" value="${value}" ${cv.mode===value?'checked':''}><span><strong>${label}</strong><span>${desc}</span></span></label>`).join('')}
       </fieldset>
-      <p class="form-note">${session.project?t('Review the current CV below, including any project and manual edits. Only after you confirm will it go to Anthropic with the role and job description. A saved review uses one credit.','请先检查下方当前简历中的项目和手动修改。确认后才会将整份当前稿、目标岗位和岗位描述发送给 Anthropic。保存一次修改记录使用一次额度。'):t('HerTech sends your original CV, role and job description to Anthropic. Remove private details first. A saved review uses one credit of the selected type. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将原简历、目标岗位和岗位描述交给 Anthropic 处理。请先移除私人信息。保存一次修改记录使用一次所选额度。未通过质量检查的改稿不会覆盖当前稿。')}</p>
+      <p class="form-note">${session.project?t('Review the current CV below, including new entries and manual edits. Only after you confirm will it go to Anthropic with the role and job description. A saved review uses one credit.','请先检查下方当前简历中的新增经历和手动修改。确认后才会将整份当前稿、目标岗位和岗位描述发送给 Anthropic。保存一次修改记录使用一次额度。'):t('HerTech sends your original CV, role and job description to Anthropic. Remove private details first. A saved review uses one credit of the selected type. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将原简历、目标岗位和岗位描述交给 Anthropic 处理。请先移除私人信息。保存一次修改记录使用一次所选额度。未通过质量检查的改稿不会覆盖当前稿。')}</p>
       ${me?`<button type="button" class="primary" data-cv-flow="rewrite" id="cvSubmit" ${cv.busy||!cvCanRun()?'disabled':''}>${cv.busy?t('Preparing your draft…','正在生成改稿…'):t('Rewrite and compare','生成改稿并复评')}</button>`:''}
     </details>`;
   }
@@ -128,7 +128,7 @@ window.HTCvFlow = (() => {
     return {better,notes,original:before.total,current:current?.before.total,proposed:after.total,before};
   }
   function confirmProject(){
-    return confirm(t('Have you checked the whole draft? Send this current CV, including your project and all manual edits, with the role and advert to Anthropic? Remove private details first. A saved review uses one credit.','已核实整份当前稿并移除私人信息？确认将当前简历（含新增项目和全部手动修改）、岗位和招聘原文发送给 Anthropic。保存一次修改记录使用一次额度。'));
+    return confirm(t('Have you checked the whole draft? Send this current CV, including new entries and all manual edits, with the role and advert to Anthropic? Remove private details first. A saved review uses one credit.','已核实整份当前稿并移除私人信息？确认将当前简历（含新增经历和全部手动修改）、岗位和招聘原文发送给 Anthropic。保存一次修改记录使用一次额度。'));
   }
   function inspectCandidate(text){
     const {base,draft,project}=session;

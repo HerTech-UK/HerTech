@@ -46,7 +46,14 @@
      const {key,done,pace}=item||{};
      if(typeof key!=='string'||key.length>64||!/^(@[a-z][a-z0-9_-]*|[a-z0-9.][a-z0-9 .+#/-]*)$/i.test(key)
        ||key!==key.trim()||seen.has(key)||!Number.isInteger(done)||done<0||done>7||![15,30,60].includes(pace))continue;
-     result.push({key,done,pace});
+     const record={key,done,pace};
+     // Only public catalogue IDs may be persisted. No free text or URL.
+     if(window.HTOpportunities?.get(item.route,'en')){
+       record.route=item.route;
+       record.days=[3,7,14,30].includes(item.days)?item.days:7;
+       record.progress=Number.isInteger(item.progress)&&item.progress>=0&&item.progress<=7?item.progress:0;
+     }
+     result.push(record);
      seen.add(key);
      if(result.length===30)break;
    }
