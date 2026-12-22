@@ -4,6 +4,30 @@
   const entities = {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'};
   const escape = text => String(text ?? '').replace(/[&<>"']/g, c => entities[c]);
   const points = n => Math.min(100, Math.max(0, Math.round(Number(n) || 0)));
+  // Pasting text from Word and reading a textarea can change line endings.
+  // Preserve line breaks between entries, which can affect the rubric.
+  const normal = s => s.trim().replace(/\r\n?/g,'\n').replace(/[ \t]+$/gm,'');
+  const sameText = (a,b) => normal(a) === normal(b);
+
+  function tieReason(before,after,lang) {
+    if(!after || before.total!==after.total)return '';
+    const t = (en,zh) => lang==='zh'?zh:en;
+    const weighted = report => report.dimensions.reduce((sum,d)=>sum+d.score*d.weight,0)/100;
+    const from=weighted(before),to=weighted(after);
+    const delta=after.dimensions.map(d=>{
+      const old=before.dimensions.find(item=>item.id===d.id);
+      return d.weight*d.score-(old?old.weight*old.score:0);
+    });
+    if(!delta.some(Boolean))return t(
+      'The text changed, but each section scored the same. Rephrasing alone earns no points. Show what you did and how you checked the result.',
+      '文字有改动，各项得分都没变。换个说法不会自动加分。试着补充自己做了什么，以及如何验证结果。');
+    if(from===to)return t('Gains in some sections were offset by losses in others. Check the weighted changes below.',
+      '部分项目的加分和其他项目的扣分按权重计算后刚好抵消。请对照下方各项变化。');
+    const offset=delta.some(n=>n>0)&&delta.some(n=>n<0)
+      ?t('Gains and losses partly offset each other. ','各项得分的升降部分抵消。'):'';
+    return offset+t(`The weighted score moved from ${from} to ${to}. Both round to ${after.total}.`,
+      `加权分从 ${from} 变为 ${to}，四舍五入后都是 ${after.total} 分。`);
+  }
 
   function render({before, after, role, lang}) {
     const t = (en, zh) => lang === 'zh' ? zh : en;
@@ -13,6 +37,7 @@
     const previous = new Map(before.dimensions.map(d => [d.id, d]));
     function explainChange() {
       if (!after) return '';
+      if (before.total===after.total) return `<p class="cv-report-change">${escape(tieReason(before,after,lang))}</p>`;
       const changes = after.dimensions.flatMap(d => {
         const old = previous.get(d.id);
         if (old?.score == null || d.score == null || !d.weight || d.weight !== old.weight || d.score === old.score) return [];
@@ -87,7 +112,7 @@
     </section>`;
   }
 
-  const api = Object.freeze({render});
+  const api = Object.freeze({render,sameText,tieReason});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.HTCvScoreUI = api;
 })(globalThis);

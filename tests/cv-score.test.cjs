@@ -1,8 +1,97 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {evaluate, compare, editFocus} = require('../cv-score.js');
+const {evaluate, compare, editFocus, evidence} = require('../cv-score.js');
 const row = (r, id) => r.dimensions.find(d => d.id === id);
+
+test('active, passive and adjacent statements of adoption refer to one deployment',()=>{
+  const advert='Python and REST APIs';
+  const summary='Connected a REST API to an inspection station dashboard that workshop supervisors use to check alignment before each shift.';
+  for(const restatement of [
+    'Connected the REST API to the station dashboard, which workshop supervisors use when checking alignment before each shift.',
+    'Connected the REST API to the station dashboard used by workshop supervisors for alignment checks.',
+    'Connected the REST API to the station dashboard, which was adopted by workshop supervisors.',
+    'Connected the REST API to the station dashboard. Workshop supervisors use the dashboard to verify alignment.'
+  ]){
+    const text='## Profile\n'+summary+'\n## Projects\nInspection station\n- '+restatement;
+    for(const form of [summary,restatement,text]){
+      const r=evaluate({advert,text:form});
+      assert.equal(row(r,'impact').score,50,form);
+      assert.equal(row(r,'evidence').score,45,form);
+      assert.equal(evidence(form).filter(item=>item.impact).length,1);
+      assert.deepEqual(r.applied,['APIs']);
+    }
+    assert.equal(compare({text:text.replace('- '+restatement,''),draft:text,advert}).improved,false);
+  }
+  const other='Built a maintenance dashboard that workshop supervisors use for scheduling repairs.';
+  assert.equal(row(evaluate({text:summary+'\n'+other,advert}),'impact').score,100);
+});
+
+test('an intended, hypothetical or denied use is not an adoption result',()=>{
+  for(const ending of ['that supervisors may use','that supervisors hope to use','that users have never used',
+    'that operators cannot use','that operators use another dashboard instead','that operators might use',
+    'planned to be used by supervisors','to be used by technicians','which may be used by operators',
+    'that was not adopted by users','which supervisors plan to use','which supervisors used to ignore']){
+    const line='Built a dashboard '+ending+'.';
+    assert.equal(row(evaluate({text:line}),'impact').score,0,line);
+  }
+});
+
+test('personal technical actions and an adjacent user outcome count once in either language',()=>{
+  const advert='Python, REST APIs and ROS';
+  const use='Workshop supervisors use the dashboard when checking alignment before each shift.';
+  for(const action of ['My part was connecting the REST API to the station dashboard.',
+    'Connected the REST API to the station dashboard.', 'Integrated the REST API into the station dashboard.']){
+    for(const separator of [' ', '\n- ', '\r\n']){
+      const text=action+separator+use;
+      assert.deepEqual(evidence(text),[{line:action,action:true,impact:true,scale:false,related:use}]);
+      for(const lang of ['zh','en']){
+        const r=evaluate({text,advert,lang});
+        assert.equal(r.applied.length,1);
+        assert.equal(row(r,'impact').score,50);
+        assert.equal(row(r,'evidence').score,45);
+        assert.equal(row(evaluate({text:text+'\n'+text,advert,lang}),'impact').score,50);
+      }
+    }
+  }
+  const repeated='Built a dashboard used by line managers. '+use;
+  assert.equal(evidence(repeated).length,1);
+  assert.equal(evidence(repeated)[0].related,undefined);
+  assert.equal(row(evaluate({text:repeated,advert}),'impact').score,50);
+});
+
+test('do not infer a result across projects, employers, artefacts, or inactive users',()=>{
+  const action='Built a dashboard for the assembly line.';
+  const use='Workshop supervisors used the dashboard to check alignment.';
+  for(const link of ['\n\n','\nAnother project\n','\nEngineer | Another Ltd | 2025\n','\nExperience\n']){
+    const text=action+link+use;
+    assert.equal(evidence(text).length,1,text);
+    assert.equal(evidence(text)[0].impact,false,text);
+  }
+  for(const line of ['Workshop supervisors use the payroll dashboard.', 'Operators use another dashboard.',
+    'Operators never used the dashboard.', 'Managers plan to use the dashboard.',
+    'The engineering team used the dashboard to review attendance.', 'Users use the checklist.']){
+    assert.equal(evidence(action+' '+line).filter(x=>x.impact).length,0,line);
+  }
+  assert.equal(evidence('Reviewed the station dashboard. '+use)[0].impact,false);
+});
+
+test('redact contact details and distinguish completed work from lists, negations and team attribution',()=>{
+  const rows=evidence('Jamie Example\n+44 7700 900123\nexample@example.com\n99 Example Road, London\n'+
+    'Configured a Python test harness on 12 devices. https://example.com\nDebugged a controller in ROS.');
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].scale,true);
+  assert.equal(rows[1].scale,false);
+  assert.doesNotMatch(JSON.stringify(rows),/Jamie|900123|example\.com|Road/i);
+  for(const text of ['Our team connected the REST API to a dashboard.',
+    'The engineering team configured a test service in Python.', 'My part was not connecting the REST API.',
+    'We debugged the Python pipeline.', 'My part was connecting the REST API to the dashboard (in progress).',
+    'I planned to have configured a test harness.', 'Configured Python, SQL and Git.',
+    'Technical skills: configured the dashboard with Python.', 'Connected systems engineer']){
+    assert.deepEqual(evidence(text),[],text);
+    assert.deepEqual(evaluate({text,advert:'Python, REST APIs and SQL'}).applied,[],text);
+  }
+});
 const robotics = {
   role: 'Robotics Engineer',
   advert: 'Develop control systems with ROS 2, Python and C++. Java is not required.',

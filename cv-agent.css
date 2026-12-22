@@ -1,0 +1,33 @@
+.htca[data-ca-panel]{--ink:#142143;--muted:#43567a;--blue:#3148c8;--rule:#d8dff9;background:#fff;color:var(--ink);border:1px solid var(--rule);border-radius:16px;overflow:hidden;min-width:0;max-width:100%;margin-top:14px;font:14px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere;container-type:inline-size}
+.htca[data-ca-panel] [hidden]{display:none!important}
+.htca[data-ca-panel] :is(.ca-open,.ca-act),#ht .htca[data-ca-panel] :is(.ca-open,.ca-act){font:inherit;text-transform:none;min-width:0;line-height:1.4;min-height:42px;letter-spacing:0;cursor:pointer;white-space:normal;margin:0;box-shadow:none}
+.htca[data-ca-panel] .ca-open,#ht .htca[data-ca-panel] .ca-open{background:#f5f8ff;color:var(--ink);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;border-radius:0;text-align:left}
+.htca[data-ca-panel] .ca-open:hover,#ht .htca[data-ca-panel] .ca-open:hover{background:#eff3ff}
+.htca .ca-open b,.htca .ca-question{font-size:16px;font-weight:700;line-height:1.5}
+.htca .ca-open strong{color:var(--blue);flex:none}
+.htca[data-ca-panel] small,.htca[data-ca-panel] p,#ht .htca[data-ca-panel] p{display:block;margin:3px 0 0;color:var(--muted);font-size:14px;font-weight:400;line-height:1.55}
+.htca[data-ca-panel] small{font-size:13px}
+.htca .ca-body{display:grid;gap:13px;grid-template-columns:minmax(0,1fr);padding:17px}
+.htca .ca-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.htca .ca-pair div{background:#f6f8ff;padding:12px;border-left:3px solid #bac7fd;border-radius:4px 10px 10px 4px;min-width:0}
+.htca .ca-pair div+div{border-left-color:#7ac6b8;background:#f0faf8}
+.htca[data-ca-panel] label{font-size:14px;display:block;font-weight:650;margin:0;color:var(--ink)}
+.htca[data-ca-panel] select,#ht .htca[data-ca-panel] select{display:block;width:100%;margin-top:6px;padding:9px 12px;border:1px solid var(--rule);border-radius:10px;color:var(--ink);background:white;min-height:42px;font:inherit;font-weight:450;text-overflow:ellipsis}
+.htca[data-ca-panel] details,#ht .htca[data-ca-panel] details{background:none;border:0;border-radius:0;padding:0;box-shadow:none;margin:0}
+.htca[data-ca-panel] summary,#ht .htca[data-ca-panel] summary{font:inherit;cursor:pointer;font-weight:650;color:var(--blue);padding:5px 0}
+.htca .ca-priority{border-top:1px solid var(--rule);padding-top:12px}
+.htca pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;background:#f9faff;padding:15px;max-height:370px;overflow-y:auto}
+.htca .ca-actions{display:flex;gap:8px;flex-wrap:wrap}
+.htca[data-ca-panel] .ca-act,#ht .htca[data-ca-panel] .ca-act{background:white;border:1px solid var(--rule);border-radius:10px;color:var(--blue);font-weight:650;padding:8px 14px;width:auto}
+.htca[data-ca-panel] .ca-act.primary-ca,#ht .htca .ca-act.primary-ca{background:#243aa8;border-color:#243aa8;color:white}
+.htca .ca-act:hover{filter:brightness(.94)}
+.htca :focus-visible{outline:3px solid #7396e4;outline-offset:1px}
+.htca .ca-open:focus-visible{outline-offset:-4px}
+@container (max-width:540px){
+ .htca .ca-pair{grid-template-columns:minmax(0,1fr)}
+ .htca .ca-body{padding:13px}
+ .htca[data-ca-panel] .ca-open,#ht .htca[data-ca-panel] .ca-open{padding:13px}
+ .htca[data-ca-panel] select,#ht .htca[data-ca-panel] select{font-size:16px}
+ .htca .ca-open b,.htca .ca-question{font-size:15px}
+}
+@media print{.htca[data-ca-panel]{display:none!important}}

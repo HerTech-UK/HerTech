@@ -137,6 +137,93 @@ check('41 → 39 gets one targeted repair, then one accepted review and one rese
   assert.equal(second.material.repair.previousDraft,weak);
   assert.match(second.material.repair.changes.join(' '),/100 → 80.*教育/);
   assert.match(second.material.repair.issues.join(' '),/41 → 39/);
+  assert.equal(body.result.agent.attempts,2);
+  assert.deepEqual(body.result.agent.changed,['开头吸引力 45 → 85']);
+  assert.match(body.result.agent.nextQuestion,/机器学习/);
+  assert.doesNotMatch(JSON.stringify(body.result.agent),/feedback|academic|staff|university|originalCV/i);
+});
+
+check('a 50 → 50 tie prompts specific repairs and verifiable questions, never a cosmetic pass',async()=>{
+  const input=stronger.replace('Python, Machine Learning','Python, Machine Learning, NLP');
+  const polished=input.replace('Built a Python tool for search analysis.', 'Developed a Python tool to analyse search quality.');
+  const s=server({responses:[polished,polished]});
+  const {body}=await s.send({cv:input,ad:'Required: Machine learning and Python.\nNice to have: NLP and LLMs.'});
+  assert.deepEqual(body.result.quality,{original:50,revised:50,accepted:false,attempts:2});
+  assertReleased(s);
+  const first=s.calls[0].material, repair=s.calls[1].material.repair;
+  const requirements=Object.fromEntries(first.requirements.map(x=>[x.skill,[x.priority,x.status]]));
+  assert.deepEqual(requirements,{
+    'Machine learning':['essential','mentioned'],Python:['essential','demonstrated'],
+    NLP:['desirable','mentioned'],LLMs:['desirable','missing']
+  });
+  assert.equal(repair.evidence[0].line,'Built a Python tool for search analysis.');
+  assert.match(repair.actions.join(' '),/Lead .*evidence 1/);
+  assert.match(repair.actions.join(' '),/who used the work/);
+  assert.equal(repair.gaps.find(g=>g.skill==='LLMs').status,'missing');
+  assert.deepEqual(body.result.agent.changed,[]);
+  assert.match(body.result.agent.nextQuestion,/Machine learning/);
+  assert.equal(body.result.agent.attempts,2);
+  assert.ok(body.result.agent.needsEvidence.length);
+});
+
+check('reject invented project links, users, outcomes, amounts and promotion even when the draft would score higher',async()=>{
+  const input=stronger.replace('Python, Machine Learning','Python, Machine Learning, NLP');
+  for(const extra of [
+    'using NLP and machine learning', 'adopted by the academic team to test result quality',
+    'which improved search accuracy','for thousands of customers','as a Staff Machine Learning Engineer'
+  ]){
+    const draft=input.replace('for search analysis.', 'for search analysis, '+extra+'.');
+    const s=server({responses:[draft,draft]});
+    const {body}=await s.send({cv:input});
+    assert.equal(body.quality_hold,true,extra);
+    assert.equal(body.result.rewritten_cv,input,extra);
+    assert.equal(s.calls[1].material.repair.previousDraft,'');
+    assert.equal(body.result.quality.revised,50);
+    assertReleased(s);
+  }
+});
+
+check('an actual user on the same project can be cited, while figures and tools cannot move between projects',async()=>{
+  const task='My part was connecting the REST API to the station dashboard.';
+  const use='Workshop supervisors use the dashboard when checking alignment before each shift.';
+  const original=cv.replace('Built a Python tool for search analysis.','Wrote a Python script to compare readings from 12 devices.\n'+task+'\n'+use);
+  const linked='Integrated the REST API into the station dashboard used by workshop supervisors for alignment checks before each shift.';
+  const valid=original.split('\n').slice(-6).concat(original.split('\n').slice(0,-6)).join('\n').replace(task+'\n'+use,linked);
+  const request={cv:original,ad:'Python and REST APIs are essential. Git preferred.'};
+  const s=server({responses:[original,valid]});
+  const {body}=await s.send(request);
+  assert.equal(body.result.quality.accepted,true);
+  const repair=s.calls[1].material.repair;
+  assert.equal(repair.evidence.find(row=>row.line===task).related,use);
+  assert.match(repair.actions.join(' '),/Combine evidence/);
+  assert.equal(s.stored.length,1);
+  for(const invented of [
+    linked.replace('REST API','REST API using Python'),
+    linked.replace('alignment checks','alignment checks on 12 devices'),
+    linked.replace('workshop supervisors','customers')
+  ]){
+    const candidate=valid.replace(linked,invented);
+    const unsafe=server({responses:[candidate,candidate]});
+    const r=await unsafe.send(request);
+    assert.equal(r.body.quality_hold,true,invented);
+    assert.equal(r.body.result.rewritten_cv,original);
+    assertReleased(unsafe);
+  }
+});
+
+check('metadata is computed locally, never copied from the provider, and absent from legacy results',async()=>{
+  const response=providerBody(stronger);
+  const fake=JSON.parse(response.content[0].text);
+  fake.agent={attempts:34,nextQuestion:'PRIVATE@example.invalid',needsEvidence:['private'],changed:['+99']};
+  response.content[0].text=JSON.stringify(fake);
+  const s=server({responses:[response]});
+  const {body}=await s.send({agent:fake.agent});
+  assert.equal(body.result.agent.attempts,1);
+  assert.doesNotMatch(JSON.stringify([body,s.stored]),/private|example.invalid/i);
+  assert.doesNotMatch(JSON.stringify(s.stored),/originalCV|requirements|previousDraft|evidenceRows/);
+  const old=await server().send({qualityVersion:undefined});
+  assert.equal(old.body.result.agent,undefined);
+  assert.equal(old.body.result.rewritten_cv,stronger);
 });
 
 check('deep mode uses its configured model and one review when the first draft passes',async()=>{
@@ -182,6 +269,7 @@ check('auth, suspension, employer policy and input checks precede allowance and 
     [{},{ad:'Do not use AI to write your application.'},undefined,403,'restricted'],
     [{},{target:' '},undefined,400,'target'],[{},{cv:'short'},undefined,400,'cv_short'],
     [{},{cv:'a'.repeat(20001)},undefined,400,'cv_long'],[{},{ad:'a'.repeat(8001)},undefined,400,'ad_long'],
+    [{},{cv:'  '+'a'.repeat(20001)},undefined,400,'cv_long'],[{},{ad:'  '+'a'.repeat(8001)},undefined,400,'ad_long'],
     [{env:{ANTHROPIC_API_KEY:''}},{},undefined,503,'not_configured']
   ]) {
     const s=server(options);

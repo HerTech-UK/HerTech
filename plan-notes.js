@@ -40,7 +40,7 @@ window.HTPlanNotes=(()=>{
     const include=!selected||d.include!==false;
     const ready=value&&include||((!include||!touched(d))&&selected);
     return `<section class="rp-proof">
-      <h3>${t('Choose what goes on your CV','选择写进简历的内容')}</h3>
+      <h3>${esc(s.reviewQuestion||t('Choose what goes on your CV','选择写进简历的内容'))}</h3>
       <p>${t('Use completed work only. Your shortlist stays in this tab for this CV and role.','只填写已完成的经历。备选内容仅在当前页面、这份简历和岗位下保留。')}</p>
       ${n.saved.length?`<div class="rp-shelf"><b>${t('Shortlist','备选经历')}</b>
         ${n.saved.map((r,i)=>`<div><label class="rp-confirm"><input type="checkbox" data-rp-pick="${i}" ${r.picked?'checked':''}>
@@ -157,6 +157,7 @@ window.HTPlanNotes=(()=>{
   }
   function open(s,kind){
     const n=note(s);
+    s.reviewQuestion='';
     if(kind&&n.edit.kind!==kind){
       if(touched(n.edit)&&!confirm(t('Clear the current unsaved entry? Shortlisted items will stay.','清空当前未暂存的条目？已有备选会保留。')))return false;
       n.edit=blank(kind);n.status='';

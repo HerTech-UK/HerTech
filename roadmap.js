@@ -247,7 +247,7 @@ window.HTRoadmap=(()=>{
       return refresh('['+attr+'="'+i+'"]');
     }
     if(key==='skill'){
-      s.key=s.list[Number(el.value)].key;s.days=0;s.offer='';
+      s.key=s.list[Number(el.value)].key;s.days=0;s.offer='';s.reviewQuestion='';
       if(s.note)s.note.edit.confirm=false;
       return refresh('[data-rp-field=skill]');
     }
@@ -275,5 +275,19 @@ window.HTRoadmap=(()=>{
     update({key:id},{});
     return records().some(item=>item.key===id);
   }
-  return Object.freeze({panel,today,saveInterview,reset:surface=>surface?views.delete(surface):views.clear()});
+  function fromReview(surface,owner,text,skill,action,question){
+    const s=views.get(surface);
+    const panel=document.querySelector('[data-rp="'+surface+'"]');
+    if(!s||s.owner!==owner||!panel||s.text!==text||!s.apply)return;
+    const row=s.list.find(x=>skillFor(x.key)===skill)||s.list.find(x=>x.key==='@impact')||s.list[0];
+    const writing=action==='answer';
+    if(writing&&!HTPlanNotes.open(s))return;
+    if(s.note)s.note.edit.confirm=false;
+    s.open=true;s.tab=writing?'notes':'practice';s.key=row.key;s.days=0;s.offer='';
+    s.reviewQuestion=writing?question:'';
+    const [,refresh]=context(panel);
+    refresh?.(writing?'[data-rp-field=kind]':'[data-rp-field=skill]');
+    document.querySelector('[data-rp="'+surface+'"]')?.scrollIntoView({block:'start'});
+  }
+  return Object.freeze({panel,today,saveInterview,fromReview,reset:surface=>surface?views.delete(surface):views.clear()});
 })();

@@ -25,26 +25,98 @@
       .replace(/^[ \t]*(?:#{1,6}|[-*–+]|\d{1,2}[.)])[ \t]+/gm, '')
       .replace(/\*\*|__|`/g, '');
   }
-  function linesOf(text) {
-    const seen = new Set();
-    return plain(text)
-      .replace(/(?:https?:\/\/|www\.)\S+|(?<!\S)\S+@\S+|(?:\+?\d[\d ()-]{7,}\d)/gi, ' ')
-      .split(/[\r\n•]+|(?<=[。！？!?])|(?<=\.)\s+/u)
-      .map(line => line.replace(/\s+/g, ' ').trim())
-      .filter(line => {
-        const key = line.toLowerCase().replace(/[.,;。；]+$/, '');
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
+  // Treat adjacent statements as one result only when a named group uses
+  // the same artefact. A heading, blank line, duplicate or intervening
+  // statement always breaks the link. Keep the two quotations separate.
+  const userGroup = /^(?:the )?(?:(?:workshop|factory|plant|production|line|shift|sales|support|operations|quality|maintenance|field|project|product|service|warehouse|clinical|lab|site|design|software|data|customer|school|floor|technical|research|manufacturing|assembly) ){0,2}(?:operators?|supervisors?|managers?|technicians?|engineers?|staff|users?|customers?|analysts?|reviewers?|students?|teachers?|nurses?|clinicians?|inspectors?|designers?|administrators?|developers?|planners?|recruiters?)\b/i;
+  const objectName = '(?:dashboard|report|script|prototype|app|application|pipeline|guide|checklist|fixture|tracker|portal|template|toolkit|handbook|visualisation|service|model|tool)';
+  const artefact = new RegExp('^(?:the|my|this) ((?:[a-z][\\w-]* ){0,2}'+objectName+')(?=[.,;! ]|$)','i');
+  const adoption = new RegExp('\\b('+objectName+'),? (?=(?:that|which|is|was|has been|now|used|adopted|reused) )(?:(?:that|which) )?(?:is |was |has been )?(?:now )?(used by |adopted by |reused by )?(.+)$','i');
+  const hypothetical = /\b(?:may|might|possibly|potentially|potential|expected|intended|planned|designed|due|scheduled|proposed|likely|yet|supposed|going|hoping|aiming|meant) (?:to )?(?:be |get )?(?:used|adopted|reused) by\b|\bto be (?:used|adopted|reused) by\b|\b(?:no longer|never|not|pending|incomplete|unfinished|unverified)\b/i;
+  // Match actual use, including "a dashboard that supervisors use". The
+  // product and user group identify a repeated summary of the same result.
+  function adoptionKey(row) {
+    const {line,related}=row;
+    if(!row.action||hypothetical.test(line)||/\bused to (?:ignore|avoid|reject|dislike|bypass)\b/i.test(line))return '';
+    const match=related?artefact.exec(related.replace(userGroup,'').replace(/^ (?:now |regularly |also )?(?:use|uses|used|adopted|reused) /i,'')):adoption.exec(line);
+    if(!match)return '';
+    const rest=related||match[3],group=userGroup.exec(rest);
+    if(!group)return '';
+    if(!related&&!match[2]){
+      if(!/\b(?:that|which) /i.test(match[0]))return '';
+      if(!/^ (?:now |regularly |also )?(?:use|uses|used|adopted|reused)(?=$|[.,;!]| (?:to|for|when|during|in|at|on|every|each|daily|weekly|before|after|as|while)\b)/i.test(rest.slice(group[0].length)))return '';
+    }
+    const noun=match[1].split(' ').pop().toLowerCase();
+    const before=line.slice(0,related?line.toLowerCase().lastIndexOf(noun):match.index);
+    const modifier=/\b([a-z][\w-]*) $/i.exec(before)?.[1].toLowerCase()||'';
+    const qualifier=/^(?:a|an|the|my|this|our|your|to|of|their|new|another)$/i.test(modifier)?'':modifier;
+    return {key:noun+'|'+group[0].toLowerCase().replace(/^the /,''),qualifier};
+  }
+  function relatedUse(previous,line) {
+    if(!previous?.action||previous.impact||line.length>280||placeholder.test(line)||unsupported.test(line)||hypothetical.test(line))return false;
+    const group=userGroup.exec(line);
+    if(!group)return false;
+    const rest=line.slice(group[0].length);
+    const use=/^ (?:now |regularly |also )?(?:use|uses|used|adopted|reused) /i.exec(rest);
+    if(!use)return false;
+    const item=artefact.exec(rest.slice(use[0].length));
+    if(!item||/\b(?:another|other|different|unrelated|separate|previous|existing|old|legacy|external|planned|pending|instead|elsewhere|might|should)\b/i.test(line))return false;
+    if(!/\b(?:built|created|developed|implemented|integrated|connected|linked|wired|designed|delivered|configured|wrote|produced|deployed|connecting|building|designing|integrating|writing|developing)\b/i.test(previous.line))return false;
+    if(/\b(?:tested|reviewed|evaluated|compared|checked|documented|observed|unrelated|instead of)\b/i.test(previous.line))return false;
+    return new RegExp('\\b'+item[1]+'\\b','i').test(previous.line);
+  }
+  function statements(text) {
+    const seen=new Set(), rows=[];
+    let previous;
+    for(const raw of plain(String(text||'').slice(0,20000)).replace(/\r\n/g,'\n')
+      .replace(/(?:https?:\/\/|www\.)\S+|[^\s<>]*@[^\s<>]+|(?:\+?\d[\d ()-]{7,}\d)/gi,' ')
+      .split(/[\r\n•]|(?<=[。！？!?])|(?<=\.)[ \t]+/u)) {
+      const line=raw.replace(/\s+/g,' ').trim();
+      const key=line.toLowerCase().replace(/[.,;。；]+$/,'');
+      if(!key||seen.has(key)){previous=null;continue;}
+      seen.add(key);
+      const own=example(line);
+      if(relatedUse(previous,line)){
+        previous.impact=true;
+        previous.related=line;
+      }
+      previous={line,action:own,impact:own&&outcome.test(line)&&!hypothetical.test(line),scale:own&&scale.test(line)};
+      rows.push(previous);
+    }
+    const credited=new Map();
+    for(const row of rows) {
+      const use=adoptionKey(row);
+      if(!use)continue;
+      const {key,qualifier}=use, prior=credited.get(key);
+      if(prior&&(!qualifier||prior.has('')||prior.has(qualifier))){
+        row.action=row.impact=row.scale=false;
+      }else{
+        row.impact=true;
+        credited.set(key,(prior||new Set()).add(qualifier));
+      }
+    }
+    return rows;
+  }
+  function evidence(text) {
+    return statements(text).filter(x=>x.action).map(row=>{
+      const clean={...row,line:evidenceOnly(row.line).trim()};
+      if(row.related)clean.related=evidenceOnly(row.related).trim();
+      return clean;
+    }).filter(row=>row.line);
   }
   const units = line => (line.match(/[\u3400-\u9fff]|[a-z0-9+#]+/gi) || []).length;
   function example(line) {
     if (line.length < 10 || line.length > 600 || placeholder.test(line) || unsupported.test(line)) return false;
+    if(userGroup.test(line)||/^(?:(?:our|the|a|another|engineering|project|design|software|development|product|delivery|research) ){0,3}team\b|^(?:he|she|others|someone else)\b/i.test(line))return false;
+    if(/\b(?:uncompleted|unfinished|pending|planned to|hoping to|expected to|aimed to|proposed to|yet to|was to|intended to|trying to|failed to|unable to|should|might|not yet|going to|in progress|incomplete)\b/i.test(line))return false;
+    if(/\b(?:by|from) (?:our |the )?(?:[a-z]+ ){0,2}team\b/i.test(line)&&!outcome.test(line))return false;
+    if(/^(?:(?:technical|core|key|relevant|professional) )?(?:skills?|technologies|toolkit|competencies|tools|(?:专业|技术)?技能)\s*[:：]/i.test(line))return false;
     // Disambiguate common job titles and skill names from actual actions.
     const content = line.replace(/(?:数据|业务|需求|市场|商业|系统|定性|主题)分析|(?:产品|用户体验|交互|界面|原型|视觉)设计|(?:软件|后端|前端|全栈|游戏|移动端)开发|(?:项目|产品|风险)管理|(?:设计|分析)师|(?:开发|测试|设计)工程师|(?:可用性|自动化|单元)测试/g,'');
-    if (!action.test(content) && !/\bused\b.{1,80}\b(?:to|for)\b/i.test(content)) return false;
-    if (/^(?:(?:technical|core) )?(?:skills|technologies|(?:专业|技术)?技能)\s*[:：]/i.test(line)) return false;
+    const connection=/^(?:i )?(?:connected|linked|wired|interfaced)\b.{2,120}\b(?:to|into|with|through|via)\b\s+\S+/i.test(content);
+    const personal=/^my (?:part|role|contribution) (?:was|included|involved) (?:connecting|configuring|debugging|integrating|developing|building|designing|testing|writing|implementing|deploying|validating|calibrating|automating)\s+\S+/i.test(content);
+    if (!action.test(content) && !connection && !personal && !/^(?:I )?used\b.{1,80}\b(?:to|for)\b/i.test(content)) return false;
+    if(/^(?:I )?(?:configured|connected|debugged|linked|built|integrated)\s+[\w.+#-]+(?:\s*[,|/]\s*[\w.+#-]+)*(?:\s+(?:and|&)\s+[\w.+#-]+)\.?$/i.test(line))return false;
     if (/^[a-z]+\s+(?:[\w.+#-]+\s*[,|]\s*){2,}(?:and\s+)?[\w.+#-]+[.]?$/i.test(line)) return false;
     // A repeated tool name alone cannot turn a list into a project.
     const unique = new Set(line.toLowerCase().match(/[\u3400-\u9fff]|[a-z0-9+#]+/g));
@@ -61,12 +133,13 @@
   function assess({text = '', role = '', advert = '', lang = 'en'} = {}) {
     const zh = lang === 'zh';
     const t = (en, cn) => zh ? cn : en;
-    const lines = linesOf(String(text).slice(0, 20000));
+    const rows = statements(text);
+    const lines = rows.map(row=>row.line);
     const source = lines.filter(line => !placeholder.test(line)).join('\n');
     const job = String(advert).slice(0, 8000).trim();
-    const examples = lines.filter(example);
-    const effects = examples.filter(line => outcome.test(line));
-    const scoped = examples.filter(line => scale.test(line));
+    const examples = rows.filter(row=>row.action).map(row=>row.line);
+    const effects = rows.filter(row=>row.impact).map(row=>row.line);
+    const scoped = rows.filter(row=>row.scale).map(row=>row.line);
     const firstLines = source.slice(0, 350);
     const opening = (firstLines.match(/[\u3400-\u9fff]/g) || []).length > 60 ? firstLines.slice(0, 130) : firstLines;
     const skills = cv => directions.review(job, cv, lang).skills;
@@ -126,8 +199,9 @@
     const title = roleVisible(String(role).slice(0, 200), opening);
     const early = hasFit ? names(skills(opening)).find(name => matched.includes(name)) : null;
     const startsStrong = examples.some(line => opening.includes(line));
+    const earlyResult = rows.some(row=>row.impact&&opening.includes(row.line)&&(!row.related||opening.includes(row.related)));
     const openingScore = (title || early ? 45 : 0) + (startsStrong ? 40 : 0) +
-      ((early && title) || effects.some(line => opening.includes(line)) ? 15 : 0);
+      ((early && title) || earlyResult ? 15 : 0);
     const openingDetail = (early ? t('The opening mentions ' + early + '. ', '开头已提到 ' + early + '。')
       : title ? t('Your target role appears early. ', '开头包含目标岗位。') : t('Your focus is unclear at first glance. ', '开头尚未突出求职方向。')) +
       (startsStrong ? t('An example is visible early.', '能看到具体经历。') : t('No clear example yet.', '还缺具体经历。'));
@@ -146,7 +220,7 @@
     return {
       report:{total, dimensions, matched, applied, missing, hasFit},
       signals:{detected, headings, long, unfinished, lines:lines.length, examples:n, effects:effects.length,
-        specific, title, early, startsStrong, earlyResult:effects.some(line => opening.includes(line))}
+        specific, title, early, startsStrong, earlyResult}
     };
   }
   function evaluate(input) {
@@ -324,6 +398,7 @@
   // A vague duty or unresolved prompt is more urgent than a style change.
   function editFocus(text, lang) {
     const t = (en, zh) => lang === 'zh' ? zh : en;
+    const linked = new Set(statements(text).filter(row => row.impact).map(row=>row.line));
     const duty = /\b(?:responsible for|duties included|helped with|worked on|involved in|participated in|assisted with)\b|(?:负责|协助|参与)(?:了)?/i;
     let best;
     for (const m of text.matchAll(/[^\r\n•。！？!?]+?(?:[。！？!?]|\.(?=\s)|(?=[\r\n•]|$))/gu)) {
@@ -336,7 +411,7 @@
       } else if (duty.test(line) && !outcome.test(line) && !example(line)) {
         rank=2;
         tip=t('What did you personally do? Replace the duty with your action, method and result.', '这句只写了职责。你具体做了什么，用了什么方法，结果如何？');
-      } else if (example(line) && !outcome.test(line)) {
+      } else if (example(line) && !outcome.test(line) && !linked.has(line)) {
         rank=3;
         tip=t('Who used your work? Add the change they saw or a result you verified.', '谁用到了你的成果？补上对方看到的变化，或你验证过的结果。');
       } else if (units(line) > (/[\u3400-\u9fff]/.test(line)?70:35)) {
@@ -351,7 +426,7 @@
     }
     return best||null;
   }
-  const api = Object.freeze({evaluate,compare,editFocus});
+  const api = Object.freeze({evaluate,compare,editFocus,evidence});
   if (common) module.exports = api;
   else root.HTCvScore = api;
 })(typeof window === 'object' ? window : globalThis);

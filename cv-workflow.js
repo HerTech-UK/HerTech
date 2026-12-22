@@ -5,6 +5,7 @@ window.HTCvFlow = (() => {
   const t = (en,zh) => lang === 'zh' ? zh : en;
   let source, session, editing, reading, aiOpen;
   function reset() {
+    window.HTCvAgent?.reset('cv');
     window.HTRoadmap?.reset('cv');
     source = session = reading = null;
     editing = aiOpen = false;
@@ -20,8 +21,10 @@ window.HTCvFlow = (() => {
   const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[name]}"/></svg>`;
   const button = (action, text, cls='') => `<button type="button" class="${cls}" data-cv-flow="${action}" ${cv.busy?'disabled':''}>${text}</button>`;
   const scoring = () => window.HTCvScore?.evaluate && window.HTCvScoreUI?.render;
-  const changed = () => session.scored !== null && session.draft.trim() !== session.scored;
-  const needsScore = () => session.draft.trim()!==(session.scored??session.base.text);
+  const sameText = (a,b) => window.HTCvScoreUI?.sameText?.(a,b) ?? a.trim()===b.trim();
+  const isOriginal = () => sameText(session.draft,session.base.text);
+  const scoreState = () => isOriginal()?'original':
+    session.scored!==null && sameText(session.draft,session.scored)?'compared':'pending';
   const valid = text => text.trim().length >= 200 && text.length <= 20000;
   const focus = id => {
     const el=document.getElementById(id);
@@ -59,18 +62,23 @@ window.HTCvFlow = (() => {
     const owner=session;
     const {role,advert,text}=session.base;
     const score = value => HTCvScore.evaluate({text:value,role,advert,lang});
-    const view=HTCvScoreUI.render({before:score(text),after:session.scored!==null&&!changed()?score(session.scored):null,role,lang});
-    if(needsScore())return view;
-    return view+(window.HTRoadmap?.panel({
+    const state=scoreState();
+    const view=HTCvScoreUI.render({before:score(text),after:state==='compared'?score(session.scored):null,role,lang});
+    if(state==='pending')return view;
+    const props={
       surface:'cv',owner:session,role,advert,base:text,text:session.draft,
       keywords:(session.candidate?.entry||session.review)?.result?.missing_keywords,
       apply(next,previous){
         if(cv.busy||editing||session!==owner||session.draft!==previous||route().path!=='cv')return false;
-        session.project=true;
         session.candidate=null;session.draft=session.scored=next;
         render();focus('cvReport');return true;
       }
-    })||'');
+    };
+    const latest=session.candidate?.entry||session.review;
+    const agent=(session.candidate||latest?.result?.rewritten_cv?.trim()===session.draft.trim())
+      ?latest?.result?.agent:undefined;
+    return view+(window.HTCvAgent?.panel({...props,agent,held:!!session.candidate,candidate:session.candidate?.text||''})||'')
+      +(window.HTRoadmap?.panel(props)||'');
   }
   const restricted = () => HTCareer.analyse(session.base.advert,'',lang).policy.restricted;
   function assistant() {
@@ -83,18 +91,19 @@ window.HTCvFlow = (() => {
           ['fast',t('Quick tailoring','快速定制'),t('A tailored draft with brief feedback.','按目标岗位改写，附简短反馈。')]].map(([value,label,desc])=>
           `<label><input type="radio" name="mode" value="${value}" ${cv.mode===value?'checked':''}><span><strong>${label}</strong><span>${desc}</span></span></label>`).join('')}
       </fieldset>
-      <p class="form-note">${session.project?t('Review the current CV below, including new entries and manual edits. Only after you confirm will it go to Anthropic with the role and job description. A saved review uses one credit.','请先检查下方当前简历中的新增经历和手动修改。确认后才会将整份当前稿、目标岗位和岗位描述发送给 Anthropic。保存一次修改记录使用一次额度。'):t('HerTech sends your original CV, role and job description to Anthropic. Remove private details first. A saved review uses one credit of the selected type. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将原简历、目标岗位和岗位描述交给 Anthropic 处理。请先移除私人信息。保存一次修改记录使用一次所选额度。未通过质量检查的改稿不会覆盖当前稿。')}</p>
+      <p class="form-note">${t('HerTech sends the current CV, role and job description to Anthropic. Remove private details first. You will be asked to confirm any edits before sending. A saved review uses one credit. Your draft stays in place if the rewrite fails the quality check.','HerTech 会将当前简历、目标岗位和岗位描述交给 Anthropic 处理。请先移除私人信息，有修改时会先请你确认。保存一次修改记录使用一次额度。未通过质量检查的改稿不会覆盖当前稿。')}</p>
       ${me?`<button type="button" class="primary" data-cv-flow="rewrite" id="cvSubmit" ${cv.busy||!cvCanRun()?'disabled':''}>${cv.busy?t('Preparing your draft…','正在生成改稿…'):t('Rewrite and compare','生成改稿并复评')}</button>`:''}
     </details>`;
   }
   function editNote(){
     return !valid(session.draft)?t('Use 200–20,000 characters to compare the full CV.','完整简历需在 200 至 20,000 字符之间才能复评。')
-      : session.scored!==session.draft.trim() ? t('Re-score to compare this draft with your original.','重新评分，将当前改稿与原简历对比。')
+      : isOriginal() ? t('This is still the original CV. Edit it to compare scores.','当前内容与原简历相同。修改后即可复评。')
+      : scoreState()==='pending' ? t('Re-score to compare this draft with your original.','重新评分，将当前改稿与原简历对比。')
       : t('The comparison above reflects this draft.','上方对比已更新为当前改稿。');
   }
   function suggestion(){
     const {draft,base}=session;
-    if(needsScore())return '';
+    if(scoreState()==='pending')return '';
     const focus=HTCvScore.editFocus(draft,lang);
     const figures=text=>text.match(/(?:£|€|\$)?\d+(?:[.,]\d+)*%?/g)||[];
     const known=new Set(figures(base.text));
@@ -110,20 +119,26 @@ window.HTCvFlow = (() => {
   }
   // Check both versions. A rewrite can improve on the source and still be
   // worse than the draft the member has already edited on this device.
-  function checkRewrite(base,draft,text,project){
+  function checkRewrite(base,draft,text){
     const opts={draft:text,role:base.role,advert:base.advert,lang};
     const original=HTCvScore.compare({...opts,text:base.text});
-    const edited=draft.trim()!==base.text;
+    const edited=!sameText(draft,base.text);
     const current=edited&&valid(draft)?HTCvScore.compare({...opts,text:draft}):null;
-    // Confirmed project facts belong to the new input. Check all factual
+    // Confirmed edits belong to the new input. Check all factual
     // changes against that input, retaining the original score and skill floor.
     const {before,after}=original;
     const protectsOriginal=after.total>before.total&&
       before.dimensions.every(old=>after.dimensions.find(x=>x.id===old.id)?.score>=old.score)&&
       before.matched.every(x=>after.matched.includes(x))&&before.applied.every(x=>after.applied.includes(x));
-    const better=(!edited||current?.improved)&&(project&&edited?protectsOriginal:original.improved);
+    const better=edited ? current?.improved&&protectsOriginal : original.improved;
     const review=current&&!current.improved?current:original;
     const notes=review.issues.map(issue=>review.reasons.find(r=>r.startsWith(issue))||issue);
+    if(review.before.total===review.after.total){
+      const reason=sameText(text,draft)||sameText(text,base.text)
+        ?t('The suggestion repeats the existing text. There is no new version to compare.','建议稿与已有内容相同，没有新版本可对比。')
+        :window.HTCvScoreUI?.tieReason?.(review.before,review.after,lang);
+      if(reason)notes[0]=reason;
+    }
     if(edited&&!current)notes.unshift(t('Your current draft is outside the scoring length.','当前草稿长度超出可评分范围。'));
     return {better,notes,original:before.total,current:current?.before.total,proposed:after.total,before};
   }
@@ -131,8 +146,8 @@ window.HTCvFlow = (() => {
     return confirm(t('Have you checked the whole draft? Send this current CV, including new entries and all manual edits, with the role and advert to Anthropic? Remove private details first. A saved review uses one credit.','已核实整份当前稿并移除私人信息？确认将当前简历（含新增经历和全部手动修改）、岗位和招聘原文发送给 Anthropic。保存一次修改记录使用一次额度。'));
   }
   function inspectCandidate(text){
-    const {base,draft,project}=session;
-    const check=checkRewrite(base,draft,text,project);
+    const {base,draft}=session;
+    const check=checkRewrite(base,draft,text);
     const skill=check.before.matched.find(s=>!check.before.applied.includes(s));
     const tip=skill?t(`Where did you use ${skill}? Add a task you completed and how you verified the outcome.`,`你在哪项任务中用过“${skill}”？补充自己做了什么，如何验证效果。`)
       : t('Add one result you can verify. Who used your work, and what changed for them?', '补充一项可以核实的结果。谁使用了你的成果？给对方带来了什么变化？');
@@ -141,7 +156,7 @@ window.HTCvFlow = (() => {
   function candidatePanel(){
     const {entry,text,free}=session.candidate;
     const {original,current,proposed,notes,tip}=inspectCandidate(text);
-    const same=text===session.draft.trim()||text===session.base.text;
+    const same=sameText(text,session.draft)||sameText(text,session.base.text);
     return `<section id="cvCandidate" tabindex="-1" aria-labelledby="cvCandidateTitle" data-no-translate>
       <h3 id="cvCandidateTitle">${t('Your draft is unchanged','已保留当前简历')}</h3>
       <div class="cv-candidate-scores">
@@ -155,6 +170,7 @@ window.HTCvFlow = (() => {
       ${entry.result.summary?`<details class="cv-flow-notes"><summary>${t('Review feedback','查看修改建议')}</summary>${cvFeedbackHtml(entry.result)}</details>`:''}
       ${same?'':`<details class="cv-flow-notes"><summary>${t('Read the suggestion','查看候选稿')}</summary><div class="cv-rewrite">${cvMarkup(text)}</div></details>`}
       <div class="cv-candidate-actions">
+        ${window.HTCvAgent?`<button type="button" class="small" data-ca-review="cv">${t('Check the evidence','核对岗位证据')}</button>`:''}
         ${button('discard-candidate',same?t('Edit my draft','继续编辑'):t('Keep my draft','保留当前稿'),'primary small')}
         ${same?'':button('use-candidate',t('Use suggestion instead','改用候选稿'),'small')}
       </div>
@@ -180,13 +196,13 @@ window.HTCvFlow = (() => {
       <details class="cv-flow-notes"><summary>${t('View original text','对照原简历')}</summary>
         <div class="cv-rewrite" data-no-translate>${cvMarkup(base.text)}</div></details>
       <div class="cv-flow-line cv-flow-footer"><div>${button('copy',t('Copy','复制'),'small')}${button('download',t('Download for Word','下载 Word'),'small')}</div>
-        ${button('rescore',t('Re-score my CV','重新评分')+icon('arrow'),'primary')}</div>
+        <button type="button" class="primary" data-cv-flow="rescore" aria-describedby="cvDraftNote" ${cv.busy||isOriginal()?'disabled':''}>${t('Re-score my CV','重新评分')}${icon('arrow')}</button></div>
     </section>`;
   }
   function page() {
     if (!source) source={text:cv.text||'',role:'',advert:'',note:''};
     const show = session && !editing;
-    const step = !show?0:session.scored!==null&&!changed()?2:1;
+    const step = !show?0:scoreState()==='compared'?2:1;
     return `<div class="cv-flow-head" data-no-translate>
       <div><h1>${t('CV score & review','简历评分与修改')}</h1>
       <p>${show?t('Open a score to see what to improve.','展开分项，查看评分依据和改进建议。'):t('See how your CV fits a role, then check what changed after each edit.','先看简历与岗位的差距，每次修改后都能看到分数变化。')}</p></div>
@@ -240,11 +256,9 @@ window.HTCvFlow = (() => {
     if(!session||editing||cv.busy||!cvCanRun()||restricted())return;
     const original=session.base;
     if(!window.HTCvScore?.compare)return tell(t('Reload the page to enable rewrite quality checks.','请刷新页面加载质量检查，再生成改稿。'));
-    const input=session.project?session.draft.trim():original.text;
+    const input=isOriginal()?original.text:session.draft.trim();
     if(!valid(input))return tell(editNote());
-    if(session.project){
-      if(!confirmProject())return;
-    }else if(session.draft.trim()!==original.text && !confirm(t('Tailor your original CV? Only a rewrite that passes the quality check will replace this draft automatically. This may use one credit.','根据原简历重新生成改稿？只有通过质量检查的改稿才会自动替换当前稿。本次可能使用一次额度。')))return;
+    if(!isOriginal()&&!confirmProject())return;
     const epoch=accountEpoch, current=session;
     const active=()=>epoch===accountEpoch&&session===current;
     const mode=cv.mode;
@@ -266,7 +280,10 @@ window.HTCvFlow = (() => {
         tell(t('The rewrite could not be compared. Your draft is unchanged.','改稿长度不适合对比，已保留当前草稿。'));return;
       }
       if(!free&&inspectCandidate(text).better)applyCandidate(entry,text);
-      else current.candidate={entry,text,free};
+      else {
+        current.scored=isOriginal()?null:input;
+        current.candidate={entry,text,free};
+      }
       aiOpen=false;success=true;
     }catch{
       if(active())tell(t('Couldn’t reach the review service. Your draft is unchanged.','暂时无法连接修改服务，已保留当前改稿。'));
@@ -282,16 +299,18 @@ window.HTCvFlow = (() => {
     }
   }
   function updateDraft(value) {
-    if(session.candidate){session.candidate=null;document.getElementById('cvCandidate')?.remove();}
-    const stale=changed();
-    const dirty=needsScore();
+    const held=!!session.candidate;
+    if(held){session.candidate=null;document.getElementById('cvCandidate')?.remove();}
+    const previous=scoreState();
     session.draft=value;
-    if(dirty!==needsScore())document.getElementById('cvEditTip').innerHTML=suggestion();
-    if(stale!==changed()||dirty!==needsScore()){
+    const state=scoreState();
+    if(held||previous!==state){
+      document.getElementById('cvEditTip').innerHTML=suggestion();
       document.getElementById('cvReport').innerHTML=report();
       const steps=document.querySelectorAll('.cv-flow-head li');
-      steps.forEach((li,i)=> i===(changed()?1:2)?li.setAttribute('aria-current','step'):li.removeAttribute('aria-current'));
+      steps.forEach((li,i)=> i===(state==='compared'?2:1)?li.setAttribute('aria-current','step'):li.removeAttribute('aria-current'));
     }
+    document.querySelector('[data-cv-flow="rescore"]').disabled=state==='original';
     const note=document.getElementById('cvDraftNote'), message=editNote();
     if(note.textContent!==message)note.textContent=message;
   }
@@ -328,7 +347,7 @@ window.HTCvFlow = (() => {
       case 'editor': focus('cvEditor');return;
       case 'use-candidate': {
         const proposal=session?.candidate;
-        if(!proposal||editing||restricted()||proposal.text===session.draft.trim()||proposal.text===session.base.text)return;
+        if(!proposal||editing||restricted()||sameText(proposal.text,session.draft)||sameText(proposal.text,session.base.text))return;
         applyCandidate(proposal.entry,proposal.text);render();focus('cvReport');return;
       }
       case 'discard-candidate':
@@ -343,6 +362,7 @@ window.HTCvFlow = (() => {
       }
       case 'rewrite': return rewrite();
       case 'rescore':
+        if(!session||isOriginal())return;
         if(!valid(session.draft)){tell(editNote());focus('cvDraft');return;}
         session.scored=session.draft.trim();render();focus('cvReport');return;
       case 'download':if(session.draft.trim())cvDownloadWord(session.draft);return;
