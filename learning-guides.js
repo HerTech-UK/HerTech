@@ -17,17 +17,40 @@
     item.title = title;
     item.url = 'https://' + link;
   }
+  // A variant reuses the original tool's reference. Only the fixed catalogue
+  // key is saved with progress, so a plan still works without its advert.
+  function brief(names, context, fields) {
+    for (const name of names.split('|')) {
+      const original = guides.get(normalise(name));
+      if (!original) throw new Error('Unknown study guide ' + name);
+      const key = normalise(context ? name + ' / ' + context : name);
+      if (context && guides.has(key)) throw new Error('Duplicate study guide ' + key);
+      guides.set(key, {...original, ...fields});
+    }
+  }
   const short = [15, 30, 15], standard = [20, 50, 20], build = [30, 90, 30];
 
   // Data, search and machine learning
   guide('Machine learning / Search', 'scikit-learn · NDCG', 'scikit-learn.org/stable/modules/generated/sklearn.metrics.ndcg_score.html', [30,120,60],
     ['Use a small set of query–document pairs to check how a ranking metric rewards relevant results near the top.', '给一组查询和候选文档标注相关性，观察排序指标如何奖励排在前面的相关结果。'],
-    ['Use fictional adverts and label query relevance before testing. Compare a keyword baseline with a learned ranking model on held-out queries.', '用虚构职位做搜索原型，预先标注相关性。留出一组查询，对比关键词排序与机器学习排序。'],
-    ['Keep the relevance labels and NDCG@5 for each query. Inspect one regression and write a decision note about quality, latency and rollback.', '保留标注与每个查询的 NDCG@5。找出一次退步，说明如何权衡质量与延迟，以及何时回退。']);
+    ['Label a sample of catalogue searches. Reserve unseen queries to compare a keyword baseline with a learned ranking model.', '标注一组商品搜索结果。留出未参与训练的查询，对比关键词排序与模型排序。'],
+    ['Record NDCG@5 for each query and review the largest difference. Explain the trade-off between quality and latency and when you would roll back.', '逐条记录 NDCG@5，复查差异最大的查询。说明如何权衡质量和延迟，以及何时回退。']);
+  brief('Machine learning / Search', '', {
+    brief:['Evaluating a search ranking change', '搜索排序效果评估'],
+    deliverable:['A per-query comparison and a recommendation on whether to release the change.', '逐条查询的排序对比表，以及是否上线的建议。'],
+    headings:[['Define relevance', 'Compare rankings', 'Review the release'], ['定义相关性', '对比排序', '评估上线风险']],
+    question:'How would you compare a learned ranking model with keyword search, and when would you roll it back?'
+  });
   guide('Python / Robotics', 'ROS 2 · Python tutorials', 'github.com/ros2/ros2_documentation/blob/jazzy/source/Tutorials/Beginner-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.rst', [30,90,30],
     ['Trace how a Python ROS 2 node publishes and receives a timestamped reading.', '梳理 Python 节点如何在 ROS 2 中发布和接收带时间戳的读数。'],
     ['Simulate a stream of distance readings in Python. Flag missing timestamps and measurements that arrive out of order.', '用 Python 模拟距离传感器数据流，标记缺失时间戳和乱序读数。'],
-    ['Replay normal and faulty inputs. Keep the expected flags, the observed flags and one missed case to investigate.', '回放正常和异常输入，对照预期与实际标记，留下一个待排查的边界案例。']);
+    ['Replay normal and faulty inputs. Compare expected and observed flags and explain any discrepancies.', '回放正常和异常输入，对照预期与实际标记，解释出现差异的原因。']);
+  brief('Python / Robotics', '', {
+    brief:['Detecting gaps in sensor data', '传感器时序异常检测'],
+    deliverable:['A replay script and a comparison of expected and observed flags for each reading.', '一份回放脚本和一张逐条读数的异常检测对照表。'],
+    headings:[['Trace the data', 'Detect anomalies', 'Replay readings'], ['梳理数据流', '识别时序异常', '回放核对']],
+    question:'How did you handle missing or out-of-order sensor readings in Python, and how did you test the result?'
+  });
   guide('Python', 'The Python Tutorial', 'docs.python.org/3/tutorial/', standard,
     ['Practise reading a CSV, grouping rows in a dictionary and handling errors.', '练习读取 CSV，用字典分组，处理异常。'],
     ['Write a script that counts fictional job adverts by city and flags duplicate IDs.', '写脚本按城市统计虚构职位，标记重复的岗位编号。'],
@@ -124,16 +147,53 @@
   source('iOS', 'Apple SwiftUI tutorials', 'developer.apple.com/tutorials/swiftui');
   source('Android', 'Android Basics with Compose', 'developer.android.com/courses/android-basics-compose/course');
   source('React Native', 'React Native introduction', 'reactnative.dev/docs/getting-started');
-  guide('APIs|Django|FastAPI|Node.js|Express.js|Backend development|Full stack development|Spring Boot|GraphQL', 'MDN server-side development', 'developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side', build,
-    ['Trace a request from a client to a handler and its response.', '跟踪客户端请求、服务端处理和返回结果。'],
-    ['Build a local API for a fictional jobs list with a city filter and a simple client.', '为虚构职位表编写本地 API，加入城市筛选和简单客户端。'],
-    ['Save request and response examples for a match, no matches and invalid input.', '保留匹配成功、无结果和无效输入时的请求与响应。']);
+  const apiSkills = 'APIs|Django|FastAPI|Node.js|Express.js|Backend development|Full stack development|Spring Boot|GraphQL';
+  guide(apiSkills, 'MDN server-side development', 'developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side', build,
+    ['Define which tickets a status filter should return. For equal timestamps, use the ticket ID to settle the order.', '约定按状态筛选工单的规则。创建时间相同时，用工单号确定排序。'],
+    ['Build a local query against sample tickets. Return a page of results and a cursor for the next page.', '在本地实现工单查询接口，用样例数据按页返回结果和下一页的游标。'],
+    ['Request every page, including a final empty page. Compare the IDs with the source list and report any gaps or duplicates.', '连续请求到最后一个空页。对照原始清单，核查是否有遗漏或重复的工单号。']);
+  brief(apiSkills, '', {
+    brief:['Reliable pagination for a ticket API', '工单查询 API 的分页一致性'],
+    deliverable:['A working endpoint and a test comparing paginated results with the full list.', '可运行的查询接口，以及分页结果与完整清单的对照测试。'],
+    headings:[['Define the sort order', 'Build the query', 'Reconcile the pages'], ['约定排序规则', '实现分页查询', '核对跨页结果']],
+    question:'How did you check that tickets with the same timestamp appeared exactly once across pages?'
+  });
   source('Django', 'Django first application', 'docs.djangoproject.com/en/stable/intro/tutorial01/');
   source('FastAPI', 'FastAPI tutorial', 'fastapi.tiangolo.com/tutorial/');
   source('Node.js', 'Learn Node.js', 'nodejs.org/en/learn/getting-started/introduction-to-nodejs');
   source('Express.js', 'Express hello world', 'expressjs.com/en/starter/hello-world.html');
   source('Spring Boot', 'Spring REST service guide', 'spring.io/guides/gs/rest-service');
   source('GraphQL', 'Learn GraphQL', 'graphql.org/learn/');
+  brief(apiSkills, 'Manufacturing', {
+    brief:['Retry handling for a production order API', '生产工单 API 的超时重试'],
+    deliverable:['A local API and a test log showing whether a timeout can cause duplicate work orders.', '实现工单接口，用测试报告说明超时重试是否会生成重复工单。'],
+    headings:[['Define retry rules', 'Simulate a timeout', 'Reconcile the orders'], ['定义重试规则', '复现响应超时', '核对写入结果']],
+    minutes:[30,150,60],
+    learn:['Use the work order ID to recognise a retry. Define how the API should respond if the same ID arrives with a different operation.', '再次收到相同工单号时，先核对工序。工序相同就返回已有记录，工序不同则报告冲突。'],
+    project:['Build a local API with a unique order ID constraint in the database. Simulate a lost response after a write and replay the request from a test queue.', '在本地实现创建工单的接口，给数据库中的工单号加上唯一约束。模拟写入成功后响应超时，再从队列重发请求。'],
+    check:['Run separate batches of 10 and 100 orders. Retry three in each, then change the operation on one retry. Record duplicate counts, conflict responses and response times.', '分别测试 10 张和 100 张工单。每组重发 3 张，再更改其中一张的工序后重发。记录重复写入次数、冲突响应和耗时。'],
+    question:'If a production order timed out after the database write, how would you prove that a retry could not create a second order?'
+  });
+  brief(apiSkills, 'Reliability', {
+    brief:['Recovering queued API requests', '队列中断后的 API 请求恢复'],
+    deliverable:['A reproducible outage test with counts of accepted, pending and completed requests.', '可复现的中断测试，记录已接收、待处理和已完成的请求数。'],
+    headings:[['Define request states', 'Pause the worker', 'Verify recovery'], ['定义请求状态', '模拟消费暂停', '验证恢复结果']],
+    minutes:[30,120,60],
+    learn:['Give each request an ID. Distinguish acknowledging a queued request from finishing its work.', '为请求分配编号，区分接口已接收和后台已处理两种状态。'],
+    project:['Queue sample requests locally. Pause the worker, retry one request and restart processing with a duplicate check.', '将测试请求写入本地队列。暂停消费，重发其中一条，再启用按编号去重的处理逻辑并恢复消费。'],
+    check:['Compare accepted IDs with completed IDs. Record how long the backlog took to clear and investigate missing or repeated results.', '逐一比对接收和完成的请求编号。记录清空积压耗时，排查遗漏和重复结果。'],
+    question:'How would you distinguish a delayed request from a lost one after the worker restarted?'
+  });
+  brief('SQL|MySQL|PostgreSQL', 'Manufacturing', {
+    brief:['Reconciling work orders and completion events', '生产工单与完工记录核对'],
+    deliverable:['A SQL query and a discrepancy report that traces each mismatch to an order ID.', '一条可复用的 SQL 查询和按工单号追溯的差异清单。'],
+    headings:[['Define the unit of work', 'Join the records', 'Check the totals'], ['明确统计口径', '关联完工记录', '核对产量']],
+    minutes:[30,60,30],
+    learn:['Define a completed order. Prepare sample records that include a missing event and a repeated completion message.', '约定工单完工的判断条件，准备包含漏报和重复上报的样例数据。'],
+    project:['Join the order and event tables by order ID. Count completed orders per shift without counting repeated events twice.', '按工单号关联工单表和事件表。统计各班次完工量，保留漏报工单，去除重复上报。'],
+    check:['Compare one shift with a manual tally. Add a late event and check which shift totals change.', '手工核对一个班次的总数，再补入一条迟到的事件，检查哪些班次的统计值发生变化。'],
+    question:'How would you prevent duplicate or delayed completion events from distorting a shift’s production figures?'
+  });
   guide('Git|Teamwork', 'GitHub Flow', 'docs.github.com/en/get-started/using-github/github-flow', short,
     ['Trace a change from issue to branch, review and merge.', '梳理从需求、分支到审查和合并的步骤。'],
     ['In a practice repository, fix a broken setup instruction and open a pull request.', '在练习仓库修复一处安装说明并创建合并请求。'],
@@ -153,6 +213,16 @@
   source('Azure', 'Azure Architecture Center', 'learn.microsoft.com/en-us/azure/architecture/');
   source('Google Cloud', 'Google Cloud Architecture Center', 'cloud.google.com/architecture');
   source('Microservices', 'Microsoft microservices architecture', 'learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/microservices');
+  brief('Microservices|Solution architecture', 'Manufacturing', {
+    brief:['Keeping the production queue in sync', '生产工单与消息队列的一致性'],
+    deliverable:['A sequence diagram and a recovery plan for an order saved but never queued.', '一张系统时序图和一份工单已入库、消息未入队时的恢复方案。'],
+    headings:[['Map the write path', 'Compare recovery options', 'Trace a failure'], ['梳理写入路径', '比较恢复方案', '推演故障']],
+    minutes:[30,90,30],
+    learn:['Trace a work order through the API, database and queue. Mark when the caller gets confirmation.', '画出工单从 API 到数据库和队列的路径，标出调用方何时收到确认。'],
+    project:['Compare publishing after a database write with storing a pending message in the same transaction. Document the cost of retries.', '对比入库后直接发消息和在同一事务中保存待发消息两种方案，说明各自的重试成本。'],
+    check:['Walk through a queue outage and a duplicate delivery. Identify which records let you restore missing work without processing it twice.', '分别推演队列中断和重复投递。指出依靠哪些记录可以补发遗漏消息，并避免工单重复执行。'],
+    question:'Which failure between saving and dispatching an order was hardest to recover from, and why?'
+  });
   guide('Docker|Kubernetes', 'Docker introduction', 'docs.docker.com/get-started/', build,
     ['Learn how a container image, runtime configuration and health checks fit together.', '梳理镜像、运行配置和健康检查的关系。'],
     ['Run a sample web app in a local container or local cluster. Add a health check.', '在本地容器或集群运行示例应用，配置健康检查。'],
@@ -172,6 +242,16 @@
     ['Choose one latency measure and one error-rate measure for a user journey.', '为用户流程选择一个延时指标和一个出错率指标。'],
     ['Chart simulated API traffic. Define an alert for sustained errors.', '绘制模拟 API 流量图，为持续报错设定告警条件。'],
     ['Compare a transient spike and an outage. Save the alert rule and response notes.', '对比短暂波动和持续中断，保存告警规则及响应说明。']);
+  brief('Site reliability|Observability', 'Manufacturing', {
+    brief:['Detecting a production queue backlog', '生产队列积压监测'],
+    deliverable:['A monitoring chart with an alert threshold and an explanation of false alarms.', '一张标明告警阈值的监测图，附误报原因说明。'],
+    headings:[['Choose a signal', 'Model a backlog', 'Review alerts'], ['选择指标', '模拟积压', '检查告警']],
+    minutes:[20,60,40],
+    learn:['Define how to measure the age of the oldest pending order and how long an order can wait.', '定义如何计算最早一张待处理工单的等待时间，设定一个可解释的演练阈值。'],
+    project:['Plot queue size and waiting time from simulated order logs. Compare a short production spike with a stopped worker.', '用模拟工单日志画出队列长度和等待时间，比较短时增产与消费进程停止两种情形。'],
+    check:['Replay both timelines against your alert rule. Report the detection delay and any false alarms.', '用两组日志回放告警规则，记录发现异常所需的时间和误报情况。'],
+    question:'How did you tell a temporary rise in production from a stalled worker?'
+  });
   guide('Cyber security|Information security|Network security|Risk management', 'NCSC small business guide', 'www.ncsc.gov.uk/collection/small-business-guide', short,
     ['Review access controls, updates and backups for a small organisation.', '学习小型机构的访问控制、更新和备份措施。'],
     ['Create a risk register for a fictional charity with three assets, owners and safeguards.', '为虚构慈善机构建立风险表，列出三项资产、负责人和防护措施。'],
@@ -301,6 +381,20 @@
     ['Rewrite the title, summary and navigation links on a practice graduate jobs page for a specific search intent.', '围绕一种搜索意图，改写毕业生职位练习页的标题、摘要和导航链接。'],
     ['Save the before and after HTML. Identify which search metric you would monitor and why.', '保留修改前后的 HTML，说明要跟踪的搜索指标及理由。']);
 
+  function specialise(key, role = '', advert = '') {
+    if (typeof key !== 'string' || !guides.has(normalise(key))) return key;
+    const context = role + ' ' + advert;
+    if (key === 'Machine learning' && /\b(search|ranking|retrieval|relevance)\b|搜索|检索|排序/i.test(context))
+      return 'Machine learning / Search';
+    if (key === 'Python' && /\brobotics?\b|机器人/i.test(role)) return 'Python / Robotics';
+
+    const production = /\b(?:manufacturing|factory (?:automation|floor|operations|equipment)|production lines?|assembly lines?|industrial automation|shop floor)\b|制造|产线|生产车间|工厂自动化|工业自动化/i;
+    const reliability = /\b(?:reliability|reliable (?:operation|service|API|system)s?|resilien(?:t|ce)|queues?|retries|retry|timeouts?|idempoten(?:t|cy)|high availability|fault toleran(?:t|ce))\b|可靠性|高可用|容错|重试|超时|队列|幂等/i;
+    if (production.test(context) && guides.has(normalise(key + ' / Manufacturing'))) return key + ' / Manufacturing';
+    if (reliability.test(context) && guides.has(normalise(key + ' / Reliability'))) return key + ' / Reliability';
+    return key;
+  }
+
   function get(skill, lang = 'en') {
     if (typeof skill !== 'string') return null;
     const item = guides.get(normalise(skill));
@@ -308,11 +402,15 @@
     const i = /^zh(?:$|[-_])/i.test(lang) ? 1 : 0;
     return {
       title: item.title, url: item.url, learn: item.learn[i], project: item.project[i],
-      check: item.check[i], minutes: [...item.minutes]
+      check: item.check[i], minutes: [...item.minutes],
+      ...(item.brief ? {
+        brief:item.brief[i], deliverable:item.deliverable[i],
+        headings:[...item.headings[i]], question:item.question
+      } : {})
     };
   }
 
-  const api = Object.freeze({get});
+  const api = Object.freeze({get, specialise});
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.HTLearningGuides = api;
 })(typeof window === 'object' ? window : globalThis);
