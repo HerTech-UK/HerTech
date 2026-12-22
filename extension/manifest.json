@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "HerTech Apply",
+  "version": "0.3.0",
+  "description": "Attach a reviewed CV and optionally submit one approved, complete application. Questions always stay with you.",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "host_permissions": [
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.ashbyhq.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://hertech.uk/*"
+      ],
+      "js": [
+        "target.js",
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://jobs.ashbyhq.com/*"
+      ],
+      "js": [
+        "target.js",
+        "form.js",
+        "submit.js",
+        "destination.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

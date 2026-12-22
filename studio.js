@@ -12,6 +12,7 @@
     check:'m4 12 5 5L20 6', cv:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5',
     lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
     people:'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4q7 4 0 8m1 2q5 1 5 7',
+    camera:'M3 6h12v12H3zM15 10l6-3v10l-6-3',
     mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6',
     lens:'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 6 6',
     plus:'M5 12h14M12 5v14', spark:'M10 3q0 8 8 9-8 1-8 9-1-8-8-9 7-1 8-9Zm9-1v6m-3-3h6',
@@ -36,6 +37,8 @@
   // A rejected suggestion belongs only to this tab, account and working draft.
   // Never include it in pack(), saveFile() or the application record.
   let candidate=null;
+  const textPractice=new WeakSet();
+  const interviews=new WeakMap();
   // Private to this tab and role. Never restore a previous sharing decision.
   const practiceMeta=new WeakMap();
   const vault=window.HTVault;
@@ -55,6 +58,7 @@ Presented a chart of peak travel times to a group of students.
 Education
 BSc Computer Science`;
   function reset() {
+    window.HTApply?.reset();
     window.HTCvAgent?.reset('studio');
     window.HTRoadmap?.reset('studio');
     candidate=null;
@@ -186,9 +190,9 @@ BSc Computer Science`;
   function jobFields() {
     return `<div class="ht-pair">${field('role',tr('Job title','岗位名称'),tr('Job title from the advert','招聘原文中的职位名称'))}${field('company',tr('Company','公司'),tr('Employer name','雇主名称'),0,120)}</div>
       ${field('ad',tr('Job description','职位描述'),tr('Paste the full job advert, including any eligibility requirements.','粘贴完整招聘要求，包括工作权和签证说明。'),8,8000)}
-      <details ${d.url?'open':''}><summary>${tr('Import a job link · sign in required','从岗位网址读取 · 需登录')}</summary>
+      <details open><summary>${tr('Application link · for one-click apply','申请链接 · 用于面试后一键投递')}</summary>
         ${field('url',tr('Public job URL','公开岗位链接'),'https://…',0,500)}
-        ${button('read',tr('Read link','读取链接'))}
+        ${button('read',me?tr('Read link','读取链接'):tr('Log in to read link','登录后读取链接'))}
       </details>`;
   }
   function start() {
@@ -197,6 +201,7 @@ BSc Computer Science`;
       <div class="ht-row ht-spread">${button('example',tr('Use an example','使用示例'),'ht-text')}${primary('check',tr('Check requirements','查看要求'))}</div>
       </section><aside class="ht-sheet ht-tint"><div class="ht-badge">${icon('lens',25)}</div>
       <h2>${tr('Read the details first','先判断是否值得投')}</h2><p>${tr('Paste the advert to identify technical skills, wording about sponsorship and restrictions on AI. The text check runs on your device.','粘贴职位描述，查看技能要求、担保说明及 AI 使用限制。文本分析在当前浏览器中完成。')}</p>
+      ${window.HTApply?.setup?.(lang)||''}
       <a href="#visa-sponsors">${tr('Check the sponsor register','核对担保雇主名录')} ${icon('diagonal',15)}</a></aside></div>`;
   }
   function previousRole(r) {
@@ -397,7 +402,12 @@ BSc Computer Science`;
       ${evidenceRows(r)}
       <details><summary>${tr('See all source text','全部原文')}</summary><p class="ht-pre">${esc(d.confirmed)}</p></details></details>
       <label class="ht-check"><input data-hv="approved" type="checkbox" ${d.approved?'checked':''}>${tr('I have verified the facts and checked the employer’s AI policy.','我已核实材料中的事实并确认符合雇主对 AI 的要求。')}</label>
-      <div class="ht-row ht-spread">${button('evidence',tr('Edit sources','修改原文'),'ht-text')}${primary('freeze',tr('Save version & practise','保存版本并练习'))}</div>
+      <div class="ht-row ht-interview-options">
+        ${videoAvailable(r)?primary('freeze-video',icon('camera')+tr('Continue to video interview','进入视频面试')):''}
+        ${button('freeze',tr('Written practice','文字练习'),videoAvailable(r)?'':'ht-primary')}
+        ${!d.sample&&window.HTApply?button('freeze-apply',tr('Go straight to application','直接去投递'),'ht-text'):''}
+        ${button('evidence',tr('Edit sources','修改原文'),'ht-text')}
+      </div>
       </section>${signals(r)}</div>`;
   }
   function evidenceRows(r) {
@@ -415,9 +425,68 @@ BSc Computer Science`;
     if(!extra.length)return '';
     return `<p class="ht-warn">${tr('Check these figures against your records. They were not found in your confirmed text.','以下数字未出现在已确认的原文中，请核查。')} ${esc(extra.slice(0,12).join(' · '))}</p>`;
   }
+  const videoAvailable=r=>!!window.HTInterview?.start&&!r.policy.restricted;
+  function ticket(){
+    const version=d.frozen,source=d,uid=me?.id||'';
+    if(!version||!window.HTApply)return;
+    const existing=interviews.get(version);
+    if(existing&&existing.uid===uid)return existing.token;
+    // Keep the interview reference out of storage, the URL and model requests.
+    const current=()=>source===d&&d.frozen===version&&step===3&&(me?.id||'')===uid;
+    const token=HTApply.bind({
+      current,
+      read:()=>({role:d.role,company:d.company,url:d.url,copy:version.copy,
+        letter:version.letter,answer:version.answer,submitted:!!d.appliedAt,
+        sample:d.sample,restricted:analyse().policy.restricted,member:!!uid}),
+      link(url){
+        if(!current()||d.sample||d.appliedAt)return;
+        if(d.url&&d.url!==url){d.jobId='';d.saved=false;}
+        d.url=url;persist();
+      },
+      async record(){
+        if(!current()||d.sample||d.appliedAt)return false;
+        const id=d.jobId;
+        if(uid){
+          if(!sb||!d.company.trim()||!d.role.trim())return false;
+          if(id){
+            const patch={status:'applied',applied_on:jobToday()};
+            const {data,error}=await sb.from('applications').update(patch)
+              .eq('member_id',uid).eq('id',id).eq('status','saved').select('id').maybeSingle();
+            if(!current()||error||data?.id!==id)return false;
+            const tracked=jobs.listFor===uid&&jobs.list?.find(j=>j.id===id);
+            if(tracked)Object.assign(tracked,patch);
+          }else{
+            const row=await addApplication({company:d.company.trim(),role:d.role.trim(),url:d.url,
+              status:'applied',source:'hertech'});
+            if(!current()||!row?.id)return false;
+            d.jobId=row.id;d.saved=true;
+          }
+        }
+        d.appliedAt=Date.now();persist();redraw();return true;
+      }
+    });
+    interviews.set(version,{uid,token});
+    return token;
+  }
+  function enterVideo(){
+    if(!d.frozen||!videoAvailable(analyse()))return;
+    return HTInterview.start({role:d.role.trim(),company:d.company.trim(),advert:d.ad,studioTicket:ticket()});
+  }
   function practice(r) {
     const v=d.frozen;
+    const video=videoAvailable(r);
+    const textOpen=!video||textPractice.has(v)||v.answers.some(Boolean)||d.note;
     return `<div class="ht-grid"><section class="ht-sheet">
+      ${video?`<div class="ht-video-intro">
+        <div class="ht-kicker">${icon('camera',20)} ${tr('Video interview','视频面试')}</div>
+        <h2>${esc(d.role||tr('Your interview','本次面试'))}</h2>
+        <p>${esc(d.company)}${d.company?' · ':''}${tr('Spoken British English · 3 rounds with a timer','英式英语提问 · 3 轮限时回答')}</p>
+        ${primary('studio-video',tr('Enter video interview','进入视频面试'))}
+        <small>${tr('Check your camera before joining. The review links back to your application.','进入后可检查摄像头，面试复盘页可直接继续投递。')}</small>
+      </div>`:''}
+      ${window.HTApply?.panel(ticket(),lang,'studio')||''}
+      <details data-ht-text ${textOpen?'open':''}><summary>${tr('Written practice','文字练习')}</summary>
+      <div class="ht-text-body">
       <div class="ht-kicker">${tr('Interview practice','模拟面试')} · ${d.focus+1} / ${r.questions.length}</div>
       <h2>${esc(r.questions[d.focus])}</h2>
       <p>${tr('Describe the situation, your task, the action you took and the result. Stick to facts you can explain.','按背景、任务、行动、结果回答。只用你能解释清楚的事实。')}</p>
@@ -426,17 +495,18 @@ BSc Computer Science`;
       ${primary('next',d.focus===r.questions.length-1?tr('Review answers','回顾回答'):tr('Next question','下一题'))}</div>
       <details id="ht-answers"><summary>${tr('Review my practice','回顾练习')}</summary>${r.questions.map((q,i)=>`<h3>${esc(q)}</h3><p class="ht-pre" data-ht-answer="${i}">${esc(v.answers[i]||tr('No answer yet','尚未回答'))}</p>`).join('')}</details>
       ${field('note',tr('What will you improve next time?','下次需要改进什么？'),'',3,2000)}
+      </div></details>
       <div class="ht-row">${d.appliedAt?'':button('revise',tr('Return to documents','回到材料'))}${primary('new',tr('Start another role','申请下一个岗位'))}</div>
       </section><aside class="ht-sheet ht-tint">
       <h2>${esc(d.role||tr('Application','申请材料'))}</h2>
       <p>${esc(d.company)}</p>
       <p class="ht-small">${d.appliedAt?tr('Locked as submitted','已锁定为实际投递稿'):tr('Reviewed version','已核对版本')} · ${esc(new Date(d.appliedAt||v.at||Date.now()).toLocaleDateString(lang==='zh'?'zh-CN':'en-GB'))}</p>
-      <details open><summary>${tr('CV for this interview','本次面试使用的简历')}</summary><p class="ht-pre">${esc(v.copy)}</p></details>
+      <details open><summary>${tr('Reviewed CV','本次已核对的简历')}</summary><p class="ht-pre">${esc(v.copy)}</p></details>
       ${['letter','answer'].filter(k=>v[k]).map(k=>`<details><summary>${docLabels()[k]}</summary><p class="ht-pre">${esc(v[k])}</p></details>`).join('')}
       ${!v.letter||!v.answer?`<p class="ht-small">${tr('Only finished documents are included. Empty drafts and template prompts are not exported.','仅收录已完成的材料。空白草稿和带占位符的文档不会导出。')}</p>`:''}
       <div class="ht-row">${button('bundle',icon('cv',16)+tr('Download version · TXT','下载本版材料 · TXT'))}
         ${d.sample?'':button('pin-submission',d.appliedAt?tr('Unlock version','解除锁定'):tr('Mark as submitted','标记为已投原稿'),'ht-text')}</div>
-      <p class="ht-small">${tr('A personal record only. This does not send an application or change its status in My applications.','仅供个人记录，不会代为提交或修改「我的投递」中的进度。')}</p>
+      <p class="ht-small">${tr('Manually marking a version only locks your copy. It does not submit or update My applications.','手动标记只锁定这份原稿，不会发送申请或更新「我的投递」。')}</p>
       <div class="ht-row">${d.saved?`<a href="#jobs">${tr('View my applications','查看我的投递')} ${icon('arrow')}</a>`:button('save',tr('Save job to my account','保存岗位至账号'),'ht-dark')}</div>
       <p class="ht-small">${storage.on?tr('Edits and practice notes are saved on this device. Use Cloud backup to copy them to your account.','改稿和练习笔记保存在本机，跨设备使用需登录并手动备份至云端。'):tr('Enable device saving or download a backup to keep your edits and practice notes after reloading.','开启本机自动保存或下载备份，保留改稿和面试笔记。')}</p>
       <a href="#questions">${tr('Ask the community','向社区提问')} ${icon('diagonal',15)}</a></aside></div>`;
@@ -459,7 +529,7 @@ BSc Computer Science`;
   }
   function studio() {
     if(candidate&&(candidate.uid!==me?.id||candidate.source!==d||step!==2||candidate.copy!==d.copy))candidate=null;
-    const titles=[tr('Role','岗位'),tr('Evidence','经历'),tr('Application','材料'),tr('Interview','面试')];
+    const titles=[tr('Role','岗位'),tr('Evidence','经历'),tr('Application','材料'),tr('Interview & apply','面试与投递')];
     const r=step?analyse():null;
     return `<div class="ht-desk">
       <div class="ht-row ht-spread"><h1>${tr('Careers','求职')}</h1>
@@ -545,6 +615,7 @@ BSc Computer Science`;
     owner=me.id;active='copy';step=d.ad?1:0;persist();go('#studio');
   }
   function guessRole(){
+    if(!d.url&&!d.sample)d.url=window.HTApply?.advertLink?.(d.ad)||'';
     const title=d.ad.split('\n')[0].trim();
     if(!d.role&&title.length>=2&&title.length<=72&&!/[.!?。！？]$/.test(title))d.role=title;
   }
@@ -759,6 +830,7 @@ BSc Computer Science`;
       case 'interview': {
         if(analyse().policy.restricted)return tell(tr('This employer restricts AI use. Continue with the local exercises here.','这个岗位限制使用 AI，可继续在工作台进行本地练习。'));
         const context={role:d.role,advert:d.ad};
+        if(action==='interview'&&step===3&&d.frozen)return enterVideo();
         if(action==='interview')return HTInterview.start({...context,company:d.company});
         return HTWriting.start({...context,company:d.company});
       }
@@ -826,11 +898,23 @@ BSc Computer Science`;
         document.body.appendChild(paper);
         try{window.print();}finally{paper.remove();}return;
       }
-      case 'freeze':
+      case 'studio-video':return enterVideo();
+      case 'freeze-video':case 'freeze-apply':case 'freeze':
+        if(step!==2||d.appliedAt)return;
+        if(action==='freeze-video'&&!videoAvailable(analyse()))return;
+        if(action==='freeze-apply'&&d.sample)return;
         if(!d.approved||unfinished(d.copy))return tell(tr('Verify the CV and tick the confirmation box.','请检查简历并勾选确认。'));
         d.frozen={copy:d.copy,letter:unfinished(d.letter)?'':d.letter,answer:unfinished(d.answer)?'':d.answer,at:Date.now(),answers:d.frozen?.answers||['','','']};
         if(!d.sample)window.HTPilot?.complete(d);
-        d.practice=d.frozen.answers[d.focus]||'';return goStep(3);
+        d.practice=d.frozen.answers[d.focus]||'';
+        if(action==='freeze')textPractice.add(d.frozen);
+        goStep(3);
+        if(action==='freeze-video')return enterVideo();
+        if(action==='freeze-apply'){
+          const panel=app.querySelector('[data-apply-panel]');
+          panel?.focus({preventScroll:true});panel?.scrollIntoView({block:'start'});
+        }
+        return;
       case 'previous':case 'next':
         if(action==='next'&&d.focus===analyse().questions.length-1){
           const details=app.querySelector('#ht-answers');details.open=true;details.scrollIntoView({block:'center'});return;

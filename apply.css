@@ -1,0 +1,72 @@
+/* Use the same application card in the interview review and the workspace. */
+:is(#ht,#hi-page) [data-apply-panel] {
+  --ha-blue:#3146cb; --ha-navy:#131c42; --ha-soft:#526185;
+  min-width:0;max-width:100%;display:grid;gap:13px;
+  padding:clamp(17px,2.5vw,29px);border:1px solid #cfd9fc;border-radius:22px;
+  background:linear-gradient(114deg,#fff 63%,#eef2ff);
+  box-shadow:0 9px 32px rgba(37,50,120,.055);color:var(--ha-navy);
+  font:15px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere;scroll-margin-top:152px;container:apply / inline-size
+}
+:is(#ht,#hi-page) [data-apply-panel] * {min-width:0;box-sizing:border-box}
+[data-apply-panel] .ha-head,[data-apply-panel] .ha-row {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px
+}
+[data-apply-panel] .ha-head {justify-content:space-between}
+[data-apply-panel] .ha-head strong {font-size:22px;letter-spacing:-.035em}
+[data-apply-panel] .ha-head span {color:#14594f;font-size:12px;background:#ddf4ed;padding:4px 9px;border-radius:22px;font-weight:650}
+[data-apply-panel] .ha-role {margin-top:-7px;color:#344469;font-weight:580}
+[data-apply-panel] .ha-note,[data-apply-panel] .ha-foot {color:var(--ha-soft);font-size:14px}
+[data-apply-panel] .ha-foot {border-top:1px solid #dfe6fa;padding-top:11px;font-size:13px}
+[data-apply-panel] .ha-contact {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+:is(#ht,#hi-page) [data-apply-panel] label {display:block;font-size:13px;color:var(--ha-soft);font-weight:600}
+:is(#ht,#hi-page) [data-apply-panel] input {
+  display:block;width:100%;max-width:100%;background:white;color:var(--ha-navy);font:inherit;font-size:16px;
+  margin:5px 0 0;border:1px solid #cad4f1;border-radius:10px;padding:9px 10px;font-weight:450
+}
+:is(#ht,#hi-page) [data-apply-panel] :is(summary,a) {
+  padding:0;cursor:pointer;font-size:14px;white-space:normal;overflow-wrap:anywhere;color:#2c44ab;font-weight:650
+}
+:is(#ht,#hi-page) [data-apply-panel] details {margin:0;padding:0;background:none;border:none;font-size:14px;color:var(--ha-soft)}
+:is(#ht,#hi-page) [data-apply-panel] details[open]>*+* {margin-top:9px}
+:is(#ht,#hi-page) [data-apply-panel] .ha-btn {
+  display:inline-flex;gap:8px;align-items:center;justify-content:center;cursor:pointer;
+  color:#253ca6;font:inherit;font-size:14px;font-weight:650;line-height:1.45;white-space:normal;
+  padding:10px 17px;background:#f4f6ff;border:1px solid #d2daf5;border-radius:25px;min-height:42px
+}
+:is(#ht,#hi-page) [data-apply-panel] .ha-main {
+  color:white;background:var(--ha-blue);padding:12px 22px;border-color:var(--ha-blue);font-size:16px
+}
+:is(#ht,#hi-page) [data-apply-panel] .ha-link {font-size:14px;background:transparent;padding:6px 0;min-height:32px;border:0;text-align:start}
+:is(#ht,#hi-page) [data-apply-panel] .ha-btn:hover {text-decoration:underline}
+:is(#ht,#hi-page) [data-apply-panel] .ha-btn:disabled {opacity:.6;cursor:wait}
+:is(#ht,#hi-page) [data-apply-panel] :focus-visible {outline:3px solid #9aabfc;outline-offset:3px}
+[data-apply-panel] .ha-status:not(:empty) {padding:12px;background:#edf2ff;color:#1c347c;border-radius:12px}
+[data-apply-panel] :is(.ha-row,.ha-status):empty {display:none}
+#ht .ht-video-intro,#ht .ht-text-body {display:grid;gap:15px;justify-items:start}
+#ht .ht-video-intro .ht-kicker {display:flex;align-items:center;gap:7px}
+#ht .ht-video-intro small {color:#536286;line-height:1.6}
+#ht .ht-text-body {justify-items:stretch;margin-top:20px}
+#ht details[data-ht-text]>summary {cursor:pointer;color:#2d43b4;font-weight:650;padding:9px 0}
+#ht .ht-interview-options .ht-primary {flex:1 1 auto}
+@container apply (max-width:670px) {
+  [data-apply-panel] .ha-contact {grid-template-columns:1fr 1fr}
+}
+@container apply (max-width:410px) {
+  [data-apply-panel] .ha-contact {grid-template-columns:1fr}
+  [data-apply-panel] .ha-head strong {font-size:19px}
+  [data-apply-panel] .ha-main {width:100%}
+}
+@media (max-width:560px) {
+  #ht .ht-interview-options .ht-primary {width:100%}
+  #ht .ht-interview-options .ht-btn {font-size:14px}
+}
+@media print { [data-apply-panel] {display:none!important} }
+
+#ht .ha-setup {border-top:1px solid #d4ddfa;padding:18px 0 4px;font-size:14px;line-height:1.65}
+#ht .ha-setup strong {font-size:18px}
+#ht .ha-setup p {margin:6px 0 10px;font-size:14px}
+#ht [data-apply-setup] {color:#245e58;font-weight:650}
+#ht .ha-setup .ha-help {color:#435172;font-weight:400}
+#ht .ha-setup .ha-help summary {color:#2843bc;font-weight:650;cursor:pointer}
+#ht .ha-setup .ha-help a {display:inline-block;margin-top:8px}

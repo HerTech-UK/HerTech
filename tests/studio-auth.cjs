@@ -111,7 +111,7 @@ function fakeClient() {
       await idle();
     }
     async function read(){
-      await p.locator('#ht details summary').first().click();
+      assert.ok(await hv('url').isVisible(), 'Show application link with the role');
       await hv('url').fill('https://jobs.example.test/analyst');
       await click('read');await idle();
       assert.equal(await hv('company').inputValue(),'Example alpha');

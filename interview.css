@@ -95,6 +95,19 @@
 #hi-page .hi-visual{grid-template-columns:minmax(0,1.21fr) minmax(340px,1fr);gap:22px}
 #hi-page #hi-live{grid-template-columns:minmax(0,1.73fr) minmax(325px,1fr);gap:22px}
 #hi-page :is(.hi-visual #hi-setup,.hi-brief){order:-1}
+#hi-page .hi-studio-step{margin-bottom:6px;font-size:14px;font-weight:630;color:var(--hi-link)}
+#hi-page .hi-studio-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:-4px auto 16px;font-size:14px;color:var(--hi-note);line-height:1.5}
+#hi-page .hi-studio-bar a{min-height:34px}
+#hi-page .hi-studio-bar span{flex:1 1 280px}
+#hi-page .hi-studio-bar span:empty{display:none}
+#hi-page .hi-report-apply{min-width:0;grid-column:1/-1}
+#hi-page .hi-workspace.hi-visual #hi-setup{order:0}
+@media(min-width:816px){
+  #hi-page .hi-workspace.hi-visual{grid-template-columns:minmax(320px,1fr) minmax(0,1.21fr)}
+}
+@media(max-width:815px){
+  #hi-page .hi-studio-bar{max-width:660px}
+}
 #hi-page :is(#hi-room,.hi-brief,.hi-visual .hi-card){
   min-width:0;border:1px solid #fff;border-radius:24px;
   background:#fffffff2;box-shadow:0 10px 38px #1527700f,0 0 0 1px #53649e0b

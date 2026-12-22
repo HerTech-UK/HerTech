@@ -27,13 +27,40 @@
     session=blank();
     $('page')?.replaceChildren();
   }
-  function start({role,advert,company}={}){
+  // Clean the interview copy only. Keep the reviewed application in the
+  // workspace. A ticket is an opaque, tab-local reference, never an API field.
+  const cleanBrief=value=>String(value||'').normalize('NFKC')
+    .replace(/\r\n?/g,'\n')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'')
+    .replace(/(?:https?:\/\/|www\.)[^\s]+|[^\s@]*@[^\s@]*|(?:\+?\d[ \t().-]*){10,}/gi,' ')
+    .replace(/\b[a-z]{2}[ \t]*(?:\d[ \t]*){6}[a-d]\b|\b[a-z]{1,2}\d[a-z\d]?[ \t]*\d[a-z]{2}\b/gi,' ')
+    .replace(/[ \t]+\n/g,'\n').trim();
+  function start({role,advert,company,studioTicket}={}){
+    if(studioTicket&&window.HTCareer?.analyse?.(advert||'','',lang)?.policy?.restricted)return tell(problem('restricted'));
     if((session.question||session.busy)&&!confirm(t('Clear your current practice and start a new interview?','清除当前练习，开始一场新的面试吗？')))return;
     reset();
     session.owner=me?.id||null;
+    if(studioTicket){
+      session.studioTicket=studioTicket;
+      const cleaned=cleanBrief(advert);
+      session.briefEdited=cleaned!==String(advert||'').replace(/\r\n?/g,'\n').trim()||cleaned.length>3500;
+      advert=cleaned;
+    }
     session.role=cap(role,160);session.company=cap(company,120);
     session.advert=cap(advert,3500);
     go('#interview');
+  }
+  function studioNote(){
+    if(session.disconnected)return t('You changed the interview brief. Return to the workspace to check the role before applying.','面试岗位信息已修改，已解除原申请关联。请回工作台核对岗位后再投递。');
+    if(session.report)return '';
+    return session.briefEdited?t('Review the edited job excerpt before joining. Your workspace keeps the full advert.','已整理岗位摘要，请在进入面试前核对。工作台保留完整招聘原文。'):
+      t('Check the details below. Your CV stays in the workspace.','请核对下方岗位信息。简历保留在工作台。');
+  }
+  function disconnect(){
+    if(!session.studioTicket)return;
+    session.studioTicket=null;
+    session.disconnected=true;
+    if($('studio-note'))$('studio-note').textContent=studioNote();
   }
   function problem(code){
     const messages={
@@ -53,6 +80,7 @@
   const clear=()=>`<button type="button" class="hi-link" data-hi="clear">${t('Clear session','清除本次练习')}</button>`;
   function setup(){
     const s=session;
+    const workspace=!!(s.studioTicket||s.disconnected);
     const startLabel=s.video&&s.conversation
       ? t('Join with automatic mic','进入面试并自动开麦')
       : s.video?t('Join timed interview','进入限时面试'):t('Start practice','开始练习');
@@ -61,7 +89,8 @@
       [t('Answer three questions','回答三道题'),t('Use a real project. Each reply shapes the next question.','用真实经历作答。下一题会结合你的回答和岗位要求。')],
       [t('Review your answers','复盘面试'),t('See what came across clearly and choose one thing to practise next.','看看哪些细节讲得清楚，下一次可以重点练习什么。')]
     ];
-    return `<div class="hi-grid${s.video?' hi-visual':''}">
+    return `<div class="hi-grid${s.video?' hi-visual':''}${workspace?' hi-workspace':''}">
+      ${s.video&&workspace?room.panel(false):''}
       <form id="hi-setup" class="hi-card" autocomplete="off" aria-busy="${s.busy}">
         <div class="hi-setup-row"><strong lang="en-GB"><span>${t('Language','语言')}</span>English (UK)</strong>
           ${s.video?`<label for="hi-duration">${t('Per answer','每题时长')} <select id="hi-duration" ${s.busy?'disabled':''}>${(s.conversation?[60,90,120]:[60,90,120,180]).map(n=>`<option value="${n}" ${n===s.duration?'selected':''}>${n} ${t('sec','秒')}</option>`).join('')}</select></label>`:`<small>${t('Three rounds','三轮对话')}</small>`}
@@ -84,7 +113,7 @@
            <button type="button" class="primary" id="hi-start" data-hi="join" ${s.busy?'disabled':''}>${s.busy?t('Preparing your interview…','正在准备面试…'):startLabel} ${icon('next')}</button>`}
         <small class="hi-quota">${quota()} <a href="#privacy">${t('Interview privacy','面试隐私说明')}</a></small>
       </form>
-      ${s.video?room.panel(false):`<aside class="hi-card hi-guide">
+      ${s.video?(workspace?'':room.panel(false)):`<aside class="hi-card hi-guide">
         <h2>${t('How it works','练习流程')}</h2>
         <ol>${steps.map(([title,detail],i)=>`<li><span aria-hidden="true">${i+1}</span><div><h3>${title}</h3><p>${detail}</p></div></li>`).join('')}</ol>
         <div class="hi-private">${icon('lock')} <small>${t('HerTech keeps this practice in this tab only. Refreshing or closing it clears your work.','HerTech 仅在本标签页保留本次练习，刷新或关闭页面即清除。')}</small></div>
@@ -165,7 +194,9 @@
     </section>`;
   }
   function report(){
+    const application=session.studioTicket&&window.HTApply?.panel(session.studioTicket,lang,'interview');
     return `<div class="hi-grid" id="hi-report" tabindex="-1">
+      ${application?`<div class="hi-report-apply">${application}</div>`:''}
       <section class="hi-card">
         <div class="hi-row"><strong>${t('Interview complete','面试已结束')}</strong>${icon('check')}</div>
         ${progress(3)}
@@ -279,7 +310,9 @@
     if((session.owner||session.drill)&&session.owner!==(me?.id||null))reset();
     session.owner=me?.id||null;
     if(session.drill?.result)return drillReview(session);
-    const title=session.report?t('Your interview review','面试复盘'):t('Mock interview','模拟面试');
+    const workspace=!!(session.studioTicket||session.disconnected);
+    const title=session.report?t('Your interview review','面试复盘'):
+      workspace&&session.video?t('Video interview','视频面试'):t('Mock interview','模拟面试');
     const call=session.video&&!!session.question&&!session.report;
     const current=session;
     if(!session.report&&session.video)queueMicrotask(()=>{
@@ -289,12 +322,18 @@
     });
     return `<section id="hi-page" data-no-translate>
       ${call?`<div class="hi-call-top"><h1>${esc(session.role||t('Video interview','模拟视频面试'))}</h1><span>${esc(session.company)}</span><small lang="en-GB">${session.conversation&&!session.drill?'Live · AI voice · ':''}English (UK)</small></div>`:
-      `<div class="hi-heading"><div><h1>${title}</h1>
+      `<div class="hi-heading"><div>
+        ${workspace?`<div class="hi-studio-step">${t('Application workspace · Step 4','申请工作台 · 第 4 步')}</div>`:''}
+        <h1>${title}</h1>
         ${session.question?'':`<p>${session.video?session.conversation?t('Speak with an AI interviewer about the role. Get a personal review when you finish.','与 AI 面试官用英语交流，围绕岗位和你的经历追问。结束后获得完整复盘。'):t('Read each question first and start your timed answer when ready.','先看英文题目，准备好再开始限时作答。'):t('Practise your answers in British English.','根据岗位要求练习英语面试。')}</p>`}</div>
         ${!session.report&&!session.question&&room?room.tabs(session.video):''}
       </div>`}
+      ${workspace&&(!session.question||session.report)?`<div class="hi-studio-bar">
+        <a href="#studio">← ${t('Back to application','返回申请工作台')}</a>
+        <span id="hi-studio-note" role="status">${studioNote()}</span>
+      </div>`:''}
       ${session.report?report():session.question?practice():setup()}
-      ${call?'':`<div class="hi-links"><a href="#studio">${t('Application workspace','申请工作台')}</a><a href="#agent">${t('My career dashboard','我的求职首页')}</a></div>`}
+      ${call?'':`<div class="hi-links">${workspace?'':`<a href="#studio">${t('Application workspace','申请工作台')}</a>`}<a href="#agent">${t('My career dashboard','我的求职首页')}</a></div>`}
     </section>`;
   }
   function redraw(focus){
@@ -302,7 +341,9 @@
     $('page').outerHTML=page();
     if(focus&&$(focus)){
       $(focus).focus({preventScroll:true});
-      $(focus).closest('.hi-grid')?.scrollIntoView({block:'start',behavior:'instant'});
+      // Keep the workspace step and return link visible above the application.
+      if(focus==='report'&&$('studio-note'))window.scrollTo({top:0,behavior:'instant'});
+      else $(focus).closest('.hi-grid')?.scrollIntoView({block:'start',behavior:'instant'});
     }
   }
   function stopVoice(){
@@ -351,6 +392,7 @@
     if(first){
       // Only an explicit action on the visible join button starts a session.
       if(!joinButton||joinButton!==$('start')||!joinButton.form?.reportValidity())return;
+      if(['company','role','advert'].some(key=>$(key).value!==s[key]))disconnect();
       s.role=$('role').value.trim();s.advert=$('advert').value.trim();
       s.company=$('company').value.trim();
       if(s.video){s.conversation=$('format').value==='live';s.duration=Number($('duration').value);}
@@ -419,6 +461,7 @@
     if(!field.closest('#hi-page')||!here()||session.busy)return;
     if(['hi-company','hi-role','hi-advert','hi-answer'].includes(field.id)){
       field.setCustomValidity('');
+      if(field.id!=='hi-answer'&&field.value!==session[field.name])disconnect();
       session[field.name]=field.value;
       if(['hi-advert','hi-answer'].includes(field.id))$('count').textContent=field.value.length+' / '+field.maxLength;
       if(session.error==='privacy')$('error').hidden=true;
