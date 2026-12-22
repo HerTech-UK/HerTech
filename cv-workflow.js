@@ -46,7 +46,7 @@ window.HTCvFlow = (() => {
       surface:'cv',base:base.text,text:draft,role:base.role,advert:base.advert,lang,
       held:!!candidate,candidate:candidate?.text||'',
       input:candidate?.input||change?.input||'',
-      result:candidate?candidate.entry.result:change?review?.result:null,
+      result:candidate?candidate.entry.result:change&&change.source!=='local'?review?.result:null,
       source:candidate?'held':change?.source||'manual'
     })||'';
   }
@@ -94,7 +94,7 @@ window.HTCvFlow = (() => {
       }
     };
     const latest=session.candidate?.entry||session.review;
-    const agent=(session.candidate||session.change)?latest?.result?.agent:undefined;
+    const agent=(session.candidate||(session.change&&session.change.source!=='local'))?latest?.result?.agent:undefined;
     return view+(session.candidate?'':changes())
       +(window.HTCvAgent?.panel({...props,agent,held:!!session.candidate,candidate:session.candidate?.text||''})||'')
       +(window.HTRoadmap?.panel(props)||'');
@@ -179,6 +179,7 @@ window.HTCvFlow = (() => {
     const {original,current,proposed,notes,tip}=inspectCandidate(text);
     const same=sameText(text,session.draft)||sameText(text,session.base.text);
     const comparison=changes();
+    const identical=window.HTCvRecovery&&comparison&&sameText(text,session.candidate.input);
     return `<section id="cvCandidate" tabindex="-1" aria-labelledby="cvCandidateTitle" data-no-translate>
       <h3 id="cvCandidateTitle">${t('Your draft is unchanged','已保留当前草稿')}</h3>
       ${free?`<p class="cv-candidate-free">${t('No rewrite credit used.','本次未扣简历修改额度。')}</p>`:''}
@@ -187,8 +188,8 @@ window.HTCvFlow = (() => {
         ${current!=null?`<span>${t('Working draft','当前草稿')} <strong>${current}</strong>/100</span>`:''}
         ${same?'':`<span>${t('AI suggestion','AI 候选稿')} <strong>${proposed}</strong>/100</span>`}
       </div>`}
-      ${notes.length?`<ul>${notes.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`:''}
-      <p><b>${t('Evidence to add','可补充的事实')}</b> ${esc(tip)}</p>
+      ${!identical&&notes.length?`<ul>${notes.map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`:''}
+      ${identical?'':`<p><b>${t('Evidence to add','可补充的事实')}</b> ${esc(tip)}</p>`}
       ${entry.result.summary?`<details class="cv-flow-notes"><summary>${t('Review feedback','查看修改建议')}</summary>${cvFeedbackHtml(entry.result)}</details>`:''}
       ${same?'':`<details class="cv-flow-notes"><summary>${t('Read the suggestion','查看候选稿')}</summary><div class="cv-rewrite">${cvMarkup(text)}</div></details>`}
       <div class="cv-candidate-actions">
@@ -213,6 +214,7 @@ window.HTCvFlow = (() => {
       ${session.candidate?candidatePanel():''}
       ${review ? `<details class="cv-flow-notes"><summary>${t('AI feedback on the last reviewed CV','查看上次简历修改建议')}</summary>${cvFeedbackHtml(review.result)}</details>` : ''}
       <div id="cvEditTip">${suggestion()}</div>
+      ${restricted()?'':window.HTCvRecovery?.entry('cv',lang)||''}
       <div class="cv-flow-line"><label for="cvDraft">${t('Working draft','当前改稿')}</label><small>${t('Free to re-score','可免费复评')}</small></div>
       <textarea id="cvDraft" rows="13" maxlength="20000" data-no-translate aria-describedby="cvDraftNote" ${cv.busy?'readonly':''}>${esc(draft)}</textarea>
       <p class="form-note" id="cvDraftNote" role="status">${editNote()}</p>
@@ -334,6 +336,7 @@ window.HTCvFlow = (() => {
     }
   }
   function updateDraft(value) {
+    document.querySelector('#cvEditor [data-local-slot]')?.replaceChildren();
     const held=!!session.candidate;
     if(held){session.candidate=null;document.getElementById('cvCandidate')?.remove();}
     const previous=scoreState();
@@ -381,6 +384,20 @@ window.HTCvFlow = (() => {
       case 'source': editing=true;render();focus('cvForm');return;
       case 'cancel': reading=null;source={...session.base};editing=false;render();focus('cvReport');return;
       case 'editor': focus('cvEditor');return;
+      case 'local-preview':
+      case 'local-locate':
+      case 'local-apply': {
+        if(!session||editing||restricted())return;
+        const {base,draft}=session;
+        const next=window.HTCvRecovery.handle(e.target.closest('[data-cv-flow]'),
+          {surface:'cv',text:draft,role:base.role,advert:base.advert,lang},document.getElementById('cvDraft'));
+        if(next){
+          session.candidate=null;session.change={input:draft,source:'local'};
+          session.draft=session.scored=next;
+          render();showComparison();
+        }
+        return;
+      }
       case 'use-candidate': {
         const proposal=session?.candidate;
         if(!proposal||editing||restricted()||sameText(proposal.text,session.draft)||sameText(proposal.text,session.base.text))return;

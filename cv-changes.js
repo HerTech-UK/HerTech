@@ -116,9 +116,9 @@
     const held=source==='held';
     const different=!ui.sameText(prior,draft);
     const rows=different?diff.compare(prior,draft):[];
-    const model=source!=='manual'&&(!props.input||ui.sameText(prior,props.input));
+    const model=['auto','chosen','held'].includes(source)&&(!props.input||ui.sameText(prior,props.input));
     const title=held?t('Suggestion not applied','候选稿未写入'):source==='auto'?t('Draft updated','已更新草稿'):
-      source==='chosen'?t('Suggestion applied','已采用候选稿'):t('Your edits','草稿改动');
+      source==='local'?t('Local edit applied','已采用本机建议'):source==='chosen'?t('Suggestion applied','已采用候选稿'):t('Your edits','草稿改动');
     const oldLabel=againstOriginal?t('Original CV','原文'):t('Before this rewrite','本次输入');
     const newLabel=held?t('Suggestion','候选稿'):t('Current draft','当前稿');
     const labels={
@@ -127,6 +127,7 @@
     };
     const n=rows.length;
     if(!different){
+      if(held&&root.HTCvRecovery)return root.HTCvRecovery.panel({surface:props.surface,role,advert,lang,text:props.text,agent:props.result?.agent,unchanged:true});
       const unchanged=t('The returned text matches the submission. Your draft is unchanged.','返回的正文与本次输入相同，当前草稿未变。');
       return '<div class="dc-none" data-diff-unchanged><b>'+t('No new wording','没有新的改写')+'</b><div>'+unchanged+'</div></div>';
     }
@@ -182,7 +183,7 @@
   }
   function panel(props){
     const {surface,base,text,lang='en',held,candidate,input}=props;
-    const source=held?'held':['auto','chosen'].includes(props.source)?props.source:'manual';
+    const source=held?'held':['auto','chosen','local'].includes(props.source)?props.source:'manual';
     const draft=held?candidate:text;
     const prior=held?(input||text):source==='manual'?base:input||base;
     if(!prior||!draft||!diff||!ui||!rubric||!directions||!['studio','cv'].includes(surface))return '';
@@ -209,5 +210,5 @@
     box.querySelectorAll('button[data-diff-select]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
     box.querySelectorAll('[data-diff-view]').forEach(v=>v.hidden=v.dataset.diffView!==button.dataset.diffSelect);
   });
-  root.HTCvChanges=Object.freeze({panel});
+  root.HTCvChanges=Object.freeze({panel,highlight});
 })(globalThis);

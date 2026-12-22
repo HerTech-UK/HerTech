@@ -346,6 +346,7 @@ BSc Computer Science`;
     const {original,current,proposed,notes}=inspectCandidate(candidate.text);
     const same=sameText(candidate.text,d.confirmed)||sameText(candidate.text,d.copy);
     const comparison=changes();
+    const identical=window.HTCvRecovery&&comparison&&sameText(candidate.text,candidate.input);
     const fallback=tr('Add a result you can verify. Who used your work and what changed for them?','补充一项可核实的结果。谁使用了你的成果？给对方带来了什么变化？');
     return `<section id="ht-cv-candidate" aria-labelledby="ht-candidate-title" tabindex="-1">
       <h3 id="ht-candidate-title">${tr('Your draft is unchanged','已保留当前草稿')}</h3>
@@ -355,8 +356,8 @@ BSc Computer Science`;
         ${current!=null?`<span>${tr('Current draft','当前草稿')} <strong>${current}</strong>/100</span>`:''}
         ${same?'':`<span>${tr('AI suggestion','AI 候选稿')} <strong>${proposed}</strong>/100</span>`}
       </div>`}
-      <ul>${notes.map(msg=>`<li>${esc(msg)}</li>`).join('')}</ul>
-      <p class="ht-small"><b>${tr('What to check next','下一步')}</b> ${esc(candidate.tip||fallback)}</p>
+      ${identical?'':`<ul>${notes.map(msg=>`<li>${esc(msg)}</li>`).join('')}</ul>
+      <p class="ht-small"><b>${tr('What to check next','下一步')}</b> ${esc(candidate.tip||fallback)}</p>`}
       ${same?'':`<details><summary>${tr('Read the suggestion','查看候选稿')}</summary><p class="ht-pre">${esc(candidate.text)}</p></details>`}
       <div class="ht-row">
         ${window.HTCvAgent?`<button type="button" class="ht-btn" data-ca-review="studio">${tr('Check the evidence','核对岗位证据')}</button>`:''}
@@ -386,6 +387,7 @@ BSc Computer Science`;
         ${button('tailor',me?tr('Tailor my CV','生成定制简历'):tr('Log in to tailor','登录后定制'),'ht-dark')}</div>
         <p class="ht-small">${contact} ${allow?tr(`${cvLeft('fast')} left.`,`还剩 ${cvLeft('fast')} 次。`):''}</p></div>`)
         :`<p>${active==='answer'?tr('Prompt: How does your experience relate to the role?','示例申请题「你的经历与岗位有何关联？」'):tr('Add a specific reason for choosing this team, then check the letter against your CV.','补充选择该团队的原因，再逐句与原简历核对。')}</p>`}
+      ${active==='copy'&&!r.policy.restricted?window.HTCvRecovery?.entry('studio',lang)||'':''}
       ${field(active,names[active]+' · '+(active==='copy'?tr('Current draft · verify every change','当前草稿 · 请核实修改'):tr('Editable draft','可编辑草稿')),'',12,40000)}
       <div id="ht-verify" role="status">${verifyNumbers()}</div>
       <div class="ht-row">
@@ -733,6 +735,20 @@ BSc Computer Science`;
   function run(action,btn){
     if(busy)return;
     switch(action) {
+      case 'local-preview':
+      case 'local-locate':
+      case 'local-apply': {
+        if(active!=='copy'||step!==2||route().path!=='studio'||analyse().policy.restricted)return;
+        if(candidate&&(candidate.uid!==me?.id||candidate.source!==d||candidate.copy!==d.copy))return;
+        const next=window.HTCvRecovery.handle(btn,{surface:'studio',text:d.copy,role:d.role,advert:d.ad,lang},
+          app.querySelector('[data-hv="copy"]'));
+        if(next){
+          practiceMeta.set(d,{input:d.copy,source:'local',keywords:practiceMeta.get(d)?.keywords});
+          d.copy=next;d.approved=false;candidate=null;
+          persist();redraw();refreshCvScore('rescore');
+        }
+        return;
+      }
       case 'use-candidate':
         if(!candidate||candidate.uid!==me?.id||candidate.source!==d||candidate.copy!==d.copy||active!=='copy'||step!==2||analyse().policy.restricted)return;
         if(sameText(candidate.text,d.confirmed)||sameText(candidate.text,d.copy))return;
@@ -842,6 +858,7 @@ BSc Computer Science`;
     }
     d[k]=el.type==='checkbox'?el.checked:el.value;
     if(k==='copy'){
+      app.querySelector('[data-local-slot]')?.replaceChildren();
       if(practiceMeta.get(d)?.source)practiceMeta.set(d,{keywords:practiceMeta.get(d).keywords});
       refreshCvScore('edit',held);
     }

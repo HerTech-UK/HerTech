@@ -1,0 +1,56 @@
+/* Keep the review beside the editor, including on narrow tablet panes. */
+:is(#ht,#cvEditor) [data-recovery-entry] {margin:14px 0;min-width:0}
+:is(#ht,#cvEditor) button[data-open-recovery] {
+  box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:5px 12px;
+  flex-wrap:wrap;width:100%;background:#f6f8ff;border:1px solid #cdd6ff;padding:12px 15px;
+  border-radius:13px;color:#213cba;text-align:left;cursor:pointer;font-family:inherit;line-height:1.5
+}
+:is(#ht,#cvEditor) button[data-open-recovery] span {font-size:15px;font-weight:700}
+:is(#ht,#cvEditor) button[data-open-recovery] small {font-size:13px;color:#354c94}
+:is(#ht,#cvEditor) [data-cv-recovery] {
+  display:grid;gap:14px;min-width:0;text-align:start;overflow-wrap:anywhere;scroll-margin-top:145px;
+  color:#182449;background:white;font:14px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+  container:cvReview / inline-size;outline-offset:3px;border-radius:16px;padding:16px
+}
+:is(#ht,#cvEditor) [data-cv-recovery] * {box-sizing:border-box;min-width:0}
+[data-local-slot] [data-cv-recovery] {border:1px solid #d6def6;margin-top:8px}
+:is(#ht,#cvEditor) [data-cv-recovery] [data-diff-unchanged] {
+  display:grid;gap:3px;font-size:14px;color:#53617f;padding:0
+}
+:is(#ht,#cvEditor) [data-cv-recovery] [data-diff-unchanged] b {font-size:16px;color:#116452}
+[data-cv-recovery] .cr-line {display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+[data-cv-recovery] .cr-line span {font-variant-numeric:tabular-nums;color:#435282}
+[data-cv-recovery] .cr-line b {font-size:22px;letter-spacing:-.03em}
+[data-cv-recovery] .cr-line small {font-size:13px;color:#566282;font-weight:500}
+[data-cv-recovery] .cr-dimensions {display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px;margin-top:6px}
+[data-cv-recovery] .cr-dimensions>div {display:grid;gap:3px;align-content:space-between;padding:8px;background:#f3f5fc;color:#48577c;font-size:12px;border-radius:9px}
+[data-cv-recovery] .cr-dimensions strong {color:#2e43aa;font-size:17px}
+:is(#ht,#cvEditor) [data-cv-recovery] details.cr-factors {margin:9px 0 0;padding:0;background:none;border:0;font-size:13px;color:#48577c}
+:is(#ht,#cvEditor) [data-cv-recovery] .cr-factors>summary {cursor:pointer;font-weight:600;color:#2541bc;padding:2px 0;font-size:14px}
+:is(#ht,#cvEditor) [data-cv-recovery] .cr-factors>div {margin-top:9px}
+:is(#ht,#cvEditor) [data-cv-recovery] .cr-next .cr-focus {font-size:14px;margin:12px 0 3px}
+[data-cv-recovery] .cr-intro,[data-cv-recovery] .cr-next {color:#48577c;border-top:1px solid #dee4f4;padding-top:12px}
+[data-cv-recovery] .cr-intro strong,[data-cv-recovery] .cr-next strong {display:block;color:#14234b;font-size:16px;margin-bottom:4px}
+[data-cv-recovery] [data-local-proposal] {display:grid;gap:10px}
+[data-cv-recovery] [data-local-proposal]+[data-local-proposal] {padding-top:16px;border-top:1px solid #dee4f4}
+[data-cv-recovery] .cr-vers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+[data-cv-recovery] .cr-vers>div {background:#f6f6fb;padding:12px;border-radius:12px}
+[data-cv-recovery] .cr-vers>div:last-child {background:#edf8f5}
+[data-cv-recovery] .cr-vers b {display:block;font-size:12px;margin-bottom:6px}
+[data-cv-recovery] .cr-vers [dir] {white-space:pre-wrap;line-height:1.6;max-height:250px;overflow:auto}
+[data-cv-recovery] mark {color:#742d0a;background:#ffe6d4;border-radius:3px}
+[data-cv-recovery] [data-local-after] mark {color:#07533f;background:#b7eddc}
+[data-cv-recovery] [data-local-why] {color:#445277}
+:is(#ht,#cvEditor) [data-cv-recovery] button {
+  justify-self:start;min-height:42px;padding:9px 14px;font-size:14px;font-weight:650;
+  color:white;border-radius:22px;border:none;background:#3049c6;cursor:pointer;line-height:1.5;white-space:normal
+}
+:is(#ht,#cvEditor) [data-cv-recovery] .cr-next button {background:transparent;color:#2541bc;padding-inline:0}
+:is(#ht,#cvEditor) [data-cv-recovery] button:hover {text-decoration:underline}
+:is(#ht,#cvEditor) [data-cv-recovery] blockquote {margin:9px 0;padding:4px 9px;border-left:3px solid #cbd5fa;max-height:130px;overflow:auto}
+@container cvReview (max-width:480px){
+  [data-cv-recovery] .cr-vers {grid-template-columns:1fr}
+  [data-cv-recovery] .cr-dimensions {grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-cv-recovery] .cr-dimensions>div {display:flex;gap:2px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+}
+@media print {[data-cv-recovery],[data-recovery-entry]{display:none!important}}
