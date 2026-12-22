@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HerTech Apply",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Apply individually or send a reviewed list of applications in order. Extra questions and consent always stay with you.",
   "permissions": ["storage"],
   "background": {
@@ -10,6 +10,7 @@
   "host_permissions": [
     "https://boards.greenhouse.io/*",
     "https://job-boards.greenhouse.io/*",
+    "https://job-boards.eu.greenhouse.io/*",
     "https://jobs.lever.co/*",
     "https://jobs.ashbyhq.com/*"
   ],
@@ -28,6 +29,7 @@
       "matches": [
         "https://boards.greenhouse.io/*",
         "https://job-boards.greenhouse.io/*",
+        "https://job-boards.eu.greenhouse.io/*",
         "https://jobs.lever.co/*",
         "https://jobs.ashbyhq.com/*"
       ],

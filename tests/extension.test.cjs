@@ -4,7 +4,8 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
-const {target,profile,matches}=require('../extension/target.js');
+const {target,jobKey,profile,matches,sameReceipt}=require('../extension/target.js');
+const {advertLink}=require('../apply.js');
 const manifest=require('../extension/manifest.json');
 const job='https://boards.greenhouse.io/Example/jobs/12345';
 const canonical='https://job-boards.greenhouse.io/Example/jobs/12345';
@@ -27,8 +28,37 @@ test('extension destinations bind the designated board and job, not an arbitrary
   assert.ok(!matches(target(job),job+'6'));
   assert.ok(!matches(target(job),job.replace('Example','Other')));
   assert.deepEqual(manifest.permissions,['storage']);
-  assert.equal(manifest.host_permissions.length,4);
+  const hosts=['boards.greenhouse.io','job-boards.greenhouse.io','job-boards.eu.greenhouse.io',
+    'jobs.lever.co','jobs.ashbyhq.com'].map(host=>'https://'+host+'/*');
+  assert.deepEqual(manifest.host_permissions,hosts);
+  assert.deepEqual(manifest.content_scripts.map(script=>script.matches),[['https://hertech.uk/*'],hosts]);
   assert.ok(!manifest.externally_connectable);
+});
+
+test('EU Greenhouse keeps the advertised region for both form delivery and receipts',()=>{
+  const eu='https://job-boards.eu.greenhouse.io/dexory/jobs/5041632101';
+  const us=eu.replace('job-boards.eu.','job-boards.');
+  const old=us.replace('job-boards.','boards.');
+  const parsed=target(eu);
+  assert.equal(advertLink('Robotics Manufacturing Software Engineer · '+eu+'.'),eu);
+  assert.equal(advertLink(eu+' '+us),'');
+  assert.equal(parsed.url,eu+'#app');
+  assert.equal(target(eu+'?gh_jid=5041632101&gh_src=test&redirect='+us).url,eu+'?gh_src=test#app');
+  assert.ok(matches(parsed,eu+'#app'));
+  assert.ok(sameReceipt(parsed,eu+'/confirmation'));
+  assert.equal(jobKey(target(us)),jobKey(target(old+'?gh_src=ref')));
+  assert.notEqual(jobKey(parsed),jobKey(target(us)));
+  for(const other of [us,old,eu+'1',eu.replace('/dexory/','/example/')]){
+    assert.ok(!matches(parsed,other));
+    assert.ok(!matches(target(other),eu));
+    assert.ok(!sameReceipt(parsed,other+'/thank-you'));
+    assert.ok(!sameReceipt(target(other),eu+'/thank-you'));
+  }
+  for(const url of [eu+'?gh_jid=123',eu.replace('.io/','.io.invalid/'),eu.replace('job-boards.eu.','boards.eu.'),
+    eu.replace('eu.','another-region.'),eu.replace('https:','http:'),eu.replace('https://','https://someone@')]){
+    assert.equal(target(url),null);
+    assert.equal(advertLink(url),'');
+  }
 });
 
 test('extension strips every field except basic identity and contact data',()=>{

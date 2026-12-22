@@ -5,6 +5,8 @@
     firstname:'firstName',givenname:'firstName',lastname:'lastName',surname:'lastName',familyname:'lastName',
     name:'fullName',fullname:'fullName',email:'email',emailaddress:'email',
     phone:'phone',phonenumber:'phone',mobile:'phone',mobilephone:'phone',mobilephonenumber:'phone',
+    linkedin:'linkedin',linkedinprofile:'linkedin',linkedinurl:'linkedin',linkedinprofileurl:'linkedin',
+    website:'website',personalwebsite:'website',
     resume:'resume',resumecv:'resume',cvresume:'resume',resumefile:'resume',uploadresume:'resume',
     uploadcv:'resume',cv:'resume',attachresume:'resume',attachcv:'resume',curriculumvitae:'resume'
   };
@@ -15,7 +17,7 @@
   const alias=value=>Object.hasOwn(aliases,normal(value))?aliases[normal(value)]:null;
   function recognise(input){
     const file=input.type==='file';
-    if(!file&&!['text','email','tel'].includes(input.type))return null;
+    if(!file&&!['text','email','tel','url'].includes(input.type))return null;
     if(input.disabled||input.readOnly||input.matches(':disabled')||input.closest('[inert]'))return null;
     if(!file&&(!input.getClientRects().length||input.closest('[hidden],[aria-hidden=true]')||
        getComputedStyle(input).visibility!=='visible'||getComputedStyle(input).opacity==='0'))return null;
@@ -38,6 +40,7 @@
     if(file&&(input.multiple||input.accept&&!/pdf|\*\/\*/i.test(input.accept)))return null;
     if(!file&&labels.some(s=>s&&!alias(s)))return null;
     if(input.type==='tel'&&key!=='phone'||input.type==='email'&&key!=='email')return null;
+    if(input.type==='url'&&key!=='linkedin'&&key!=='website')return null;
     return key;
   }
   function find(){
@@ -69,12 +72,58 @@
     el.dispatchEvent(new Event('input',{bubbles:true}));
     el.dispatchEvent(new Event('change',{bubbles:true}));
   }
+  const shown=el=>!!el?.getClientRects().length&&!el.closest('[hidden],[inert],[aria-hidden=true]')&&
+    el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+  // The "Country" adjacent to a Greenhouse phone number is a dial code.
+  // Do not touch any other country field or a preselected dial code.
+  function dialField(phone){
+    const group=phone?.closest('fieldset.phone-input');
+    if(!group||!/^phone$/i.test(group.querySelector('legend')?.textContent.trim()))return null;
+    const picker=group.querySelector('.phone-input__country');
+    const input=picker?.querySelector('input#country[role=combobox]');
+    if(!input||group.querySelectorAll('input[role=combobox]').length!==1)return null;
+    return {input,picker};
+  }
+  const hasDial=({input,picker})=>!!(input.value.trim()||picker.querySelector('.select__single-value,[role=option][aria-selected=true]')?.textContent.trim());
+  async function selectDial(found,profile,stillHere){
+    const phone=found?.get('phone');
+    if(!/^\+44[1-9]\d{8,9}$/.test(profile.phone?.replace(/[\s().-]/g,''))||!empty(phone,'phone'))return;
+    const dial=dialField(phone);
+    if(!dial||hasDial(dial))return;
+    const {input,picker}=dial;
+    if(!shown(input)||input.disabled||input.readOnly||input.getAttribute('aria-expanded')==='true'||!stillHere())return;
+    input.focus({preventScroll:true});
+    if(input.getAttribute('aria-expanded')!=='true'){
+      input.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',code:'ArrowDown',bubbles:true}));
+    }
+    for(let tries=0;tries<6;tries++){
+      await new Promise(resolve=>setTimeout(resolve,70));
+      if(!stillHere()||!input.isConnected||!empty(phone,'phone')||hasDial(dial)||!shown(input))return;
+      const control=input.getAttribute('aria-controls');
+      const list=control?document.getElementById(control):picker.querySelector('[role=listbox]');
+      if(!list||list.getAttribute('role')!=='listbox'||!shown(list))continue;
+      const uk=[...list.querySelectorAll('[role=option]')].filter(el=>shown(el)&&
+        el.getAttribute('aria-disabled')!=='true'&&/^United Kingdom\s*\(?\+44\)?$/i.test(el.innerText.trim()));
+      if(uk.length===1)uk[0].click();
+      break;
+    }
+    if(stillHere()&&document.activeElement===input)input.blur();
+  }
+  function attached(file){
+    if(file?.isConnected&&file.files?.[0]?.name==='HerTech-CV.pdf')return true;
+    // A JS upload may replace the input. Only accept the exact filename in
+    // the resume component (never the nearby cover-letter component).
+    const group=document.querySelector('#application-form [aria-labelledby="upload-label-resume"]');
+    return shown(group)&&/\bHerTech-CV\.pdf\b/i.test(group.innerText)&&
+      !/\b(error|failed|invalid|uploading|unsupported)\b/i.test(group.innerText);
+  }
   function fill(found,profile,binary,stillHere){
     const fields=[];
     let uploaded=false;
     const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
     const useFull=found.get('fullName')&&!found.has('firstName')&&!found.has('lastName');
-    for(const key of useFull?['fullName','email','phone']:['firstName','lastName','email','phone']){
+    const names=useFull?['fullName']:['firstName','lastName'];
+    for(const key of [...names,'email','phone','linkedin','website']){
       if(!stillHere())break;
       const el=found.get(key);
       const value=key==='fullName'?profile.firstName&&profile.lastName&&profile.firstName+' '+profile.lastName:profile[key];
@@ -90,10 +139,10 @@
       data.items.add(new File([bytes],'HerTech-CV.pdf',{type:'application/pdf'}));
       file.files=data.files;
       notify(file);
-      uploaded=!!file.files?.length;
+      uploaded=attached(file);
     }
     const complete=['firstName','lastName','email','phone'].every(k=>fields.includes(k));
     return {fields,uploaded,complete};
   }
-  globalThis.HTApplicationForm=Object.freeze({find,fill});
+  globalThis.HTApplicationForm=Object.freeze({find,fill,selectDial,dialField,hasDial,attached});
 })();

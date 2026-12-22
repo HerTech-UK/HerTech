@@ -441,7 +441,7 @@ BSc Computer Science`;
       current,
       list:()=>[d,...savedDrafts].filter(x=>x.frozen&&!x.sample&&
         (x===d?step:stageOf(x))===3).map(x=>ticket(x)),
-      read:()=>({role:source.role,company:source.company,url:source.url,copy:version.copy,
+      read:()=>({role:source.role,company:source.company,url:source.url,copy:version.copy,advert:source.ad,
         letter:version.letter,answer:version.answer,submitted:!!source.appliedAt,
         sample:source.sample,restricted,member:!!uid,jobId:source.jobId,
         incomplete:unfinished(version.copy)||source.jobChanged||source.copy!==version.copy}),

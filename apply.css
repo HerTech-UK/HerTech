@@ -15,6 +15,7 @@
 [data-apply-panel] .ha-head {justify-content:space-between}
 [data-apply-panel] .ha-head strong {font-size:22px;letter-spacing:-.035em}
 [data-apply-panel] .ha-head span {color:#14594f;font-size:12px;background:#ddf4ed;padding:4px 9px;border-radius:22px;font-weight:650}
+[data-apply-panel] .ha-head [data-ha-connected=false] {color:#79501b;background:#fff1d8}
 [data-apply-panel] .ha-role {color:#182449;font-size:17px;font-weight:650}
 [data-apply-panel] .ha-note,[data-apply-panel] .ha-foot {color:var(--ha-soft);font-size:14px}
 [data-apply-panel] .ha-foot {border-top:1px solid #dfe6fa;padding-top:11px;font-size:13px}
@@ -115,3 +116,46 @@
 .jobs-page .ha-launch .actions {margin-top:8px}
 .jobs-page .ha-saved {max-width:850px;margin:0 auto}
 .jobs-page .ha-saved>button {margin:0 0 14px}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-flow {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;padding:0;
+  list-style:none;font-size:13px;font-weight:600;color:var(--ha-soft)
+}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-flow li {
+  margin:0;display:flex;align-items:center;gap:6px;padding:9px 0;
+  border-top:3px solid #e3e8f6;line-height:1.35
+}
+[data-apply-panel] .ha-flow span {
+  flex:none;text-align:center;width:20px;line-height:20px;border-radius:50%;
+  font-size:12px;background:#edf1fa;font-variant-numeric:tabular-nums
+}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-flow [aria-current] {color:var(--ha-blue);border-color:var(--ha-blue)}
+[data-apply-panel] .ha-flow [aria-current] span {background:var(--ha-blue);color:white}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-flow .is-done {color:#066653;border-color:#299983}
+[data-apply-panel] .ha-flow .is-done span {background:#ddf4ed}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] :is(.ha-handoff,.ha-install,.ha-question) {
+  display:grid;justify-items:start;gap:10px;padding:17px;border:1px solid #dbe3f8;
+  border-radius:14px;background:#f8faff;font-size:14px
+}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] :is(.ha-install,.ha-handoff) {background:#fffbf2;border-color:#f1dfb4}
+[data-apply-panel] :is(.ha-handoff,.ha-install,.ha-question) strong {font-size:16px}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] :is(.ha-handoff,.ha-install,.ha-question) p {
+  margin:0;font:inherit;color:#3a4b73
+}
+[data-apply-panel] .ha-install ol {margin:0;padding-inline-start:20px}
+[data-apply-panel] .ha-install li+li {margin-top:6px}
+[data-apply-panel] .ha-question label {width:100%}
+:is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-question textarea {
+  display:block;width:100%;margin-top:6px;min-height:120px;padding:12px;
+  resize:vertical;background:white;border:1px solid #cad4f1;border-radius:10px;
+  font-family:inherit;font-size:16px;line-height:1.5;font-weight:400;color:var(--ha-navy)
+}
+[data-apply-panel] .ha-question .ha-row {justify-content:space-between;width:100%}
+[data-apply-panel] .ha-question [data-ha-error] {color:#a43420}
+[data-apply-panel] .ha-question [data-ha-error]:empty {display:none}
+[data-apply-panel] .ha-contact.ha-links {grid-template-columns:1fr 1fr}
+[data-apply-panel] .ha-status.ha-success:not(:empty) {background:#def6ed;color:#0a5c48}
+[data-apply-panel] :is(.ha-question,.ha-handoff) small {font-size:13px;color:var(--ha-soft)}
+@container apply (max-width:490px) {
+  :is(#ht,#hi-page,.jobs-page) [data-apply-panel] .ha-flow li {flex-direction:column;text-align:center;font-size:12px}
+  [data-apply-panel] .ha-contact.ha-links {grid-template-columns:1fr}
+}
